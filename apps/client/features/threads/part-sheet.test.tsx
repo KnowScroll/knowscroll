@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ThreadCall, ThreadEpisode } from '@knowscroll/contracts';
+import type { ThreadEpisode } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { PartSheet, type PartSheetProps } from './part-sheet';
 import { asha, at, one, part, places, ravi, standingOf, three } from './thread-test-people';
 
-const did = { onClose: jest.fn(), onOpen: jest.fn(), onMoment: jest.fn(), onCall: jest.fn() };
+const did = { onClose: jest.fn(), onOpen: jest.fn(), onMoment: jest.fn() };
 beforeEach(() => Object.values(did).forEach((each) => each.mockClear()));
 const sheet = (episode: ThreadEpisode = three[1]!, over: Partial<PartSheetProps> = {}) => (
   <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
@@ -15,7 +15,6 @@ const sheet = (episode: ThreadEpisode = three[1]!, over: Partial<PartSheetProps>
       standing={standingOf(three, places)}
       places={places}
       others={[]}
-      call={undefined}
       hrefOf={(each) => (each.kind === 'reel' ? undefined : `/read/${each.assetId}`)}
       {...did}
       {...over}
@@ -54,15 +53,6 @@ describe('a part of a thread on its own sheet (D-509)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Share a moment' }));
     expect(did.onMoment).toHaveBeenCalledWith(reel);
     expect(did.onClose).toHaveBeenCalledTimes(3);
-  });
-
-  it('opens the call before the part while it has one', async () => {
-    const open = { part: 2, stage: 'open' } as unknown as ThreadCall;
-    const view = await render(sheet(three[1], { call: open }));
-    await fireEvent.press(screen.getByRole('button', { name: /^Call it/ }));
-    expect(did.onCall).toHaveBeenCalledWith(2);
-    await view.rerender(sheet());
-    expect(screen.queryByRole('button', { name: /^Call it/ })).toBeNull();
   });
 
   it('says that the part was updated', async () => {

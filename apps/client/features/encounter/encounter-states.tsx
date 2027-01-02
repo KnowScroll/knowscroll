@@ -47,18 +47,29 @@ export function EncounterStateScreen({
     onLeaveCalm();
     session.open({ kind: 'discover' });
   };
-  const returnAction: StateAction[] = entry
+  const returnAction: StateAction[] = state.stoppedAfter
     ? [
         {
-          label: 'Return to this encounter',
+          label: 'Back to the last Scroll',
           onPress: () => {
             onLeaveCalm();
-            session.resumeCurrent();
+            session.back();
           },
           variant: 'default',
         },
       ]
-    : [];
+    : entry
+      ? [
+          {
+            label: 'Return to this encounter',
+            onPress: () => {
+              onLeaveCalm();
+              session.resumeCurrent();
+            },
+            variant: 'default',
+          },
+        ]
+      : [];
   const phase = calm ? 'calm' : state.phase;
   if (phase === 'calm' || phase === 'exhausted')
     return (

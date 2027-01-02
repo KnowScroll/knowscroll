@@ -1,10 +1,9 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
+import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { isGeneratedRecipeKey, type BookRecipe } from '../domain/library/generated.js';
-import { summariseAnswerChecks } from '../domain/answer-check.js';
 import {
   MAX_TAKES_PER_RECIPE,
   MAX_TAKE_NUMBER,
@@ -22,14 +21,7 @@ import {
   type ScrollProductionReading,
   type ScrollRecipeChoice,
 } from '../domain/library/serving.js';
-import { answerChecksOf } from '../production/answer-check.js';
-import {
-  parseProductionRecipe,
-  planRefusalOf,
-  productionVersionOf,
-  scrollV3PlanOf,
-  type WriterArm,
-} from '../production/topics.js';
+import { parseProductionRecipe, STORY_PRODUCTION_VERSION } from '../production/topics.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { recipeBookOf } from './stored-recipes.js';
 import { readRetiredTopics } from './retired-topics.js';
@@ -52,14 +44,18 @@ interface RunRow {
   }[];
 }
 
-/** The revision of each asset that waits for an operator's decision, whichever production version made it. */
+/** The story of each asset that waits for an operator's decision, whichever production version made it. A Scroll of an older format waits for nobody. */
 async function readHeldRevisions(db: Queryable, assetIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
   const held = await db
-    .selectFrom('content.revision_reviews')
-    .select(['asset_id', 'revision'])
-    .where('asset_id', 'in', assetIds)
-    .where('state', '=', 'held')
-    .orderBy('revision')
+    .selectFrom('content.revision_reviews as review')
+    .innerJoin('content.asset_revisions as stored', (join) =>
+      join.onRef('stored.asset_id', '=', 'review.asset_id').onRef('stored.revision', '=', 'review.revision'),
+    )
+    .select(['review.asset_id', 'review.revision'])
+    .where('review.asset_id', 'in', assetIds)
+    .where('review.state', '=', 'held')
+    .where('stored.document_version', '=', SCROLL_SCHEMA)
+    .orderBy('review.revision')
     .execute();
   const lowest = new Map<string, number>();
   for (const row of held) if (!lowest.has(row.asset_id)) lowest.set(row.asset_id, row.revision);
@@ -109,31 +105,14 @@ async function readRecipeIdentities(
 }
 
 /**
- * The document schema a recipe's Scroll must have to count as published, or `undefined` for a v1 recipe, which any
- * admitted Scroll satisfies. A recipe the plan marks `scrollV3` needs a `scroll-document.v3`. Pure.
- */
-export function plannedDocumentVersionOf(recipe: string): string | undefined {
-  return scrollV3PlanOf(recipe) === undefined ? undefined : SCROLL_DOCUMENT_V3_SCHEMA_VERSION;
-}
-
-/** Whether the plan marks a recipe as a document v3 Scroll: such a Scroll is read by an operator and may be regenerated. Pure. */
-export function isPlannedAsV2OrV3(recipe: string): boolean {
-  return scrollV3PlanOf(recipe) !== undefined;
-}
-
-/**
  * Every named recipe's production standing: its Scroll is admitted, its jobs at the current recipe
  * version are running, rejected (and may be taken again) or ended for good, or nothing has happened.
- * A recipe the plan marks `scrollV3` is published only once its current revision is a document v3: a Scroll of an earlier
- * schema (a v1 or a stored v2) admitted before does not satisfy it, so the
- * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only. `arm` says whose jobs are read: a recipe has
- * its own jobs, takes and counts per writer arm (D-477), while the Scroll that is served and the revision held for review are the
- * asset's, whichever arm wrote them.
+ * A recipe is published only once its current revision is a `scroll-document.v4`: a Scroll of an older format does not satisfy it, so the recipe
+ * is produced again as a new revision (D-129). Reads shared, nonpersonal tables only.
  */
 export async function readLibraryStatus(
   db: Queryable,
   requested: readonly ProductionRecipeKey[],
-  arm: WriterArm = 'minimax',
 ): Promise<readonly LibraryRecipeStatus[]> {
   if (requested.length === 0) return [];
   const identities = await readRecipeIdentities(db, requested);
@@ -144,7 +123,7 @@ export async function readLibraryStatus(
     await sql<RunRow>`select run.topic, run.take, run.state, review.state as review, run.asset_revision as revision, run.outcomes
       from content.scroll_production_runs run
       left join content.revision_reviews review on review.asset_id = run.asset_id and review.revision = run.asset_revision
-      where (run.topic, run.policy_version) in (${sql.join(recipes.map((recipe) => sql`(${recipe}, ${productionVersionOf(recipe, arm)})`))})
+      where run.policy_version = ${STORY_PRODUCTION_VERSION} and run.topic in (${sql.join(recipes)})
       order by run.topic, run.take`.execute(db)
   ).rows;
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;
@@ -165,24 +144,18 @@ export async function readLibraryStatus(
   return recipes.map((recipe) => {
     const jobs = runs.filter((run) => run.topic === recipe);
     const asset = assets.find((row) => row.id === assetOf(recipe));
-    const plannedVersion = plannedDocumentVersionOf(recipe);
-    const admitted =
-      asset?.status === 'admitted' && (plannedVersion === undefined || asset.document_version === plannedVersion);
+    const admitted = asset?.status === 'admitted' && asset.document_version === SCROLL_SCHEMA;
     const latest = jobs.at(-1);
     const jobStates = jobs.map((job) => standingStateOf(job, asset?.status));
     const counted = countedTakes(jobStates);
     // A refused take keeps its number, so the next take follows the highest one, not the count.
     const latestTake = jobs.reduce((highest, job) => Math.max(highest, job.take), 0);
     const refused = jobStates.length - counted;
-    // The flag's name is old: a recipe planned as document v3 is regenerated like a v2 one, from its served take.
-    const v2 = isPlannedAsV2OrV3(recipe);
     const regeneration = regenerationStanding({
-      v2,
       admitted,
       jobs: jobStates,
       heldRevision: heldRevisions.has(assetOf(recipe)),
     });
-    const check = latest === undefined ? undefined : summariseAnswerChecks(answerChecksOf(latest.outcomes));
     const standing = productionStanding(jobStates, admitted);
     // A Scroll that is served, held for a read or being written is left to finish; every other standing of a recipe of a topic that was
     // turned down is a stop: no take starts, nothing is chosen, nothing is sent.
@@ -196,8 +169,8 @@ export async function readLibraryStatus(
     return {
       recipe,
       state:
-        // A recipe the plan does not allow, or a stored one retired, can start no take: nothing is sent for it and no request chooses it.
-        (!admitted && planRefusalOf(recipe) !== undefined) || stoppedBy !== undefined
+        // A stored recipe that is retired can start no take: nothing is sent for it and no request chooses it.
+        stoppedBy !== undefined
           ? 'stopped'
           : // A revision an earlier production version left held still waits for a decision: no new take piles on it.
             !admitted && heldRevisions.has(assetOf(recipe)) && ['not_started', 'retryable'].includes(standing)
@@ -217,10 +190,7 @@ export async function readLibraryStatus(
         0,
       ),
       regeneration,
-      ...(v2
-        ? { takesLeft: Math.max(0, Math.min(MAX_TAKES_PER_RECIPE - counted, MAX_TAKE_NUMBER - jobs.length)) }
-        : {}),
-      ...(check === undefined ? {} : { check }),
+      takesLeft: Math.max(0, Math.min(MAX_TAKES_PER_RECIPE - counted, MAX_TAKE_NUMBER - jobs.length)),
     };
   });
 }
@@ -240,7 +210,7 @@ function facetFirst(recipes: readonly BookRecipe[], facetId: string): readonly B
  * run (D-037): code only, from the recipe book and the recipes' current standing. Read inside the caller's
  * personal transaction; no lock and no write.
  *
- * A code recipe the plan marks v2 or document v3 is never chosen: its Scroll waits for an operator to read it before anyone is
+ * A code recipe is never chosen: its Scroll waits for an operator to read it before anyone is
  * served (D-138), and a person's ask cannot be answered by it. A stored recipe is chosen though its Scroll is held the
  * same way: it exists so that readers always get new content, the operator's read is the one temporary gate, and the
  * Scroll is served once it is released (D-412). The kinds a decision may choose are `options.allow`: each has its own
@@ -274,15 +244,16 @@ export async function chooseScrollRecipeIn(
     aimedFacet === undefined
       ? await book.servingBrief(brief)
       : facetFirst(await book.servingBrief({ topicId: brief.topicId }), aimedFacet);
-  // A code recipe is Create's to make only while it is a v1 Scroll. A stored recipe has a status and is always a document v3 (#781).
-  const producible = ranked.filter((recipe) => recipe.status !== undefined || recipe.scrollV3 === undefined);
+  // Create makes stored recipes only: they are the ones with a status.
+  const producible = ranked.filter((recipe) => recipe.status !== undefined);
   const standing = await readLibraryStatus(
     db,
     producible.map((recipe) => recipe.key as ProductionRecipeKey),
   );
   const row = (key: string) => standing.find((entry) => entry.recipe === key);
   const stateOf = (key: string) => row(key)?.state ?? 'stopped';
-  const kindOpen = (recipe: BookRecipe) => (recipe.status === undefined ? options.allow.code : options.allow.generated);
+  const kindOpen = (recipe: BookRecipe) =>
+    isGeneratedRecipeKey(recipe.key) ? options.allow.generated : options.allow.code;
   const anyKey = pickRecipeToProduce(
     producible.map((recipe) => recipe.key),
     stateOf,
@@ -302,11 +273,10 @@ export async function chooseScrollRecipeIn(
  * The standing of one recipe's production and the take a send for it should name, for a waiter
  * deciding whether to keep waiting and for a request that joins work already under way.
  *
- * Nothing a person's ask waits on is coming from a code recipe the plan marks v2 or document v3 (D-138): the operator's library run
- * makes those, and its Scroll waits for a read. So a group that names one, from before the plan marked it
- * v2, reads as stopped until the Scroll is served: a join never sends its job again, and its waiters
- * close honestly instead of waiting on work Create does not own. A stored recipe is Create's own work, so its standing
- * is read as it is: a waiter keeps waiting while it runs, and stops once its Scroll is held for the operator's read.
+ * Nothing a person's ask waits on is coming from a code recipe (D-138): the operator's library run
+ * makes those. So a group that names one reads as stopped until the Scroll is served: a join never sends its job again, and its
+ * waiters close honestly instead of waiting on work Create does not own. A stored recipe (it has a status) is Create's own work, so its
+ * standing is read as it is: a waiter keeps waiting while it runs, and stops once its Scroll is held for the operator's read.
  */
 export async function readScrollProduction(scope: PersonalScopeTx, recipe: string): Promise<ScrollProductionReading> {
   return readScrollProductionIn(transactionOf(scope), recipe);
@@ -318,8 +288,8 @@ export async function readScrollProductionIn(db: Queryable, recipe: string): Pro
   if (key === undefined) return { state: 'stopped' };
   const [standing] = await readLibraryStatus(db, [key]);
   if (standing === undefined) return { state: 'stopped' };
-  if (!isGeneratedRecipeKey(key) && isPlannedAsV2OrV3(key) && standing.state !== 'published')
-    return { state: 'stopped' };
+  const code = codeRecipeOf(key);
+  if (code !== undefined && code.status === undefined && standing.state !== 'published') return { state: 'stopped' };
   const take = takeToSend(standing.state, standing.latestTake);
   return { state: standing.state, ...(take === undefined ? {} : { take }) };
 }

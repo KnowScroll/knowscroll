@@ -14,8 +14,7 @@ import type { OpenExposureRequest } from '@knowscroll/contracts';
 import { createEncounterSession, type EncounterSession } from './encounter-session';
 import type { AvailableKeep } from '../saved/keep-place-bridge';
 import type { SetKeepPlace } from '@knowscroll/contracts';
-import scrollDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
-import { parseDocument, computeIntegrity } from '@knowscroll/scroll-model';
+import { sampleCover, sampleScroll } from '../scroll/opened-scroll.fixture';
 import { retainReelMuted } from './encounter-history';
 import { harness, id, offer, type OfferSpec } from './encounter-session.fixture';
 
@@ -70,7 +69,7 @@ describe('actual encounter controller over CI transport fixtures', () => {
       expect(commands(h, '/open')).toHaveLength(2);
       // The backend uses this declaration for eligibility; a capable Reel player must advertise it.
       expect((commands(h, '/open')[0]!.body.capabilities as { documentSchemas: string[] }).documentSchemas).toEqual(
-        expect.arrayContaining(['scroll-document.v1', 'reel-document.v1']),
+        expect.arrayContaining(['scroll-document.v4', 'reel-document.v1']),
       );
     } finally {
       h.scope.end();
@@ -435,26 +434,6 @@ describe('actual encounter controller over CI transport fixtures', () => {
     }
   });
 
-  it('previous-subject Reel intent is a new command distinct from local Back', async () => {
-    const h = harness();
-    try {
-      await ready(h);
-      h.session.gesture('subjectPrevious');
-      await waitForPhase(h.session, 'active');
-      expect(commands(h, '/navigate')[0]!.body.intent).toEqual({
-        mode: 'vertical',
-        direction: 'previous',
-        format: 'reel',
-      });
-      expect(commands(h, '/activate')).toHaveLength(2);
-      const count = commands(h, '/navigate').length;
-      h.session.back();
-      expect(commands(h, '/navigate')).toHaveLength(count);
-    } finally {
-      h.scope.end();
-    }
-  });
-
   it('a Reel that was playing under a sheet plays on when it closes, but a parked entry returns paused', async () => {
     const h = harness();
     try {
@@ -589,7 +568,7 @@ describe('actual encounter controller over CI transport fixtures', () => {
       const input = commands(h, '/open')[0]!.body as unknown as OpenExposureRequest;
       expect(input.target).toEqual({ kind: 'return', assetId: offer(0).assetId, assetRevision: 2 });
       expect(input.capabilities.documentSchemas).toEqual(
-        expect.arrayContaining(['scroll-document.v1', 'reel-document.v1']),
+        expect.arrayContaining(['scroll-document.v4', 'reel-document.v1']),
       );
       expect(JSON.stringify(input)).not.toMatch(/positionMs|blockId|offsetWithinBlock/);
     } finally {
@@ -765,11 +744,14 @@ jest.mock('../../platform/command-id', () => ({
 const jsonFixture = (v: unknown) =>
   new Response(JSON.stringify(v), { headers: { 'content-type': 'application/json' } });
 /** Authored HTTP fixture over real AccountScope, Keep session and encounter Work; no backend/media. */
-function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'chalk') {
+function keptFixture(
+  kind: 'reel' | 'scroll' = 'reel',
+  earlierParts?: readonly { partId: string; paragraphId: string | null }[],
+) {
   let next = 5000;
   let membership = id(900);
   let placeRevision = 1;
-  let block: string = scrollDocument.sections[0]!.blocks[0]!.id;
+  let block: string = sampleScroll.paragraphs[0]!.id;
   let position =
     kind === 'reel'
       ? { kind: 'reel' as const, positionMs: 12345.5 }
@@ -778,18 +760,11 @@ function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'c
   let unavailableSaved: { assetId: string; assetRevision: number } | undefined;
   let readGate: Promise<void> | undefined;
   const calls: { path: string; body: Record<string, unknown> }[] = [];
-  const parsed = parseDocument({ ...scrollDocument, assetId: offer(0).assetId });
-  if (parsed.kind !== 'valid') throw new Error('Canonical authored Scroll fixture');
-  const boundDocument = {
-    ...parsed.document,
-    integrity: { ...parsed.document.integrity, sha256: computeIntegrity(parsed.document) },
-  };
-  if (parseDocument(boundDocument, { verify: true }).kind !== 'valid')
-    throw new Error('Canonical UUID-bound fixture must verify');
+  const boundDocument = { ...sampleScroll, assetId: offer(0).assetId };
   const chosen = {
     ...offer(0),
     assetId: offer(0).assetId,
-    assetRevision: kind === 'scroll' ? scrollDocument.revision : 2,
+    assetRevision: kind === 'scroll' ? sampleScroll.revision : 2,
     metadata: { ...offer(0).metadata, kind },
     relation: { kind: 'return' as const },
   };
@@ -907,8 +882,7 @@ function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'c
           assetId: chosen.assetId,
           assetRevision: chosen.assetRevision,
           document: boundDocument,
-          degradedEssential: [],
-          ...(pictureStyle === undefined ? {} : { pictureStyle }),
+          ...(earlierParts === undefined ? {} : { earlierParts }),
         });
       }
       if (path === '/v1/media/grants') {
@@ -983,7 +957,7 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
             value: {
               assetId: f.chosen.assetId,
               revision: f.chosen.assetRevision,
-              blockId: scrollDocument.sections[0]!.blocks[0]!.id,
+              blockId: sampleScroll.paragraphs[0]!.id,
               offsetWithinBlock: 37.5,
             },
           });
@@ -1060,6 +1034,18 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
           .every((c) => JSON.stringify(c.body.target) === JSON.stringify({ assetId: old.assetId, assetRevision: 1 })),
       ).toBe(true);
       expect(f.calls.some((c) => c.path.endsWith('/keep/place') || c.path.includes('/observations/'))).toBe(false);
+    } finally {
+      f.scope.end();
+    }
+  });
+  it('opens a kept Scroll from its top at the cover, which is before every paragraph', async () => {
+    const f = keptFixture('scroll');
+    try {
+      f.session.setForeground(true);
+      f.session.openKept(f.chosen, 'top', f.snapshot());
+      await waitFor(() => expect(f.session.getState().phase).toBe('active'));
+      expect(f.session.getState().entry?.position).toBeUndefined();
+      expect(f.calls.some((c) => c.path.endsWith('/keep/place'))).toBe(false);
     } finally {
       f.scope.end();
     }
@@ -1144,7 +1130,7 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
                 value: {
                   assetId: entry.offer.assetId,
                   revision: entry.offer.assetRevision,
-                  blockId: scrollDocument.sections[0]!.blocks[0]!.id,
+                  blockId: sampleScroll.paragraphs[0]!.id,
                   offsetWithinBlock: 63.5,
                 },
               };
@@ -1158,7 +1144,7 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
         expect(sent.position).toEqual(
           kind === 'reel'
             ? { kind, positionMs: 321.25 }
-            : { kind, blockId: scrollDocument.sections[0]!.blocks[0]!.id, offsetWithinBlock: 63.5 },
+            : { kind, blockId: sampleScroll.paragraphs[0]!.id, offsetWithinBlock: 63.5 },
         );
         await waitFor(() => expect(f.calls.at(-1)?.path).toMatch(/keep\/read$/));
         expect(f.session.getState().keepPlace).toBeUndefined();
@@ -1472,7 +1458,7 @@ function regionEncounter(spec: OfferSpec = 'reel') {
           target: wrong === 'target' ? { ...input.target, regionId: id(999) } : input.target,
           expectedEncounter: input.expectedEncounter,
           capabilities:
-            wrong === 'capabilities' ? { documentSchemas: ['scroll-document.v1'], blocks: {} } : input.capabilities,
+            wrong === 'capabilities' ? { documentSchemas: ['reel-document.v1'], blocks: {} } : input.capabilities,
           universeId: wrong === 'scope' ? id(999) : h.scope.account.universeId,
           privacyEpoch: 1,
           outcome: {
@@ -1724,7 +1710,7 @@ describe('A move to a new subject names the format the person is in (D-132)', ()
       f.session.setForeground(true);
       f.session.open({ kind: 'discover' });
       await waitFor(() => expect(f.session.getState().phase).toBe('active'));
-      f.session.gesture('subjectNext');
+      f.session.navigate({ mode: 'vertical', direction: 'next' });
       // The fixture has no navigate endpoint; the request it records is what this test is about.
       await waitFor(() => expect(f.calls.some((call) => call.path.endsWith('/navigate'))).toBe(true));
       expect(f.calls.find((call) => call.path.endsWith('/navigate'))!.body.intent).toEqual({
@@ -1738,18 +1724,18 @@ describe('A move to a new subject names the format the person is in (D-132)', ()
   });
 });
 
-describe('The picture style of an Explore Scroll', () => {
-  it.each([['chalk' as const], [undefined]])(
-    'is carried from the served document to the opened Scroll (%s)',
-    async (style) => {
-      const f = keptFixture('scroll', style);
+describe('Where the parts of earlier revisions of an Explore Scroll went', () => {
+  it.each([[[{ partId: 'beat-7', paragraphId: 'p3' }]], [undefined]])(
+    'is carried from the served document to the opened Scroll (%j)',
+    async (parts) => {
+      const f = keptFixture('scroll', parts);
       try {
         f.session.setForeground(true);
         f.session.open({ kind: 'discover' });
         await waitFor(() => expect(f.session.getState().phase).toBe('active'));
         const entry = f.session.getState().entry!;
         if (entry.kind !== 'scroll') throw new Error('Scroll fixture expected');
-        expect(entry.scroll.pictureStyle).toBe(style);
+        expect(entry.scroll.earlierParts).toEqual(parts);
       } finally {
         f.scope.end();
       }
@@ -1805,7 +1791,7 @@ describe('covers in Explore (#747)', () => {
     ]);
     expect(hand.index).toBe(0);
     expect(hand.origin).toBeUndefined();
-    expect(hand.offers[0]!.cover).toEqual({ version: 'offer-cover.v1', kicker: 'Fixture kicker 0', readingMinutes: 4 });
+    expect(hand.offers[0]!.cover).toEqual(sampleCover);
     expect(h.session.getState().entry).toBeUndefined();
     expect(commands(h, '/open')).toHaveLength(1);
     expect(commands(h, '/activate')).toHaveLength(0);
@@ -1865,7 +1851,7 @@ describe('covers in Explore (#747)', () => {
     expect((commands(h, '/activate')[0]!.body.target as { offerId: string }).offerId).toBe(offer(11, 'cover').offerId);
   });
 
-  it('moves within the hand without a request, and asks for another hand only after the last cover', async () => {
+  it('moves within the hand without a request, and asks for more covers only after the last one', async () => {
     const h = coverHarness();
     const hand = await dealt(h);
     expect(h.session.previousCover()).toBe(false);
@@ -1881,9 +1867,10 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.nextCover()).toBe(true);
     await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
     await waitFor(() => expect(h.session.getState().phase).toBe('covers'));
+    // They join the ones before them: the way back up goes on through both.
     const next = h.session.getState().covers!;
-    expect(next.id).not.toBe(hand.id);
-    expect(next.index).toBe(0);
+    expect(next).toMatchObject({ id: hand.id, index: 3 });
+    expect(next.offers).toHaveLength(6);
     expect(commands(h, '/open')[1]!.body.target).toEqual({ kind: 'discover' });
     expect(commands(h, '/activate')).toHaveLength(0);
   });
@@ -1989,7 +1976,56 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().phase).toBe('covers');
   });
 
-  it('returns from an essay opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
+  /** Reads Scroll 1 from a cover, asks for something new, reads Scroll 2 from the new covers, and goes back until Scroll 1 is there again. */
+  async function backOnFirstScroll() {
+    const h = coverHarness();
+    await dealt(h);
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    const first = h.session.getState().entry!;
+    h.session.navigate({ mode: 'vertical', direction: 'next' });
+    await waitForPhase(h.session, 'covers');
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    for (let steps = 0; h.session.getState().entry !== first || h.session.getState().phase !== 'active'; steps += 1) {
+      expect(steps).toBeLessThan(5);
+      expect(h.session.back()).toBe(true);
+    }
+    return { h, first };
+  }
+
+  it('goes on from the first Scroll to its own cover, and never back into that Scroll', async () => {
+    const { h, first } = await backOnFirstScroll();
+    const before = h.calls.length;
+    expect(h.session.canBack()).toBe(true);
+    expect(h.session.back()).toBe(true);
+    expect(h.session.getState().phase).toBe('covers');
+    expect(h.calls).toHaveLength(before);
+    expect(h.session.getState().covers).toMatchObject({ id: first.fromCover!.handId, index: 0 });
+    // Nothing lies behind it: from here Back leaves Explore.
+    expect(h.session.canBack()).toBe(false);
+    expect(h.session.back()).toBe(false);
+  });
+
+  it('goes from a first Scroll that no cover led to back to the last covers, or to fresh ones when those are spent', async () => {
+    for (const spent of [false, true]) {
+      const h = coverHarness();
+      const { id } = await dealt(h);
+      h.session.openKept({ assetId: offer(0, 'cover').assetId, assetRevision: offer(0, 'cover').assetRevision }, 'top');
+      await waitForPhase(h.session, 'active');
+      const opens = commands(h, '/open').length;
+      if (spent) fifteenMinutesLater();
+      expect(h.session.canBack()).toBe(true);
+      expect(h.session.back()).toBe(true);
+      await waitForPhase(h.session, 'covers');
+      expect(commands(h, '/open')).toHaveLength(spent ? opens + 1 : opens);
+      expect(h.session.getState().covers!.id === id).toBe(!spent);
+      expect(h.session.getState().covers!.origin).toBeUndefined();
+      expect(h.session.canBack()).toBe(false);
+    }
+  });
+
+  it('returns from a Scroll opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -1997,8 +2033,8 @@ describe('covers in Explore (#747)', () => {
     h.session.nextCover();
     h.session.openCover();
     await waitForPhase(h.session, 'active');
-    const essay = h.session.getState().entry!;
-    expect(essay.fromCover).toEqual({ handId: hand.id, index: 1 });
+    const opened = h.session.getState().entry!;
+    expect(opened.fromCover).toEqual({ handId: hand.id, index: 1 });
     expect(h.session.canBack()).toBe(true);
     const before = h.calls.length;
     expect(h.session.back()).toBe(true);
@@ -2015,7 +2051,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.calls).toHaveLength(before);
   });
 
-  it('goes back from an essay to the entry before it, not to a spent hand', async () => {
+  it('goes back from a Scroll to its cover, however long it was read', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -2024,19 +2060,51 @@ describe('covers in Explore (#747)', () => {
     fifteenMinutesLater();
     expect(h.session.canBack()).toBe(true);
     expect(h.session.back()).toBe(true);
+    expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { index: 0 } });
+    expect(h.session.back()).toBe(true);
     expect(h.session.getState().phase).toBe('active');
     expect(h.session.getState().entry).toBe(entry);
   });
 
-  it('replaces a hand past its life when a cover is opened, instead of activating a spent offer', async () => {
+  it('goes from the end of a Scroll to the next cover of its hand without asking the server', async () => {
     const h = coverHarness();
     const hand = await dealt(h);
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    const before = h.calls.length;
+    h.session.goToCoverAfter(h.session.getState().entry!);
+    expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { id: hand.id, index: 1 } });
+    expect(h.calls).toHaveLength(before);
+  });
+
+  it('asks for a next one from the end of a Scroll whose hand grew too old while it was read, once', async () => {
+    const h = coverHarness();
+    const hand = await dealt(h);
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    const entry = h.session.getState().entry!;
+    expect(h.session.coverAfter(entry)).toMatchObject({ index: 1 });
+    fifteenMinutesLater();
+    h.session.goToCoverAfter(entry);
+    // It says at once that something is coming, and a second press asks for nothing more.
+    expect(h.session.getState().phase).toBe('opening');
+    h.session.goToCoverAfter(entry);
+    await waitForPhase(h.session, 'covers');
+    expect(commands(h, '/navigate').map(({ body }) => body.intent)).toEqual([
+      { mode: 'vertical', direction: 'next', format: 'scroll' },
+    ]);
+    expect(h.session.getState().covers!.id).not.toBe(hand.id);
+  });
+
+  it('asks for the Scroll of a cover by name when its offer is past its life', async () => {
+    const h = coverHarness();
+    h.setDealsOn();
+    const { assetId, assetRevision } = (await dealt(h)).offers[0]!;
     fifteenMinutesLater();
     expect(h.session.openCover()).toBe(true);
-    await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
-    await waitForPhase(h.session, 'covers');
-    expect(commands(h, '/activate')).toHaveLength(0);
-    expect(h.session.getState().covers!.id).not.toBe(hand.id);
+    await waitForPhase(h.session, 'active');
+    expect(commands(h, '/open')[1]!.body.target).toEqual({ kind: 'return', assetId, assetRevision });
+    expect(h.session.getState().entry!.offer.assetId).toBe(assetId);
   });
 
   it('opens a cover just inside the hand’s life', async () => {
@@ -2050,7 +2118,7 @@ describe('covers in Explore (#747)', () => {
     expect(commands(h, '/open')).toHaveLength(1);
   });
 
-  it('replaces a spent hand on screen when the person comes back to the app', async () => {
+  it('shows new covers after the spent ones when the person comes back to the app', async () => {
     const h = coverHarness();
     const hand = await dealt(h);
     h.session.setForeground(false);
@@ -2058,28 +2126,33 @@ describe('covers in Explore (#747)', () => {
     h.session.setForeground(true);
     await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
     await waitForPhase(h.session, 'covers');
-    expect(h.session.getState().covers!.id).not.toBe(hand.id);
+    expect(h.session.getState().covers).toMatchObject({ id: hand.id, index: 3 });
     expect(commands(h, '/activate')).toHaveLength(0);
   });
 
-  it('answers an offer the server refuses as unavailable by dealing a fresh hand, never the stale screen', async () => {
+  it('answers an offer the server refuses, and its Scroll by name too, with other covers, never the stale screen', async () => {
     {
       const h = coverHarness();
       const hand = await dealt(h);
       const phases = phasesOf(h);
       h.setActivationProblem('OFFER_UNAVAILABLE');
       h.session.openCover();
-      await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
+      await waitFor(() => expect(commands(h, '/open')).toHaveLength(3));
       await waitForPhase(h.session, 'covers');
-      await waitFor(() => expect(h.session.getState().covers!.id).not.toBe(hand.id));
-      expect(commands(h, '/activate')).toHaveLength(1);
+      expect(commands(h, '/open').map(({ body }) => (body.target as { kind: string }).kind)).toEqual([
+        'discover',
+        'return',
+        'discover',
+      ]);
+      await waitFor(() => expect(h.session.getState().covers).toMatchObject({ id: hand.id, index: 3 }));
+      expect(commands(h, '/activate')).toHaveLength(2);
       expect(phases).not.toContain('stale');
       expect(h.session.getState().entry).toBeUndefined();
-      // The new hand opens normally once the server accepts.
+      // The new ones open normally once the server accepts.
       h.setActivationProblem(undefined);
       h.session.openCover();
       await waitForPhase(h.session, 'active');
-      expect(commands(h, '/activate')).toHaveLength(2);
+      expect(commands(h, '/activate')).toHaveLength(3);
     }
   });
 
@@ -2125,7 +2198,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().covers).toBeUndefined();
   });
 
-  it("Back is not Explore's on covers with nothing before them, even after an essay was opened from one of them", async () => {
+  it("Back is not Explore's on covers with nothing before them, even after a Scroll was opened from one of them", async () => {
     const h = coverHarness();
     await dealt(h);
     h.session.openCover();
@@ -2208,11 +2281,9 @@ describe('cover passes and cover time (#748)', () => {
     await waitForPhase(h.session, 'covers');
     expect(commands(h, '/open')).toHaveLength(2);
     const more = bodyOf(h, '/open', 1);
-    expect(more.after).toEqual({ decisionId: hand.outcome.decisionId, format: 'scroll' });
-    expect(more.session).toEqual({
-      sessionId: hand.outcome.sessionId,
-      expectedIntentRevision: hand.outcome.intentRevision,
-    });
+    const { decisionId, sessionId, intentRevision } = hand.deals[0]!.outcome;
+    expect(more.after).toEqual({ decisionId, format: 'scroll' });
+    expect(more.session).toEqual({ sessionId, expectedIntentRevision: intentRevision });
     expect(more.passes).toEqual([
       { offerId: hand.offers[0]!.offerId, onScreen: 'over_5s', way: 'next_cover' },
       { offerId: hand.offers[1]!.offerId, onScreen: 'under_1_5s', way: 'next_cover' },
@@ -2243,7 +2314,7 @@ describe('cover passes and cover time (#748)', () => {
     h.session.nextCover();
     await waitForPhase(h.session, 'covers');
     const more = bodyOf(h, '/open', 1);
-    expect(more.after).toEqual({ decisionId: hand.outcome.decisionId, format: 'scroll' });
+    expect(more.after).toEqual({ decisionId: hand.deals[0]!.outcome.decisionId, format: 'scroll' });
     expect(more.passes).toBeUndefined();
     now += 2_000;
     h.session.openCover();

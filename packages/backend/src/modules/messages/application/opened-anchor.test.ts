@@ -8,9 +8,8 @@ describe('the anchor of an opened snippet', () => {
     expect(openedAnchor(resolved, stored)).toEqual({ ...resolved, quote: 'words' });
   });
 
-  it('leaves out an empty block label', () => {
-    const resolved = { kind: 'scroll_block', blockId: 'b' } as const;
-    const stored = { kind: 'scroll_block', blockId: 'b', blockType: 'diagram', blockVersion: 1, label: '' } as const;
-    expect(openedAnchor(resolved, stored)).toEqual(resolved);
+  it('opens a Reel at the moment that was sent', () => {
+    const range = { kind: 'reel_range', startMs: 1_000, endMs: 4_000 } as const;
+    expect(openedAnchor(range, range)).toEqual(range);
   });
 });

@@ -101,7 +101,7 @@ run_flow() {
     outcome="FAILED"
     failed=1
   elif grep -rqE --include=maestro.log 'onCommandFinished: Run .*KS-LANE-SKIP.* COMPLETED' "$KS_OUT/maestro/$name"; then
-    # A flow that found nothing to check says so itself (scroll-blocks.yaml: an evalScript that logs
+    # A flow that found nothing to check says so itself (an evalScript that logs
     # KS-LANE-SKIP; Maestro keeps script output out of its console and records the command in its own
     # log). It is reported as skipped, never as a pass.
     outcome="skipped"
@@ -116,13 +116,12 @@ run_flow tabs-and-back "$here/tabs-and-back.yaml"
 run_flow universe "$here/universe.yaml"
 if [ "$gallery" = "true" ]; then
   run_flow gallery "$here/gallery.yaml"
-  run_flow scroll-blocks "$here/scroll-blocks.yaml"
-  run_flow folio "$here/folio.yaml"
+  run_flow story "$here/story.yaml"
   run_flow space "$here/space.yaml"
   run_flow voyage "$here/voyage.yaml"
 else
-  echo "KS-LANE-SKIP gallery.yaml, scroll-blocks.yaml and folio.yaml: this APK was built without EXPO_PUBLIC_KS_GALLERY=1"
-  results+=("| gallery | skipped (APK built without the gallery) | - |" "| scroll-blocks | skipped (APK built without the gallery) | - |" "| folio | skipped (APK built without the gallery) | - |" "| space | skipped (APK built without the gallery) | - |" "| voyage | skipped (APK built without the gallery) | - |")
+  echo "KS-LANE-SKIP gallery.yaml and story.yaml: this APK was built without EXPO_PUBLIC_KS_GALLERY=1"
+  results+=("| gallery | skipped (APK built without the gallery) | - |" "| story | skipped (APK built without the gallery) | - |" "| space | skipped (APK built without the gallery) | - |" "| voyage | skipped (APK built without the gallery) | - |")
   run_flow no-gallery "$here/no-gallery.yaml"
 fi
 

@@ -1,22 +1,11 @@
 /**
- * English number formatting only in v1, and an integrity hash that never depends on the runtime
- * locale (coordinator ruling on #254): two devices in different locales must print the same
- * numbers and agree on every hash.
+ * What code computes never depends on the locale of the machine: two devices must agree on every hash, reading time and check.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import {
-  canonicalJson,
-  canonicalSha256,
-  computeIntegrity,
-  evaluateSimulation,
-  formatNumber,
-  formatWithUnit,
-  parseDocument,
-  renderTemplate,
-  validateDocument,
-} from './index.js';
-import { allFixtures } from './test-support/fixtures.js';
+import { expect, it } from 'vitest';
+import { checkScroll } from './admission/index.js';
+import { canonicalJson, coverOf, readingMinutesOf } from './index.js';
+import { MANCHESTER } from './scroll/test-support/manchester.js';
 
 const sourceDirectory = new URL('./', import.meta.url);
 
@@ -52,57 +41,24 @@ function withHostileLocale<T>(run: () => T): T {
   }
 }
 
-describe('English number formatting only, and a hash that does not depend on the locale', () => {
-  it('formats the same numbers whatever the runtime locale says', () => {
-    const formats = [
-      { decimals: 0, grouping: true, approximate: false },
-      { decimals: 2, grouping: false, approximate: true, suffix: '×' },
-    ] as const;
-    const expected = withHostileLocale(() => [
-      formatNumber(1_234_567.891, formats[0]),
-      formatNumber(-0.5, formats[1]),
-      formatWithUnit(4_096, formats[0], 'words'),
-      formatWithUnit(90, formats[0], '°'),
-    ]);
-    expect(expected).toEqual(['1,234,568', '~−0.50×', '4,096 words', '90°']);
-  });
+it('checks a Scroll, hashes it, times it and covers it the same under any locale', () => {
+  const answers = () => [
+    checkScroll(MANCHESTER).kind,
+    canonicalJson(MANCHESTER),
+    readingMinutesOf(MANCHESTER),
+    coverOf(MANCHESTER),
+  ];
+  expect(answers()[0]).toBe('valid');
+  expect(withHostileLocale(answers)).toEqual(answers());
+});
 
-  it('renders a simulation’s readout in English under any locale', () => {
-    const fixtures = allFixtures();
-    const attention = fixtures[0]?.document.sections[1]?.blocks[2];
-    if (attention?.type !== 'simulation' || attention.data.readout === undefined) throw new Error('fixture changed');
-    const readout = attention.data.readout.template;
-    const text = withHostileLocale(() =>
-      renderTemplate(readout, attention.data, evaluateSimulation(attention.data, { len: 4_096 })),
-    );
-    expect(text).toBe('~64× the work of 512 words');
-  });
-
-  it('computes every fixture’s committed integrity hash and canonical form under any locale', () => {
-    for (const item of allFixtures()) {
-      const { integrity, rendition: _rendition, ...body } = item.document;
-      const [hash, json, sha, valid, parsed] = withHostileLocale(() => [
-        computeIntegrity(item.document),
-        canonicalJson(item.document),
-        canonicalSha256({ ...body }),
-        validateDocument(item.document).kind,
-        parseDocument(item.document, { verify: true }).kind,
-      ]);
-      expect(hash, item.name).toBe(integrity.sha256);
-      expect(json, item.name).toBe(canonicalJson(item.document));
-      expect(sha, item.name).toBe(canonicalSha256({ ...body }));
-      expect([valid, parsed], item.name).toEqual(['valid', 'valid']);
-    }
-  });
-
-  it('uses no locale-sensitive API in the package’s own code', () => {
-    const forbidden =
-      /\.toLocale\w*\(|\.localeCompare\(|Intl\.(?:NumberFormat|DateTimeFormat|Collator|PluralRules|ListFormat|RelativeTimeFormat|DisplayNames)\b/u;
-    const files = readdirSync(sourceDirectory, { recursive: true, encoding: 'utf8' }).filter(
-      (file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.startsWith('test-support'),
-    );
-    expect(files.length).toBeGreaterThan(30);
-    const offenders = files.filter((file) => forbidden.test(readFileSync(new URL(file, sourceDirectory), 'utf8')));
-    expect(offenders).toEqual([]);
-  });
+it('uses no locale-sensitive API in the package’s own code', () => {
+  const forbidden =
+    /\.toLocale\w*\(|\.localeCompare\(|Intl\.(?:NumberFormat|DateTimeFormat|Collator|PluralRules|ListFormat|RelativeTimeFormat|DisplayNames)\b/u;
+  const files = readdirSync(sourceDirectory, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.includes('test-support'),
+  );
+  expect(files.length).toBeGreaterThan(30);
+  const offenders = files.filter((file) => forbidden.test(readFileSync(new URL(file, sourceDirectory), 'utf8')));
+  expect(offenders).toEqual([]);
 });

@@ -15,7 +15,7 @@ import { fixtureComposerSnapshot, seedComposerBuffer } from '../support/composer
 import { evidenceUseCase } from '../support/evidence.js';
 import { experienceUseCases } from '../support/experience.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
-import { admitStarter, scrollUseCases } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,9 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedAsset, seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { gate } from '../support/fixture-model.js';
 import { recordingPerson } from '../support/recording-person.js';
+import { storeStory } from '../support/story.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { leaveJobsInRemovedQueues } from '../support/removed-queues.js';
 
 /** CI fixture: a run descriptor and a reservation written straight through the ledger port. */
 function fixtureRunDescriptor(id: string) {
@@ -647,7 +650,7 @@ describe('durable selective Clear', () => {
     const asset = await seedAsset(database.db);
     const useCases = await experienceUseCases(database, { recording: true });
     const scroll = await scrollUseCases(database, { recording: true });
-    const starter = await admitStarter(scroll.importScroll);
+    const starter = await storeStory(database.db);
     // Explicit CI attribution fixture for exercising personal topic-row erasure; no runtime taxonomy inference.
     await database.db
       .insertInto('content.encounter_topics')
@@ -688,7 +691,7 @@ describe('durable selective Clear', () => {
           explanationUnitId: coverageSource.explanation_unit_id,
           framing: 'factual',
           framingSha256: canonicalSha256({ kind: 'factual' }),
-          readingFactsVersion: 2,
+          readingFactsVersion: 5,
           readingFactsSha256: canonicalSha256(coverageSource.reading_facts),
           catalogueVersion: CONCEPT_CATALOGUE_VERSION,
           catalogueSha256: planCoverageCatalogue().sha256,
@@ -697,7 +700,7 @@ describe('durable selective Clear', () => {
               topicId: 'earth.seasons',
               facetId: 'earth.seasons.axial-tilt',
               meaningSha256: planCoverageCatalogue().meaningSha256('earth.seasons', 'earth.seasons.axial-tilt')!,
-              requiredBlockIds: ['intro-look-up'],
+              requiredBlockIds: ['p1'],
             },
           ],
         },
@@ -713,7 +716,7 @@ describe('durable selective Clear', () => {
     const applyEvidence = evidenceUseCase(database);
     const withPersonalScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
     const ledger = makeAttemptLedger(database.db);
-    /** A person's reading of the starter Scroll: exposure, observations and a projected evidence revision. */
+    /** A person's reading of a story: exposure, observations and a projected evidence revision. */
     const seedReading = async (person: FixturePerson) => {
       const exposure = await openActive(scroll, person, starter);
       await activatedAgo(database.db, exposure.exposureId, 30);
@@ -808,10 +811,7 @@ describe('durable selective Clear', () => {
       const opened = await scroll.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'return', assetId: starter.assetId, assetRevision: starter.revision },
-        capabilities: {
-          documentSchemas: ['scroll-document.v1'],
-          blocks: { fallback: [1], paragraph: [1], subheading: [1] },
-        },
+        capabilities: scrollCapabilities,
       });
       if (opened.kind !== 'accepted' || opened.outcome.status !== 'ready')
         throw new Error('fixture navigation refused');
@@ -1434,6 +1434,7 @@ describe('durable selective Clear', () => {
       expect(before.erased['identity.recording_lifecycle_witnesses']).toBe(1);
       expect(before.erased['experience.cover_outcomes']).toBe(1);
       expect(before.erased['experience.recording_channel_certificates']).toBeGreaterThan(0);
+      await leaveJobsInRemovedQueues(boss, erased.universeId);
       const command = body();
       await cases().start(authority(erased), command);
       await cases().process(job(erased, command.commandId));

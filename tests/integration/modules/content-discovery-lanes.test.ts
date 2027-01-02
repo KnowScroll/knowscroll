@@ -11,9 +11,9 @@ import { UNSEEN_FIRST_MAX_UNITS } from '../../../packages/backend/src/modules/co
 import { rotationCursor } from '../../../packages/backend/src/modules/content/adapters/discovery-store.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { textCapabilities } from '../support/scroll.js';
+import { bothFormats } from '../support/capabilities.js';
 
-const capabilities = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const capabilities = bothFormats;
 const TOPIC = 'ci.lanes.topic';
 
 describe('discovery lanes are a rotating sample (real PostgreSQL, labelled CI fixtures)', () => {

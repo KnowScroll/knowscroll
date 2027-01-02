@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
-import { ResearchRefusal, researchUrl, type ResearchPage } from '../../../infrastructure/research/public-pages.js';
+import {
+  mayBeReadLater,
+  ResearchRefusal,
+  researchUrl,
+  type ResearchPage,
+} from '../../../infrastructure/research/public-pages.js';
 import type { SearchOutcome, WebSearch } from '../../../infrastructure/research/serper.js';
 import { readCatalogueIn } from '../adapters/catalogue-store.js';
 import { readCandidatePages } from '../adapters/recipe-proposals.js';
@@ -110,22 +115,6 @@ export type FindPagesResult =
     };
 
 export type FindPages = (request: FindPagesRequest, signal: AbortSignal) => Promise<FindPagesResult>;
-
-/** The refusals of a fetch that may pass: the network's, not the page's. */
-const TRANSIENT = new Set(['dns_timeout', 'request_timeout', 'network_failed']);
-
-/**
- * Whether a fetch failed in a way that may pass: the network's (a timeout, a reset), a host that answered busy (HTTP 408, 425, 429 or any 5xx),
- * or anything that is not a refusal of the research reader at all. Such a page is not stored, so a later run reads it again; a page that is gone
- * (404, 410) or that the host refuses (any other status) is stored as refused, so it stops taking one of the run's few fetches.
- */
-function transientFailure(error: unknown): boolean {
-  if (!(error instanceof ResearchRefusal)) return true;
-  if (TRANSIENT.has(error.code)) return true;
-  if (error.code !== 'http_refused') return false;
-  const status = error.status;
-  return status === undefined || status === 408 || status === 425 || status === 429 || status >= 500;
-}
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -405,7 +394,7 @@ export function makeFindPages(deps: FindPagesDependencies): FindPages {
         page = await deps.read(item.url);
       } catch (error) {
         // A failure that may pass is not stored, so a later search reads the page again.
-        if (transientFailure(error) || !(error instanceof ResearchRefusal)) {
+        if (mayBeReadLater(error) || !(error instanceof ResearchRefusal)) {
           counts.deferred += 1;
           continue;
         }

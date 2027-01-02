@@ -6,17 +6,18 @@ import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/c
 import { type NavigationOutcome } from '@knowscroll/contracts';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 
 /** Stands in for the Scroll the generator would publish for this recipe: the recipe's own asset ID. */
-async function publishRecipe(cases: Cases, key: RecipeKey) {
-  const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-  source.assetId = RECIPES[key].assetId;
-  source.publication.explanationUnitId = `ci-library-continuity-${key}`;
-  const imported = await cases.importScroll(source);
-  if (imported.kind !== 'imported') throw new Error(`fixture admission refused for ${key}`);
+async function publishRecipe(database: TestDatabase<Database>, key: RecipeKey) {
+  const imported = await storeStory(database.db, {
+    assetId: RECIPES[key].assetId,
+    unit: `ci-library-continuity-${key}`,
+  });
   return { assetId: imported.assetId, assetRevision: imported.revision };
 }
 
@@ -44,9 +45,9 @@ describe('content admit-continuity over the library plan (real PostgreSQL, CI fi
   });
 
   it('admits what is published, skips what is not, is idempotent, and navigation then offers the moves', async () => {
-    const seasons = await publishRecipe(cases, 'seasons');
-    const hemispheres = await publishRecipe(cases, 'seasons-hemispheres');
-    await publishRecipe(cases, 'greenhouse');
+    const seasons = await publishRecipe(database, 'seasons');
+    const hemispheres = await publishRecipe(database, 'seasons-hemispheres');
+    await publishRecipe(database, 'greenhouse');
 
     // seasons-elsewhere (Part 3) and greenhouse-limits are not published yet.
     const dry = await admit(true);
@@ -57,7 +58,7 @@ describe('content admit-continuity over the library plan (real PostgreSQL, CI fi
     });
     expect(await rowCounts()).toEqual({ units: 0, links: 0 });
 
-    const elsewhere = await publishRecipe(cases, 'seasons-elsewhere');
+    const elsewhere = await publishRecipe(database, 'seasons-elsewhere');
     const dryAfter = await admit(true);
     expect(dryAfter).toMatchObject({ seriesRevisionsAdmitted: 1, linksAdmitted: 4 });
     expect(await rowCounts()).toEqual({ units: 0, links: 0 });
@@ -76,7 +77,7 @@ describe('content admit-continuity over the library plan (real PostgreSQL, CI fi
     expect(await rowCounts()).toEqual({ units: 3, links: 4 });
 
     // A recipe published later is picked up by the next run, and only what is new is written.
-    await publishRecipe(cases, 'greenhouse-limits');
+    await publishRecipe(database, 'greenhouse-limits');
     expect(await admit(false)).toMatchObject({ seriesRevisionsAdmitted: 0, linksAdmitted: 1 });
     expect(await rowCounts()).toEqual({ units: 3, links: 5 });
 
@@ -86,7 +87,7 @@ describe('content admit-continuity over the library plan (real PostgreSQL, CI fi
       await cases.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'return', ...hemispheres },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     );
     const activated = await cases.activateOffer(person.authority, {
@@ -121,15 +122,14 @@ describe('content admit-continuity over the library plan (real PostgreSQL, CI fi
 
   it('replaces a link when a Scroll is republished, keeping the old rows as history', async () => {
     const before = await rowCounts();
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = RECIPES['seasons-hemispheres'].assetId;
-    source.publication.explanationUnitId = 'ci-library-continuity-seasons-hemispheres';
-    source.draft.title = 'CI fixture corrected hemispheres';
-    expect(await cases.importScroll(source)).toMatchObject({ kind: 'imported', revision: 2 });
+    await storeStory(database.db, {
+      replaces: {
+        assetId: RECIPES['seasons-hemispheres'].assetId,
+        revision: 1,
+        unit: 'ci-library-continuity-seasons-hemispheres',
+      },
+      parts: { title: 'CI fixture corrected hemispheres' },
+    });
 
     const summary = await admit(false);
     expect(summary).toMatchObject({ seriesRevisionsAdmitted: 1, linksAdmitted: 4 });

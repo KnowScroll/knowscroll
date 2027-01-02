@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { admitDocument, canonicalSha256 } from '@knowscroll/scroll-model';
+import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   COVERAGE_POLICY,
@@ -10,7 +10,6 @@ import {
   type CoverageMapping,
 } from '@knowscroll/backend/modules/content';
 import {
-  importEditorialScrollUseCase,
   makeAdmitCoverage,
   makeCoverageAdmissionPorts,
   coverageAdmissionUseCase,
@@ -20,7 +19,7 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedAsset, seedPerson } from '../support/fixtures.js';
-import { starterSource } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 
 /** These are synthetic mappings/semantic approvals, never a live catalogue admission or formation. */
 describe('Content coverage sidecars (real PostgreSQL, CI fixtures only)', () => {
@@ -41,40 +40,29 @@ describe('Content coverage sidecars (real PostgreSQL, CI fixtures only)', () => 
     return makeAdmitCoverage(makeCoverageAdmissionPorts(database.db, fixtureAuthority));
   }
   async function fixture() {
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-coverage-only-not-live-semantics';
-    source.publication.explanationUnitId = 'ci-coverage-unit-' + randomUUID();
-    source.draft.title = 'CI fixture static coverage, not semantic approval';
-    const result = await importEditorialScrollUseCase(database.db)(source);
-    expect(result.kind).toBe('imported');
+    const story = await storeStory(database.db, {
+      parts: { title: 'CI fixture static coverage, not semantic approval' },
+    });
     const row = await database.db
       .selectFrom('content.asset_revisions')
       .select(['document', 'reading_facts'])
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', story.assetId)
       .where('revision', '=', 1)
       .executeTakeFirstOrThrow();
-    const parsed = admitDocument(row.document);
-    if (parsed.kind !== 'valid') throw new Error('fixture_document_invalid');
     const provenance = await database.db
       .selectFrom('content.asset_provenance')
       .select('provenance')
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', story.assetId)
       .where('revision', '=', 1)
       .executeTakeFirstOrThrow();
     const map: CoverageMapping = {
       version: COVERAGE_POLICY,
-      documentSha256: parsed.document.integrity.sha256,
+      documentSha256: story.document.integrity.sha256,
       provenanceSha256: canonicalSha256(provenance.provenance),
-      explanationUnitId: parsed.document.explanationUnitId,
+      explanationUnitId: story.unit,
       framing: 'factual',
-      framingSha256: canonicalSha256(parsed.document.framing),
-      readingFactsVersion: 2,
+      framingSha256: canonicalSha256({ kind: 'factual' }),
+      readingFactsVersion: 5,
       readingFactsSha256: canonicalSha256(row.reading_facts),
       catalogueVersion: CONCEPT_CATALOGUE_VERSION,
       catalogueSha256: planCoverageCatalogue().sha256,
@@ -83,19 +71,19 @@ describe('Content coverage sidecars (real PostgreSQL, CI fixtures only)', () => 
           topicId: 'earth.seasons',
           facetId: 'earth.seasons.axial-tilt',
           meaningSha256: planCoverageCatalogue().meaningSha256('earth.seasons', 'earth.seasons.axial-tilt')!,
-          requiredBlockIds: ['intro-look-up'],
+          requiredBlockIds: ['p1'],
         },
       ],
     };
     const command: CoverageCommand = {
       version: 'content-coverage-command.v1',
-      assetId: source.assetId,
+      assetId: story.assetId,
       assetRevision: 1,
       expectedHeadRevision: 0,
       semanticReviewReference: 'ci-fixture-only-semantic-review',
       change: { kind: 'admit', mapping: map },
     };
-    return { command, map, source, before: canonicalSha256(row) };
+    return { command, map, before: canonicalSha256(row) };
   }
   async function read(command: CoverageCommand) {
     const person = await seedPerson(database.db);
@@ -228,7 +216,7 @@ describe('Content coverage sidecars (real PostgreSQL, CI fixtures only)', () => 
         expectedHeadRevision: 1,
         change: {
           kind: 'admit',
-          mapping: { ...f.map, bindings: [{ ...f.map.bindings[0]!, requiredBlockIds: ['intro-short-version'] }] },
+          mapping: { ...f.map, bindings: [{ ...f.map.bindings[0]!, requiredBlockIds: ['p2'] }] },
         },
       }),
     );
@@ -282,7 +270,7 @@ describe('Content coverage sidecars (real PostgreSQL, CI fixtures only)', () => 
     // Revisions cannot be changed, so the damaged one is a second row with the first one's hash, and the head moves to it.
     await sql`insert into content.coverage_revisions(asset_id,asset_revision,revision,status,mapping_sha256,command_sha256,semantic_review_reference,mapping)
       select asset_id,asset_revision,2,status,mapping_sha256,command_sha256,semantic_review_reference,
-        jsonb_set(mapping,'{bindings,0,requiredBlockIds}','["violet-eye"]')
+        jsonb_set(mapping,'{bindings,0,requiredBlockIds}','["p4"]')
       from content.coverage_revisions where asset_id=${f.command.assetId}::uuid and revision=1`.execute(database.db);
     await sql`update content.coverage_heads set revision=2 where asset_id=${f.command.assetId}::uuid`.execute(
       database.db,

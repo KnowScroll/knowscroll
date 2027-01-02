@@ -1,6 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { content, dimension, layout, space, spacing, type Breakpoint } from '@knowscroll/design-tokens';
@@ -8,6 +7,7 @@ import { AccountButton, printedSurface, TopBar, useDisplay } from '@knowscroll/u
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountInitial } from '../../providers/account-scope';
 import { usesRail } from './app-navigation';
+import { useStatusIcons } from './status-icons';
 
 export interface ScreenFrameProps {
   /** `paper` for content screens; `space` for the universe and the first-arrival ground. */
@@ -70,11 +70,7 @@ export function ScreenFrame({
   const initial = useAccountInitial();
   useDocumentTitle(pageTitle ?? title ?? 'KnowScroll');
 
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle(tone === 'space' ? 'light' : 'dark');
-    }, [tone]),
-  );
+  useStatusIcons(tone === 'space' ? 'light' : 'dark');
 
   const account = accountInHeader ? (
     <AccountButton

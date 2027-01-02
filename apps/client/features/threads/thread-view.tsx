@@ -3,7 +3,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import {
   aboutThread,
-  answersKey,
   peopleInThread,
   threadStanding,
   type AccountScope,
@@ -22,7 +21,6 @@ import { layout, spacing } from '@knowscroll/design-tokens';
 import { ScreenReaderOnly, Skeleton, Text, useDisplay, type Spot } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
-import { useMadeToOrder } from '../../providers/made-to-order';
 import { ChatColumn } from '../conversations/chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader, type ChatHeaderProps } from '../conversations/chat-header';
 import { DraftComposer } from '../conversations/draft-composer';
@@ -31,19 +29,11 @@ import { useFollowEnd } from '../conversations/use-follow-end';
 import { useFriends } from '../conversations/use-friends';
 import { useReply } from '../conversations/use-reply';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
-import { AsksBar } from '../scenarios/asks-bar';
-import { BranchSheets } from '../scenarios/branch-sheets';
-import { useMarkHere } from '../scenarios/use-mark-here';
-import { useScenarioBoard } from '../scenarios/use-scenarios';
-import { useThreadBranches } from '../scenarios/use-thread-branches';
 import { useOpenFound } from '../talk-search/use-open-found';
 import { useStartSearch } from '../talk-search/use-start-search';
-import { CallAtEnd } from './call-at-end';
-import { useCallInChat } from './use-call-in-chat';
 import { InviteSheet } from './invite-sheet';
 import { LiveLine, useMovedOn } from './live-line';
 import { NextPartButton, PlayingPartButton } from './next-part-button';
-import { useOwnPlace } from './own-place';
 import { PartSheet } from './part-sheet';
 import { ShareMomentSheet } from './share-moment-sheet';
 import { ThreadCard, ThreadPanel } from './thread-card';
@@ -52,7 +42,6 @@ import { readInThreadHref, snippetHref } from './thread-links';
 import { ThreadMessages } from './thread-messages';
 import { ThreadPlayer } from './thread-player';
 import { ThreadPlus } from './thread-plus';
-import { useThreadCalls } from './use-thread-calls';
 import { useThreadPlaces } from './use-thread-places';
 import { useWhenBack } from './use-when-back';
 import { useThreadPlayer } from './use-thread-player';
@@ -83,9 +72,8 @@ export interface ThreadViewProps {
  */
 export function ThreadView({ scope, thread, controller, state, title, back, onLeft }: ThreadViewProps) {
   const router = useRouter();
-  const { breakpoint, width, reducedMotion } = useDisplay();
+  const { breakpoint, width } = useDisplay();
   const wide = breakpoint === 'desktop';
-  useMarkHere(scope, thread.threadId);
   const { episodes, participants } = state;
   const series = state.sequence === 'series';
   // Where the people of a series are (D-065). This screen's player and the thread's reader are all that tell it of this person.
@@ -108,8 +96,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
     },
     [parties.controller],
   );
-  /** The part opened last on this device, for the branch map (X04). */
-  const last = useOwnPlace(scope, thread.threadId);
   const [card, setCard] = useState(false);
   // Beside the messages the card lies open already, so a window that grew that wide closes the sheet.
   if (wide && card) setCard(false);
@@ -125,62 +111,19 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const [menu, setMenu] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
   const reply = useReply(state.messages);
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  // What if and Another perspective are a way into Scrolls made to order: every part of them is drawn, and read, only while the
-  // API says those are on (D-436).
-  const madeToOrder = useMadeToOrder();
-  const board = useScenarioBoard(scope, thread, madeToOrder);
   const opening = useOpenFound({ ready: true, openAt: controller.openAt });
   const search = useStartSearch(scope, threadHasList(width));
-  const end = useFollowEnd(
-    [
-      String(opening.waits),
-      state.messages.length,
-      state.invites.length,
-      board.state.cards.length,
-      answersKey(board.state.cards),
-    ].join(':'),
-  );
+  const end = useFollowEnd([String(opening.waits), state.messages.length, state.invites.length].join(':'));
 
   const ownPersonId = participants.find((participant) => participant.you)?.person.personId;
-  // "Call it" (D-155, D-512): the calls of the series' parts, and the one that stands at the end of the chat.
-  const calls = useThreadCalls(scope, thread, series);
-  // It waits for the places: until then nobody can say whether the person is done with a part, and so what it may show.
-  const settled = parties.state.phase !== 'loading' && !opening.waits;
-  const call = useCallInChat({ calls, own: ownPlace, front: front && settled, inView: !end.away });
   // A part may have been read or finished in front of this screen. Nobody should wait for a hint or the next poll to see it.
   useWhenBack(front, () => {
     if (!series) return;
     void parties.controller.load();
-    void calls.controller.load();
   });
-  const { notice, locking } = calls.state;
-  const callPart = call.shown?.call.part;
-  /** Everybody who takes part shows where they are. The list of people says the same. */
-  const everyone = participants.every(
-    ({ joined, person }) => !joined || places.some((place) => place.person.personId === person.personId),
-  );
-  const bringCall = (part: number) => {
-    call.bring(part);
-    end.toLatest(!reducedMotion);
-  };
-  const branches = useThreadBranches({
-    scope,
-    thread,
-    title,
-    state,
-    board,
-    selectedAssetId: last.selected ?? standing?.here.assetId,
-    onBranchStarted: () => {
-      end.follow();
-      // The new card is below the fold: show it once the branches are read and laid out.
-      setTimeout(() => end.ref.current?.scrollToEnd({ animated: false }), 150);
-    },
-  });
-
   const hrefOf = (episode: ThreadEpisode) =>
     episode.kind === 'reel' ? undefined : readInThreadHref(thread, episode.assetId, series ? episode.part : undefined);
   const openPart = (episode: ThreadEpisode) => {
-    last.select(episode.assetId);
     const href = hrefOf(episode);
     if (href === undefined) player.watch(episode.assetId);
     else router.push(href);
@@ -211,7 +154,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           participants,
           invites: state.invites,
           places,
-          calls: calls.state.calls,
           muted: state.muted,
           player: playing,
           hiding: series
@@ -223,8 +165,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             : undefined,
           onOpen: openPart,
           onPart: ({ assetId }) => setSheet({ open: true, assetId }),
-          onCall: bringCall,
-          onMap: madeToOrder && branches.mapOffered ? branches.map.show : undefined,
           onMute: (muted) => void controller.mute(muted),
           onSearch: () => search(thread.threadId),
           onInvite: () => {
@@ -249,16 +189,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const others = othersIn(participants);
   const sheetPart = episodes.find((episode) => episode.assetId === sheet?.assetId);
   const momentPart = standing?.here.state === 'unavailable' ? undefined : standing?.here;
-  const canCall = calls.state.calls.some(({ stage }) => stage === 'open');
   const sheets = card || inviting || reporting !== undefined || player.moment !== undefined || sheet?.open === true;
   return (
     <View style={styles.ready}>
-      <ChatColumn
-        role="region"
-        aria-label="Conversation"
-        takesFocus={player.putAway + call.putAway}
-        style={styles.main}
-      >
+      <ChatColumn role="region" aria-label="Conversation" takesFocus={player.putAway} style={styles.main}>
         <ChatHeader
           back={back}
           face={
@@ -319,29 +253,13 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             end={end}
             opening={opening}
             under={reel === undefined ? CHAT_HEADER_ROOM : 0}
-            last={(room) => (
-              <CallAtEnd
-                at={call}
-                room={room}
-                everyone={everyone}
-                notice={notice?.part === callPart ? notice?.reason : undefined}
-                locking={locking !== undefined && locking === callPart}
-              />
-            )}
             onOpenSnippet={(messageId) => router.push(snippetHref(thread, messageId))}
-            branches={board.state.cards}
-            openedBranches={board.state.opened}
-            onOpenBranch={branches.openBranch}
-            onContinueBranch={branches.scenarios.continueBranch}
-            onRemoveBranch={branches.scenarios.removeBranch}
-            onAsk={branches.scenarios.askFromMessage}
             onReply={reply.start}
             onReport={(message) =>
               setReporting({ kind: 'message', messageId: message.messageId, author: reported(message.author) })
             }
           />
         )}
-        {madeToOrder ? <AsksBar onAsk={branches.scenarios.askFromRoot} /> : null}
         <DraftComposer
           scope={scope}
           draftKey={draftKey(thread.threadId)}
@@ -349,11 +267,11 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           focusSignal={reply.asked}
           replyTo={reply.target}
           onCancelReply={reply.clear}
-          plusName="Call it or share a moment"
+          plusName="Share a moment"
           plusPlace={plus}
           plusOpen={menu.open}
           onPlus={
-            momentPart === undefined && reel === undefined && !canCall
+            momentPart === undefined && reel === undefined
               ? undefined
               : () => plus.current?.measureInWindow((x, y, size) => setMenu({ open: true, from: { x, y, size } }))
           }
@@ -367,11 +285,9 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
         <ThreadPlus
           visible={menu.open}
           from={menu.from}
-          calls={calls.state.calls}
           part={momentPart}
           playing={watching}
           onClose={() => setMenu({ ...menu, open: false })}
-          onCall={bringCall}
           onMoment={shareMoment}
         />
         <InviteSheet
@@ -406,12 +322,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             places={places}
             others={others}
             playing={sheetPart === watching}
-            call={calls.state.calls.find(({ part }) => part === sheetPart.part)}
             hrefOf={hrefOf}
             onClose={() => setSheet({ open: false, assetId: sheetPart.assetId })}
             onOpen={openPart}
             onMoment={shareMoment}
-            onCall={bringCall}
           />
         )}
         {player.moment === undefined ? null : (
@@ -430,18 +344,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             }}
           />
         )}
-        {madeToOrder ? (
-          <BranchSheets
-            scope={scope}
-            thread={thread}
-            scenarios={branches.scenarios}
-            map={branches.map}
-            suggestions={board.state.suggestions}
-            navigate="push"
-            onChosen={branches.scenarios.branchStarted}
-            onOpenEpisode={last.select}
-          />
-        ) : null}
         <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
       </ChatColumn>
       {/* After the messages, so a resize across 1024 px adds or takes away only this: a playing Reel goes on. */}

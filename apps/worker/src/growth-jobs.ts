@@ -42,7 +42,7 @@ export const pageSearchRuns = (config: Pick<WorkerConfig, 'researchSearch'>): bo
  * The gap loop's two scheduled consumers (#674, D-414): `supply.scan-gaps` (SQL only) and `supply.brief-gap` (background class: it asks
  * the brief role through the production harness and commissions production of what code accepts, held for review). Both are registered
  * on every worker and both do nothing while `KS_SUPPLY_GROWTH_ENABLED` is off, so a world that leaves it off keeps its cron
- * jobs short and harmless; the brief job also needs the production grant (`KS_REASONING_PRODUCTION_ENABLED`). They log counts only.
+ * jobs short and harmless; the brief job also needs a world that makes stories (`WorkerConfig.makesStories`), because it orders them. They log counts only.
  *
  * Where search is on (`KS_RESEARCH_SEARCH_ENABLED=1` and a daily cap above 0, #895) the brief job also looks for new research pages before it
  * asks the brief role about a shallow planet or an empty facet that has no unused eligible page: once a UTC day for a planet, within the cap,
@@ -87,7 +87,7 @@ export function gapLoopConsumers(deps: {
       })
     : undefined;
   const brief = makeBriefGaps({
-    enabled: config.supplyGrowthEnabled && config.reasoning.productionEnabled,
+    enabled: config.supplyGrowthEnabled && config.makesStories,
     growthDailyCap: config.supplyGrowthDailyCap,
     lock: gapBriefLock(db),
     store: gapBriefStore(db),

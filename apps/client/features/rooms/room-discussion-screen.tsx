@@ -7,6 +7,8 @@ import { content, layout } from '@knowscroll/design-tokens';
 import { Skeleton, StateBlock } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { ChatColumn } from '../conversations/chat-column';
+import { useTalkListLook } from '../conversations/talk-list-look';
+import { useStatusIcons } from '../shell/status-icons';
 import { OpenDiscussion } from './discussion-screen';
 import { MemberRoom } from './member-room';
 import { isRoomId } from './room-links';
@@ -32,6 +34,9 @@ function DiscussionOrChannel({
   const view = workspace.state.view;
   const pinned =
     view?.status === 'member' && view.discussions.some((entry) => entry.discussionId === discussionId && entry.pinned);
+  const { icons } = useTalkListLook();
+  // A channel has the room's band at the top, which sets them by its own colour.
+  useStatusIcons(pinned ? undefined : icons);
   if (view?.status === 'member' && pinned)
     return (
       <MemberRoom

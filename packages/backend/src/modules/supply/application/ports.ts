@@ -20,10 +20,7 @@ import type {
   Catalogue,
   ChooseScrollRecipe,
   EncounterSnapshot,
-  ReadMadeToOrderProductionIn,
   ReadScrollAskFacts,
-  ReadScrollSourcePages,
-  RecordMadeToOrderScroll,
   ReadDiscoveryCandidates,
   ReadExactEncounter,
   ReadRegionEncounterCandidates,
@@ -60,11 +57,6 @@ export type Source = Extract<CreateContentRequest['intent'], { kind: 'variant' }
 /** Which limit closed an ask as `budget_unavailable` (D-387). */
 export type AskLimitKind = NonNullable<Extract<ContentRequestStatus, { status: 'unavailable' }>['limit']>['kind'];
 export type UnavailableReason = Extract<ContentRequestStatus, { status: 'unavailable' }>['reason'];
-/** The ask order a person's question became: its identity, and the Scroll made for it (open to its asker only). */
-export interface AskOrderLink {
-  readonly orderId: string;
-  readonly assetId: string;
-}
 export interface Demand {
   readonly id: string;
   readonly command: CreateContentRequest;
@@ -85,8 +77,6 @@ export interface Demand {
   readonly retries?: number;
   readonly brief?: CanonicalBrief;
   readonly workId?: string;
-  /** Set once an ask from here became an ask order; such a request waits on that order, not on a shared group. */
-  readonly askOrder?: AskOrderLink;
   /** `pending` until a `matching` ask has its match. */
   readonly decision: 'reuse' | 'join' | 'create' | 'refuse' | 'pending';
   /**
@@ -146,8 +136,6 @@ export interface SupplyStore {
   countGrowthSince(scope: PersonalScopeTx, since: Date): Promise<number>;
   /** The person's own asks that are still open (waiting to be matched or produced), which bound their poll jobs. */
   countOpenPersonDemands(scope: PersonalScopeTx): Promise<number>;
-  /** Ask orders this person's requests made since `since`: what the person's daily ask cap counts. */
-  countAskOrdersSince(scope: PersonalScopeTx, since: Date): Promise<number>;
   closeWork(scope: PersonalScopeTx, id: string): Promise<void>;
   /**
    * Closes the shared group only when no request other than `requestId` is still waiting on it. A waiter that ends (or
@@ -189,16 +177,6 @@ export interface PlannedDemandLedger {
    * in that order, so two transactions never wait on each other's counter rows in opposite orders.
    */
   add(scope: PersonalScopeTx, when: Date, counts: readonly PlannedOutcomeCount[]): Promise<void>;
-}
-/** Quartermaster's ledger of ask orders: names no person and no words (see migration 0087). */
-export interface AskOrderLedger {
-  /** Orders made since `since`, for the world's daily cap. */
-  countSince(scope: PersonalScopeTx, since: Date): Promise<number>;
-  insert(scope: PersonalScopeTx, orderId: string): Promise<void>;
-  /** Notes, once, when the order's Scroll was first seen admitted. */
-  markReady(scope: PersonalScopeTx, orderId: string): Promise<void>;
-  /** How long the latest finished orders took, in seconds, newest first. Only orders made under the support check count (D-252). */
-  recentWaitsSeconds(scope: PersonalScopeTx, limit: number): Promise<readonly number[]>;
 }
 export type Refusal =
   | 'scope_refused'
@@ -298,11 +276,8 @@ export interface SupplyPorts {
   readonly readProduction: ReadScrollProduction;
   /** Sends the production job of one take of a recipe in the caller's transaction (idempotent per recipe, version and take). */
   readonly enqueueProduction: (scope: PersonalScopeTx, recipe: string, take: number) => Promise<void>;
-  /**
-   * The same for the answer to a person's question (an ask order), on the queue of its own whose claim covers its fourteen
-   * requests (D-267, D-297). A library recipe and a what-if never use it.
-   */
-  readonly enqueueAnswerProduction: (scope: PersonalScopeTx, recipe: string, take: number) => Promise<void>;
+  /** Whether this world makes stories. Where it does not, nothing is ordered and nobody waits for one. */
+  readonly makesStories: boolean;
   /** Shared Scroll productions Create may start per UTC day, by who asks; 0 turns Create off for that origin. */
   readonly createDailyCaps: Readonly<Record<CommissionOrigin, number>>;
   /**
@@ -326,23 +301,9 @@ export interface SupplyPorts {
   readonly lockCurrent: LockCurrentEncounters;
   readonly readExact: ReadExactEncounter;
   readonly checkSource: CheckRequestSource;
-  /** The stop an ask from here was made from, and the questions its Scroll suggests; absent when the anchor is not in the revision. */
+  /** Whether the paragraph an ask from here was made at is in the revision: absent when it is not. */
   readonly readAskFacts: ReadScrollAskFacts;
-  /** The public pages an ask order's answer may rest on, chosen by code from the source Scroll's own provenance. */
-  readonly readSourcePages: ReadScrollSourcePages;
-  readonly recordOrder: RecordMadeToOrderScroll;
-  /** Where an ask order's production stands, read on the caller's own transaction. */
-  readonly readOrderProduction: ReadMadeToOrderProductionIn;
-  readonly askLedger: AskOrderLedger;
   readonly plannedLedger: PlannedDemandLedger;
-  /**
-   * `KS_MADE_TO_ORDER_ENABLED` (D-436): whether anything made to order may be made at all. Off, an ask order is not made (the request
-   * closes as `budget_unavailable` with the limit `off`), is not retried and is not advanced. It is a switch, not a cap: the caps below
-   * keep their own meaning.
-   */
-  readonly madeToOrderEnabled: boolean;
-  /** Ask orders Create may make per UTC day for the world (0 turns them off) and for one person. */
-  readonly askCaps: { readonly perDay: number; readonly perPersonPerDay: number };
   /** The recording gate: an ask from here is tied to what was read, so it needs recording on (D-083). */
   readonly fenceRecording: FencePersonalRecording;
   readonly receipts: {

@@ -19,7 +19,7 @@ Playwright browser tests over the two web exports, `dist/` and `dist-gallery/`. 
 From the repository root. CI runs all of them.
 
 ```sh
-pnpm --filter '@knowscroll/contracts...' build      # the three dots also build what it needs
+pnpm --filter '@knowscroll/contracts...' --filter @knowscroll/scroll-stage build      # the three dots also build what it needs
 pnpm --filter @knowscroll/client build
 pnpm --filter @knowscroll/client build:gallery
 pnpm --filter @knowscroll/client exec playwright install chromium

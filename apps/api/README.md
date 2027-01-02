@@ -56,8 +56,7 @@ It also serves `GET /v1/operator/reels` (#913): the cutroom-v2 Reel orders with 
 
 Related: #246.
 
-`AccountController` serves `GET /v1/account/features` (D-436: `{ version: 'account-features.v1', madeToOrder }`, read from this process's `KS_MADE_TO_ORDER_ENABLED`; the one answer the app asks
-before it shows a way into "You asked", "What if" or "Another perspective", so the API stays the one source of truth; nothing personal, `private, no-store`), `GET /v1/account/sessions`, `POST /v1/account/sessions/end` and `.../end-others`
+`AccountController` serves `GET /v1/account/features` (`madeToOrder` is always `false`: an app from before D-536 asks here before it shows a way into a Scroll made to order; `private, no-store`), `GET /v1/account/sessions`, `POST /v1/account/sessions/end` and `.../end-others`
 (signing out another device; the presented session is refused with 409), `POST /v1/account/exports`,
 `GET /v1/account/exports`, `POST /v1/account/exports/link`, and `POST /v1/account/delete`. All take the
 ordinary session/scope pipeline. Deletion checks the epoch the person saw, accepts a durable operation (202)
@@ -74,7 +73,7 @@ The HTTP and live-hint API: Nest 12 with the Express adapter, oRPC contract hand
 (`@orpc/nest`), RFC 9457 problem details, and a Socket.IO gateway for revision hints. Entry
 points: `dist/main.js` (serve), `dist/migrate.js` (migrate the database, install pg-boss, apply
 queue policies) and `dist/operator.js` (dev/stage/ci/local only: `issue-sign-in --email <address>` prints a one-time
-sign-in link for a disposable test account, D-007; `content import-editorial --file <path>` admits the authored starter Scroll, D-005). Variables:
+sign-in link for a disposable test account, D-007). Variables:
 `docs/v2/engineering/runtime-configuration.md`.
 
 | File | Role |
@@ -99,7 +98,7 @@ sign-in link for a disposable test account, D-007; `content import-editorial --f
 | `src/modules/*.ts` | Feature wiring: identity (read ports, sign-in use cases and the mail sender chosen by configuration, the operator use case), content (read ports, the document renderer, the import use case), experience and evidence (intake) providers bound to this app's tokens |
 | `src/queues.ts` | The backend's `releaseQueues` (applied by `migrate.js`) |
 | `src/migrate.ts` | Migration command |
-| `src/operator.ts` | Operator commands: `issue-sign-in` (refused in live and without `KS_ALLOW_OPERATOR_SIGN_IN=1`; link on stdout, diagnostics on stderr) and `content import-editorial --file <path>` (allow-listed worlds only; one JSON line on stdout, a `content.scroll_admitted` record and, for a refusal, its stage and issue codes and paths on stderr; exit 0 admitted or unchanged, 1 refused or failed, 2 usage) |
+| `src/operator.ts` | Operator command: `issue-sign-in` (refused in live and without `KS_ALLOW_OPERATOR_SIGN_IN=1`; link on stdout, diagnostics on stderr) |
 
 Routes: `GET /health` (release identity and relay state), `POST /auth/sign-in`, `POST /auth/redeem`,
 `GET /auth/session`, `POST /auth/sign-out`, `POST /v1/actions`, `GET /v1/saved`, `POST /v1/experience/open`,
@@ -384,7 +383,7 @@ call of `CONVERSATION_USE_CASES` that maps a refusal to the closed Social proble
 membership, friendship lineage and blocks are decided in the use cases, never here. No handler waits for a
 model or a network call. Sending, receiving and opening a card create no consumption evidence.
 
-`ShareLandingController` serves the two public routes (no session needed; D-008 already sends `/s/*` here):
+`ShareLandingController` serves the three public routes (no session needed; D-008 already sends `/s/*` here):
 
 - `POST /s/preview` returns the public metadata of a public link through the anonymous contract.
 - `GET /s/:token` returns an HTML page (`share-landing-page.ts`). It has no script. Headers:
@@ -392,6 +391,7 @@ model or a network call. Sending, receiving and opening a card create no consump
   `Content-Security-Policy`. Content text is escaped. A signed-in caller (cookie read, never required) of a
   conversation link sees "Shared in your conversation" and "Reply in Talk", which opens
   `/conversations/<id>?m=<membership>&r=<revision>`.
+- `GET /s/:token/picture` returns the JPEG that `og:image` of a public page names (D-533), to exactly those who may see the page. Everything else is 404.
 
 Unknown, malformed, revoked, expired, withdrawn and private links all render the same "This link is no longer
 available" page with status 200, naming nobody. A read failure renders a "try again" page with 503 and
@@ -424,17 +424,6 @@ carries any member's position or seen marker; the one exception is `places/read`
 coarse places they chose to share (a part, `on` or `finished`, and a day), and `calls/read`, which shows a member a call's picks only once they locked their own and the party finished (a pick is a play result, kept by Social behind a wall: D-156). The scope gateway needs no change: a thread bumps the same `inbox_heads`
 and hints the same `inbox` scope. Tests: `tests/integration/release/threads-http.test.ts` runs the installed API against
 a real PostgreSQL. *Implemented. Not yet run on dev.*
-
-### What if and Another perspective (#244, D-049)
-
-`ScenariosController` (`src/http/scenarios.controller.ts`) mounts private POSTs under `/v1/social/scenarios/`: `draft`,
-`draft/read`, `choose`, `list` and `remove`, through the same session, `Origin` and `X-KS-Scope` pipeline as the thread
-routes. Each handler calls `SCENARIO_USE_CASES` and maps a refusal to the closed Social problem family
-(`invalid_input` to `INVALID_REQUEST`, `stale_revision` to `SHARING_REVISION_STALE`, `command_key_reused` to
-`COMMAND_KEY_REUSED`, `budget_unavailable` to `TOO_MANY_REQUESTS`, `unsupported` to `UNPROCESSABLE_REQUEST`,
-`unavailable` and `made_to_order_off` to `SHARING_UNAVAILABLE`). Membership, the parent's revision, the caps and idempotence are decided in the use
-cases; no handler waits for a model. While `KS_MADE_TO_ORDER_ENABLED` is off (the default in every world, D-436) `draft` and `choose` answer `made_to_order_off`; `draft/read`, `list` and `remove` still work. The API also reads `KS_SUPPLY_ASK_DAILY_CAP` and `KS_SUPPLY_ASK_PERSON_DAILY_CAP` (a question the Scroll itself suggests makes its ask order in the create transaction, D-218), serves `READ_ASK_ORDER_AUDIENCE` beside the branch audience (an ask order's Scroll opens for the person who asked), and maps `recording_paused` and `recording_stale` on a create to `RECORDING_PAUSED` and `RECORDING_POLICY_STALE` (409). It also reads `KS_SUPPLY_SCENARIO_DAILY_CAP` and `KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP` (five a day per thread, D-158).
-Tests: `tests/integration/modules/scenarios.test.ts`. *Implemented. Not yet run on dev.*
 
 ### Quick answers (v3 S-9b, D-253 to D-255)
 

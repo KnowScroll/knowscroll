@@ -1,43 +1,40 @@
 import { describe, expect, it, vi } from 'vitest';
-import { madeToOrderKey } from '../domain/order-key.js';
 import { makeRunScrollProduction, type ProduceScroll } from './job.js';
-import { produceScrollJob } from './events.js';
+import { produceScrollJob, produceScrollQueue, PRODUCE_SCROLL_CLAIM_SECONDS } from './events.js';
+import { MAX_TAKES_PER_RECIPE } from './topics.js';
 
 const delivery = { signal: new AbortController().signal };
-const orderKey = madeToOrderKey('0197a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b');
 
 /** A producer that fails the test if it is ever asked to produce: the job under test must end before it. */
 const neverProduces = () => vi.fn<ProduceScroll>(() => Promise.reject(new Error('CI: nothing may be produced')));
 
-describe('the production job and the made-to-order switch (D-436)', () => {
-  it('ends a job for an order placed from code as skipped, without producing, while the switch is off', async () => {
-    const produce = neverProduces();
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false });
-    expect(await run(produceScrollJob(orderKey), delivery)).toEqual({ kind: 'skipped', reason: 'made_to_order_off' });
-    expect(produce).not.toHaveBeenCalled();
-  });
-
-  it('ends every job of the answer queue as skipped while the switch is off, whatever its recipe key is', async () => {
-    const produce = neverProduces();
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false });
-    expect(await run(produceScrollJob('exoplanet-kinds'), delivery, true)).toEqual({
-      kind: 'skipped',
-      reason: 'made_to_order_off',
-    });
-    expect(produce).not.toHaveBeenCalled();
-  });
-
-  it('still produces a library recipe while the switch is off', async () => {
+describe('the production job of a recipe', () => {
+  it('makes a story of it, and goes on with the take the job names', async () => {
     const produce = vi.fn<ProduceScroll>(() => Promise.resolve({ outcome: 'published' } as never));
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false });
-    expect(await run(produceScrollJob('exoplanet-kinds'), delivery)).toMatchObject({ kind: 'finished' });
-    expect(produce).toHaveBeenCalledTimes(1);
+    const run = makeRunScrollProduction(produce);
+    expect(await run(produceScrollJob('exoplanet-kinds', 2), delivery)).toMatchObject({ kind: 'finished' });
+    expect(produce).toHaveBeenCalledExactlyOnceWith('exoplanet-kinds', false, delivery.signal, true, 2);
   });
 
-  it('produces an order, and anything on the answer queue, while the switch is on', async () => {
-    const produce = vi.fn<ProduceScroll>(() => Promise.resolve({ outcome: 'published' } as never));
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: true });
-    expect(await run(produceScrollJob(orderKey), delivery, true)).toMatchObject({ kind: 'finished' });
-    expect(produce).toHaveBeenCalledWith(orderKey, false, delivery.signal, true, 1, 'minimax');
+  it('is skipped when it was sent under another production version, or names no recipe', async () => {
+    const run = makeRunScrollProduction(neverProduces());
+    const older = { ...produceScrollJob('exoplanet-kinds'), policyVersion: 'scroll-production-v3.v9' };
+    expect(await run(older, delivery)).toEqual({ kind: 'skipped', reason: 'policy_version' });
+    const order = produceScrollJob(`order-${'a'.repeat(32)}`);
+    expect(await run(order, delivery)).toEqual({ kind: 'skipped', reason: 'unknown_recipe' });
+  });
+});
+
+describe('how much one recipe may cost', () => {
+  it('allows three takes of a recipe per version, so paid production cannot loop (D-197)', () => {
+    expect(MAX_TAKES_PER_RECIPE).toBe(3);
+  });
+
+  it('gives a story six hours, and notices within minutes that the worker which makes it is gone (D-526)', () => {
+    expect(produceScrollQueue.policy).toMatchObject({ expireInSeconds: 6 * 3600, heartbeatSeconds: 120 });
+    // Eighty questions is a story with many repairs. If each took three minutes, the claim still holds.
+    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBeGreaterThan(80 * 3 * 60);
+    // pg-boss keeps no claim longer than a day.
+    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBeLessThan(24 * 3600);
   });
 });

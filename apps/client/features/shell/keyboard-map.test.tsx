@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { DisplayProvider, FOLIO_KEY_NAMES } from '@knowscroll/ui';
+import { DisplayProvider, READER_KEY_NAMES } from '@knowscroll/ui';
 import { KEYBOARD_MAP, KeyboardMapSheet } from './keyboard-map';
 import { UNIVERSE_MAP_KEY_NAMES } from '../universe/universe-stage';
 import { MadeToOrderContext, type MadeToOrderState } from '../../providers/made-to-order';
@@ -24,7 +24,10 @@ describe('the keyboard map', () => {
 
   it('gives each key a spoken name that says what it does', async () => {
     await show();
-    expect(screen.getByLabelText('Up and down arrow: Previous and next subject')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Down arrow or J: The next subject')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Up arrow or K: The Reel before, or back')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Down arrow or J: The next cover')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Up arrow or K: The cover before')).toBeOnTheScreen();
     expect(screen.getByLabelText('Space: Play or pause')).toBeOnTheScreen();
     expect(screen.getByLabelText('Slash: Search places')).toBeOnTheScreen();
   });
@@ -53,9 +56,8 @@ describe('the keyboard map', () => {
       PageUp: 'PgUp',
       Home: 'Home',
       End: 'End',
-      'Shift+S': '⇧S',
     };
-    for (const name of FOLIO_KEY_NAMES) expect(listed).toContain(drawn[name] ?? name.toUpperCase());
+    for (const name of READER_KEY_NAMES) expect(listed).toContain(drawn[name] ?? name.toUpperCase());
   });
 
   it('lists every key the Universe map listens to, and Escape, so a new key cannot go unlisted', () => {
@@ -113,6 +115,6 @@ describe('the keyboard map and the made-to-order switch (D-436)', () => {
       await showWith(state);
       expect(screen.queryByLabelText(/Ask about this/)).toBeNull();
       expect(screen.queryByLabelText(/In the Ask sheet/)).toBeNull();
-      expect(screen.getByLabelText('T: Text version: every figure as words')).toBeOnTheScreen();
+      expect(screen.getByLabelText('T: Text version: every picture as words')).toBeOnTheScreen();
     });
 });

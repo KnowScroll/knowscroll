@@ -6,7 +6,6 @@ export {
   family,
   overlay,
   printed,
-  scrollPage,
   space,
   spaceOpacity,
   status,
@@ -74,11 +73,4 @@ export {
   type AppearancePalette,
   type AppearanceRole,
 } from './appearance';
-export {
-  scrollPageAttribute,
-  scrollPagePalettes,
-  scrollPageStyleSheet,
-  scrollPageVariable,
-  type ScrollPagePalette,
-  type ScrollPageRole,
-} from './scroll-page-palette';
+export { story, type StoryType, type StoryTypeName } from './scroll-story';

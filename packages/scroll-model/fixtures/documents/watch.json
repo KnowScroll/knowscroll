@@ -1,0 +1,636 @@
+{
+  "schemaVersion": "scroll-document.v4",
+  "assetId": "fixture-watch",
+  "revision": 1,
+  "language": "en",
+  "explanationUnitId": "fixture-watch-unit",
+  "title": "The watch on the Deptford",
+  "dek": "It left Portsmouth in a son's care, with a £20,000 prize riding on how well it kept time.",
+  "paragraphs": [
+    {
+      "kind": "told",
+      "id": "p1",
+      "text": "William Harrison had his father's watch in his care as HMS Deptford left Portsmouth on 18 November 1761.",
+      "strong": ["in his care"]
+    },
+    {
+      "kind": "told",
+      "id": "p2",
+      "text": "His father, John Harrison, was 68 years old. The watch had taken him six years to build.",
+      "strong": ["six years to build"]
+    },
+    {
+      "kind": "told",
+      "id": "p3",
+      "text": "The Board of Longitude picked the test. The watch was to go to Kingston, in Jamaica, and show where the ship really was.",
+      "strong": ["show where the ship"]
+    },
+    {
+      "kind": "told",
+      "id": "p4",
+      "text": "At sea, a ship had no easy way to work out how far east or west it had come. A £20,000 prize waited for the answer.",
+      "strong": ["no easy way"]
+    },
+    {
+      "kind": "told",
+      "id": "p5",
+      "text": "Isaac Newton was among those who doubted any clock could do it. He favoured other methods.",
+      "strong": ["doubted any clock"]
+    },
+    {
+      "kind": "quote",
+      "id": "p6",
+      "text": "But when longitude at sea is lost, it cannot be found again by any watch",
+      "by": "Isaac Newton"
+    },
+    {
+      "kind": "told",
+      "id": "p7",
+      "text": "Harrison's watch kept the time at Greenwich. A sailor read the sky for local time, and the gap between the two gave the ship's place.",
+      "strong": ["the gap between the two"]
+    },
+    {
+      "kind": "told",
+      "id": "p8",
+      "text": "Inside, a wheel swings back and forth, over and over. A spring pulls it back each time.",
+      "strong": ["swings back and forth"]
+    },
+    {
+      "kind": "told",
+      "id": "p9",
+      "text": "The escapement lets the wheels step forward a little on each swing, so every swing is counted.",
+      "strong": ["step forward a little"]
+    },
+    {
+      "kind": "told",
+      "id": "p10",
+      "text": "Before the ship sailed, the watch was tested. It had lost 24 seconds in 9 days, so that daily loss was fixed.",
+      "strong": ["lost 24 seconds"]
+    },
+    {
+      "kind": "told",
+      "id": "p11",
+      "text": "The voyage lasted 81 days, and every day's small loss had to be added back.",
+      "strong": ["added back"]
+    },
+    {
+      "kind": "told",
+      "id": "p12",
+      "text": "At Kingston, the watch was 5 seconds slow.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p13",
+      "text": "That put the ship within about one nautical mile of where it truly was. William came home on the smaller HMS Merlin, reaching England on 26 March 1762 to report it.",
+      "strong": ["one nautical mile"]
+    },
+    {
+      "kind": "told",
+      "id": "p14",
+      "text": "Harrison waited for the £20,000. But the Board thought the result might be luck, and asked for another trial.",
+      "strong": ["asked for another trial"]
+    },
+    {
+      "kind": "told",
+      "id": "p15",
+      "text": "The Harrisons were outraged. Parliament offered £5,000 for the design, and they refused it. So they had to sail again, to Bridgetown on Barbados.",
+      "strong": ["had to sail again"]
+    },
+    {
+      "kind": "told",
+      "id": "p16",
+      "text": "On the second trial, Nevil Maskelyne sailed on HMS Tartar to test the lunar method. The watch kept time to within 39 seconds.",
+      "strong": ["within 39 seconds"]
+    },
+    {
+      "kind": "told",
+      "id": "p17",
+      "text": "Back in London, Maskelyne, now Astronomer Royal, sat on the Board. He called the watch's daily rate a matter of errors cancelling out, and would not allow for it.",
+      "strong": ["would not allow for it"]
+    },
+    {
+      "kind": "told",
+      "id": "p18",
+      "text": "After the First World War, the watches were found at the Royal Observatory in a decrepit state. A retired naval officer, Rupert Gould, spent years restoring them, unpaid.",
+      "strong": ["spent years restoring"]
+    },
+    {
+      "kind": "told",
+      "id": "p19",
+      "text": "Its three older sisters still run. H4 is kept stopped, because it needs oil and would degrade as it runs.",
+      "strong": ["kept stopped"]
+    },
+    {
+      "kind": "told",
+      "id": "p20",
+      "text": "At Greenwich, the watch that found Kingston now stands still, because running would wear it away.",
+      "strong": ["stands still"]
+    }
+  ],
+  "staging": {
+    "language": "stage-language.v1",
+    "thread": "watch",
+    "colour": "yellow",
+    "stages": [
+      {
+        "kind": "scene",
+        "place": "harbour",
+        "year": 1761,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "ship": {
+            "is": "boat",
+            "look": "man-of-war",
+            "state": "afloat",
+            "sign": "DEPTFORD"
+          },
+          "watch": {
+            "is": "clock",
+            "look": "pocket-watch",
+            "state": "running"
+          }
+        },
+        "beats": [
+          {
+            "shot": "beside",
+            "main": "ship",
+            "small": "watch",
+            "p": "p1"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "workshop",
+        "year": 1761,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "father": {
+            "is": "person",
+            "look": "old-man",
+            "state": "sitting"
+          },
+          "watch": {
+            "is": "clock",
+            "look": "pocket-watch",
+            "state": "stopped"
+          }
+        },
+        "beats": [
+          {
+            "shot": "wide",
+            "things": ["father", "watch"],
+            "p": "p2",
+            "now": {
+              "watch": "running"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "map",
+        "land": "open-sea",
+        "light": "day",
+        "places": {
+          "portsmouth": {
+            "name": "Portsmouth",
+            "where": "north",
+            "as": "port"
+          },
+          "kingston": {
+            "name": "Kingston",
+            "where": "south-west",
+            "far": true,
+            "as": "port"
+          }
+        },
+        "beats": [
+          {
+            "p": "p3",
+            "show": ["portsmouth", "kingston"]
+          },
+          {
+            "p": "p4",
+            "number": "20,000",
+            "show": ["portsmouth", "kingston"]
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "study",
+        "year": 1714,
+        "light": "night",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "newton": {
+            "is": "person",
+            "look": "man-1700s",
+            "state": "standing"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "newton",
+            "p": "p5",
+            "now": {
+              "newton": "reading"
+            }
+          },
+          {
+            "shot": "quote",
+            "p": "p6"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "sea",
+        "year": 1761,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "watch": {
+            "is": "clock",
+            "look": "pocket-watch",
+            "state": "running"
+          },
+          "sun": {
+            "is": "sun",
+            "state": "shining"
+          }
+        },
+        "beats": [
+          {
+            "shot": "wide",
+            "things": ["watch", "sun"],
+            "p": "p7"
+          }
+        ]
+      },
+      {
+        "kind": "sketch",
+        "sheet": "paper",
+        "words": "a pocket watch, cut open, with its balance wheel",
+        "thread": false,
+        "beats": [
+          {
+            "p": "p8",
+            "shows": "A pocket watch, cut open: a wheel with one bar across it, turned to the right, and a coiled spring in its middle."
+          },
+          {
+            "p": "p9",
+            "shows": "The wheel has swung back to the left, and a small catch at its right has let the next tooth go by."
+          }
+        ],
+        "drawing": {
+          "marks": [
+            {
+              "ink": "fill",
+              "tone": "ink",
+              "courses": [
+                [
+                  [
+                    732, 340, 726, 402, 708, 462, 678, 518, 638, 566, 590, 606, 534, 636, 474, 654, 412, 660, 350, 654,
+                    290, 636, 234, 606, 186, 566, 146, 518, 116, 462, 98, 402, 92, 340, 98, 278, 116, 218, 146, 162,
+                    186, 114, 234, 74, 290, 44, 350, 26, 412, 20, 474, 26, 534, 44, 590, 74, 638, 114, 678, 162, 708,
+                    218, 726, 278
+                  ]
+                ],
+                0
+              ]
+            },
+            {
+              "ink": "fill",
+              "tone": "sand",
+              "courses": [
+                [
+                  [
+                    704, 340, 698, 397, 682, 452, 655, 502, 618, 546, 574, 583, 524, 610, 469, 626, 412, 632, 355, 626,
+                    300, 610, 250, 583, 206, 546, 169, 502, 142, 452, 126, 397, 120, 340, 126, 283, 142, 228, 169, 178,
+                    206, 134, 250, 97, 300, 70, 355, 54, 412, 48, 469, 54, 524, 70, 574, 97, 618, 134, 655, 178, 682,
+                    228, 698, 283
+                  ]
+                ],
+                0
+              ]
+            },
+            {
+              "ink": "line",
+              "tone": "dark",
+              "width": 9,
+              "courses": [
+                [
+                  [
+                    588, 340, 585, 374, 575, 407, 558, 438, 536, 464, 510, 486, 479, 503, 446, 513, 412, 516, 378, 513,
+                    345, 503, 314, 486, 288, 464, 266, 438, 249, 407, 239, 374, 236, 340, 239, 306, 249, 273, 266, 242,
+                    288, 216, 314, 194, 345, 177, 378, 167, 412, 164, 446, 167, 479, 177, 510, 194, 536, 216, 558, 242,
+                    575, 273, 585, 306, 588, 340
+                  ]
+                ],
+                0
+              ]
+            },
+            {
+              "ink": "line",
+              "tone": "dark",
+              "width": 8,
+              "courses": [[[328, 195, 496, 485]], [[496, 195, 328, 485]]]
+            },
+            {
+              "ink": "line",
+              "tone": "rust",
+              "width": 2.5,
+              "courses": [
+                [
+                  [
+                    428, 340, 428, 345, 427, 351, 424, 356, 418, 360, 412, 362, 405, 362, 397, 360, 391, 355, 386, 348,
+                    384, 340, 384, 331, 387, 322, 393, 314, 402, 308, 412, 305, 423, 306, 434, 310, 443, 317, 450, 328,
+                    453, 340, 452, 353, 447, 365, 438, 376, 426, 384, 412, 387, 397, 386, 383, 380, 371, 370, 363, 356,
+                    359, 340, 360, 323, 367, 307, 379, 294, 394, 285, 412, 281, 431, 282, 448, 290, 463, 303, 473, 320,
+                    478, 340, 476, 361, 467, 380, 453, 396, 434, 407, 412, 412, 389, 409, 368, 400, 351, 384, 339, 364,
+                    334, 340, 337, 316, 347, 293, 364, 274, 386, 261, 412, 256, 438, 259, 463, 270, 483, 288, 497, 312
+                  ]
+                ],
+                [
+                  [
+                    420, 326, 425, 328, 429, 332, 432, 338, 433, 344, 431, 351, 428, 357, 422, 363, 415, 366, 406, 367,
+                    398, 365, 390, 360, 384, 353, 380, 343, 379, 333, 382, 323, 388, 313, 397, 306, 408, 302, 420, 301,
+                    432, 305, 443, 312, 452, 322, 456, 335, 457, 350, 453, 363, 444, 376, 432, 385, 417, 390, 401, 391,
+                    385, 386, 372, 376, 361, 363, 355, 346, 355, 328, 361, 310, 371, 295, 387, 283, 405, 277, 425, 277,
+                    445, 283, 462, 295, 474, 312, 481, 333, 481, 355, 474, 376, 461, 394, 442, 408, 420, 415, 396, 415,
+                    373, 408, 353, 393, 338, 373, 331, 349, 331, 323, 339, 298, 355, 277, 377, 261, 403, 253, 431, 253
+                  ]
+                ]
+              ]
+            },
+            {
+              "ink": "fill",
+              "tone": "ink",
+              "courses": [
+                [[600, 280, 660, 256, 676, 292, 632, 304, 676, 352, 652, 380, 600, 328]],
+                [[616, 280, 676, 256, 692, 292, 648, 304, 692, 352, 668, 380, 616, 328]]
+              ]
+            }
+          ],
+          "names": [
+            [
+              {
+                "text": "wheel",
+                "at": [412, 130]
+              },
+              {
+                "text": "spring",
+                "at": [412, 470]
+              }
+            ],
+            [
+              {
+                "text": "wheel",
+                "at": [412, 130]
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "kind": "scene",
+        "place": "harbour",
+        "year": 1762,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "ship": {
+            "is": "boat",
+            "look": "man-of-war",
+            "state": "afloat",
+            "sign": "DEPTFORD"
+          },
+          "watch": {
+            "is": "clock",
+            "look": "pocket-watch",
+            "state": "running"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "watch",
+            "p": "p10",
+            "number": "24"
+          },
+          {
+            "shot": "beside",
+            "main": "ship",
+            "small": "watch",
+            "p": "p11",
+            "light": "dusk"
+          },
+          {
+            "shot": "alone",
+            "main": "watch",
+            "p": "p12",
+            "light": "day"
+          }
+        ]
+      },
+      {
+        "kind": "map",
+        "land": "open-sea",
+        "light": "day",
+        "places": {
+          "portsmouth": {
+            "name": "Portsmouth",
+            "where": "north",
+            "as": "port"
+          },
+          "kingston": {
+            "name": "Kingston",
+            "where": "south-west",
+            "far": true,
+            "as": "port"
+          }
+        },
+        "beats": [
+          {
+            "p": "p13",
+            "show": ["kingston", "portsmouth"],
+            "travel": {
+              "by": "ship",
+              "from": "kingston",
+              "to": "portsmouth"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "hall",
+        "year": 1763,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "letter": {
+            "is": "letter",
+            "state": "sealed"
+          },
+          "hand": {
+            "is": "hand",
+            "state": "holding"
+          }
+        },
+        "beats": [
+          {
+            "shot": "in-hand",
+            "main": "letter",
+            "p": "p14",
+            "now": {
+              "letter": "open"
+            }
+          },
+          {
+            "shot": "alone",
+            "main": "hand",
+            "p": "p15",
+            "now": {
+              "hand": "shaking"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "harbour",
+        "year": 1764,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "tartar": {
+            "is": "boat",
+            "look": "man-of-war",
+            "state": "afloat",
+            "sign": "TARTAR"
+          },
+          "maskelyne": {
+            "is": "person",
+            "look": "man-1700s",
+            "state": "standing"
+          }
+        },
+        "beats": [
+          {
+            "shot": "beside",
+            "main": "tartar",
+            "small": "maskelyne",
+            "p": "p16",
+            "number": "39"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "hall",
+        "year": 1767,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "maskelyne": {
+            "is": "person",
+            "look": "man-1700s",
+            "state": "standing"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "maskelyne",
+            "p": "p17",
+            "now": {
+              "maskelyne": "sitting"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "laboratory",
+        "year": 1920,
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "gould": {
+            "is": "person",
+            "look": "man",
+            "state": "writing"
+          },
+          "h1": {
+            "is": "clock",
+            "look": "grandfather-clock",
+            "state": "stopped"
+          },
+          "h2": {
+            "is": "clock",
+            "look": "grandfather-clock",
+            "state": "stopped"
+          },
+          "h3": {
+            "is": "clock",
+            "look": "grandfather-clock",
+            "state": "stopped"
+          },
+          "watch": {
+            "is": "clock",
+            "look": "pocket-watch",
+            "state": "stopped"
+          }
+        },
+        "beats": [
+          {
+            "shot": "wide",
+            "things": ["gould", "h1", "h2", "h3", "watch"],
+            "p": "p18",
+            "now": {
+              "h1": "running",
+              "h2": "running",
+              "h3": "running",
+              "watch": "running"
+            }
+          },
+          {
+            "shot": "wide",
+            "things": ["h1", "h2", "h3", "watch"],
+            "p": "p19",
+            "now": {
+              "watch": "stopped"
+            }
+          },
+          {
+            "shot": "alone",
+            "main": "watch",
+            "p": "p20",
+            "light": "dusk"
+          }
+        ]
+      }
+    ],
+    "drawings": []
+  },
+  "questions": ["What happened to the people afterwards?"],
+  "integrity": {
+    "method": "canonical-json-sha256.v1",
+    "sha256": "0cad8021ea98563a3a4743a49a087a7603b9c3438404ac1213d2e776aa86c693"
+  }
+}

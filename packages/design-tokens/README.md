@@ -73,19 +73,9 @@ How it reaches a component, without any component reading the setting:
 `printed` holds the Light values of the content register for authored artwork and media.
 `tokens.test.ts` ("Appearance") holds both palettes to the same contrast pairs.
 
-### A Scroll's page (D-424)
+### A Scroll's page (D-530)
 
-A Scroll's page in Folio has a palette of its own in each appearance, `scrollPagePalettes` in
-`src/scroll-page-palette.ts`. Light is the printed page exactly. Dark is designed for reading, not
-inverted: a warm near-black ground, cream ink at about 14:1, links lifted to a light blue, and
-figures on a raised plate. It redefines every role above inside the page and adds three for figures,
-the `scrollPage` register: `plate`; `solid`, a body drawn dark in both appearances; `lit`, what is
-drawn light in both. On the web the page names itself (`data-ks-page`, `scrollPageSurface()` in
-`ui`) and `scrollPageStyleSheet()`, installed beside `appearanceStyleSheet()`, gives it the palette
-of the root's appearance. Native draws the Light page (#706, #740). `tokens.test.ts` ("A Scroll's
-page") holds both palettes to every Appearance pair and to the page's own (text on a figure's
-plate, a solid body's ink edge); a cobalt action on the page is edged in ink, which carries its
-3:1 boundary, because cobalt cannot reach 3:1 on a warm near-black.
+A Scroll is read on a dark page in both appearances: `src/scroll-story.ts` holds its colours, sizes and distances.
 
 ## Colour
 
@@ -240,7 +230,7 @@ area), so positions are matched inside the safe area, not from the frame's top e
   `.tag` as a pill; the `Tag` component follows Components.html (`pill`) and `radius.tag` stays
   for square-cornered tags drawn elsewhere.
 - Border width: `hairline 1 · light 1.5 · regular 2 · current 3`; style by relationship: Part
-  solid, Related dashed, What-if dashed cobalt, AI dotted, Preparing dashed.
+  solid, Related dashed, AI dotted, Preparing dashed.
 - Elevation (CSS `box-shadow` strings): `press 3px 3px 0 ink` (removed when pressed or disabled;
   the button travels by `pressOffset` 3) · `hero 6px 6px 0 cobalt` · `heroInk 6px 6px 0 ink` ·
   `raised 4px 4px 0 ink` · `hint 4px 4px 0 yellow` · `current 3px 3px 0 cobalt` · `spacePanel` ·

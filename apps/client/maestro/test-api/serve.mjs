@@ -1,6 +1,6 @@
 // A disposable KnowScroll API for the native lane's journeys (#249). Labelled fixture world:
 // the built release trees (`pnpm deploy`, as `checks` builds them) over an empty PostgreSQL
-// database, the authored starter Scroll, one Reel made from generated colour-bar video through a
+// database, one stored sample Scroll, one Reel made from generated colour-bar video through a
 // fake Cutroom (no provider, no spend), sign-in mail recorded in a file instead of sent, and
 // native sign-in binding on. Nothing here can run in a deployed world: the configuration refuses
 // the fixture mail sender and the operator commands outside `ci` and `local`.
@@ -16,6 +16,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { cutroomFixture, fixtureRunId } from '../../../../tests/integration/support/cutroom-fixture.ts';
+import { storeStarterStory } from './starter-story.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -92,11 +93,7 @@ try {
   const base = { NODE_ENV: 'test', KS_WORLD: 'ci', DATABASE_URL: values['database-url'] };
   await runToEnd('api', 'migrate', [], base);
 
-  const starter = join(
-    release,
-    'api/node_modules/@knowscroll/backend/dist/modules/content/starter/why-the-sky-is-blue.editorial-scroll.json',
-  );
-  await runToEnd('api', 'operator', ['content', 'import-editorial', '--file', starter], base);
+  await storeStarterStory({ release, databaseUrl: values['database-url'] });
 
   const root = await mkdtemp(join(out, 'cutroom-'));
   fixture = await cutroomFixture(root);

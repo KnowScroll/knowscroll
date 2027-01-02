@@ -16,7 +16,7 @@ import { recordingCommandFields } from './recording-policy';
  *
  * Asking sends one command and learns the answer later: the server accepts and stores it, a worker writes it, and the
  * client reads the status when a hint says the scope changed and, as the fallback, on a short timer. One card per stop:
- * asking again at a stop replaces what it showed.
+ * asking again at a paragraph replaces what it showed.
  */
 
 /** Why a card has no answer, in the words the screen needs. `paused` is the device's own check (D-254). */
@@ -44,14 +44,14 @@ export type QuickAnswerCard =
     };
 
 export interface QuickAnswerSnapshot {
-  /** The card at each stop, by stop ID. */
+  /** The card at each paragraph, by its ID. */
   readonly cards: Readonly<Record<string, QuickAnswerCard>>;
 }
 
 export interface QuickAnswerSession {
   readonly getSnapshot: () => QuickAnswerSnapshot;
   readonly subscribe: (listener: () => void) => () => void;
-  /** Asks about the selected words of a stop; `question` is the person's own follow-up. Never throws. */
+  /** Asks about the selected words of a paragraph; `question` is the person's own follow-up. Never throws. */
   readonly ask: (input: {
     readonly stopId: string;
     readonly passage: string;
@@ -78,7 +78,7 @@ const FIRST_POLL_MS = 1_500;
 const MAX_POLLS = 90;
 const EMPTY: QuickAnswerSnapshot = { cards: {} };
 
-/** Problems no retry can fix: the server does not know this Scroll, stop or words. */
+/** Problems no retry can fix: the server does not know this Scroll, paragraph or words. */
 const refusedBy = (error: unknown): 'paused' | 'refused' | undefined => {
   const problem = apiProblem(error);
   if (problem === undefined) return undefined;
@@ -91,7 +91,7 @@ export function createQuickAnswerSession(options: QuickAnswerSessionOptions): Qu
   const maxPolls = options.maxPolls ?? MAX_POLLS;
   let snapshot: QuickAnswerSnapshot = EMPTY;
   const listeners = new Set<() => void>();
-  /** The ask each stop is on now: an answer for an earlier ask at the stop is dropped. */
+  /** The ask each paragraph is on now: an answer for an earlier ask at it is dropped. */
   const serials = new Map<string, number>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const unwatch: (() => void)[] = [];

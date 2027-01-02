@@ -7,7 +7,6 @@ import type {
   ConversationMessageAcceptanceSchema,
   ConversationMuteAcceptanceSchema,
   ConversationReactionAcceptanceSchema,
-  ChallengeLockAcceptanceSchema,
   ConversationReadAcceptanceSchema,
   ContentShareRevocationAcceptanceSchema,
   ThreadReactionAcceptanceSchema,
@@ -24,8 +23,6 @@ import type {
   ThreadPlaceAcceptanceSchema,
   ThreadPlaceHiddenAcceptanceSchema,
   ThreadPlacesSchema,
-  ThreadCallLockAcceptanceSchema,
-  ThreadCallsSchema,
   ThreadReadAcceptanceSchema,
   ThreadSnippetOpeningSchema,
   CreateContentShareResultSchema,
@@ -59,7 +56,7 @@ import type {
   DirectConversationRef,
   PublicPersonRef,
 } from '@knowscroll/contracts';
-import type { AccountAccess, PersonalAuthority, PersonalScopeTx, ReadOn } from '../identity/public.js';
+import type { AccountAccess, PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
 import type { Operation } from './domain/friends.js';
 import type { Result } from './application/ports.js';
 /** Friends ports; live presence and visitor publication remain separate. */
@@ -110,10 +107,6 @@ export interface ConversationUseCases {
       authority: PersonalAuthority,
       input: unknown,
     ): Promise<Result<z.infer<typeof ConversationReactionAcceptanceSchema>>>;
-    lockChallenge(
-      authority: PersonalAuthority,
-      input: unknown,
-    ): Promise<Result<z.infer<typeof ChallengeLockAcceptanceSchema>>>;
     markRead(
       authority: PersonalAuthority,
       input: unknown,
@@ -168,8 +161,7 @@ export const CONVERSATION_USE_CASES = Symbol('social.conversationUseCases');
  * membership, the friendship an invitation rests on and the source's current state. Reads create
  * no evidence, and no answer carries another member's position, current episode or seen marker. The one
  * exception is `places`: a member's own, coarse, self-reported place (a part, on or finished, and a day)
- * shown only to members of the thread and only while the member has not hidden it (D-065). The other is
- * `calls`: a member's pick on a part's authored question, hidden from everyone else until the reveal (D-155).
+ * shown only to members of the thread and only while the member has not hidden it (D-065).
  */
 export interface ThreadUseCases {
   create(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ContentThreadCreationSchema>>>;
@@ -202,13 +194,6 @@ export interface ThreadUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof ThreadPlaceHiddenAcceptanceSchema>>>;
-  /** The calls of the thread's series as the caller may see them: counts, their own pick, and the reveal once it is theirs. */
-  calls(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadCallsSchema>>>;
-  /** Locks the caller's pick on the call of one part. The first lock stands; nothing is stored while recording is paused. */
-  lockCall(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof ThreadCallLockAcceptanceSchema>>>;
 }
 export const THREAD_USE_CASES = Symbol('social.threadUseCases');
 
@@ -387,23 +372,3 @@ export type ReadReportableMessage = (
   messageId: string,
 ) => Promise<{ readonly authorAccountId: string } | undefined>;
 export const READ_REPORTABLE_MESSAGE = Symbol('social.readReportableMessage');
-/**
- * What another module may do inside a thread (scenarios; later rooms): enter it as a member, read a
- * bounded window of its messages, keep receipts on it and tell the inboxes. It decides nothing about
- * who may take part: that stays Social's. See `application/thread-guest.ts`.
- */
-export type { ThreadContextMessage, ThreadGuest, ThreadVisit, ThreadWindow } from './application/thread-guest.js';
-export type { ReceiptKey as ThreadReceiptKey } from './application/ports.js';
-export const THREAD_GUEST = Symbol('social.threadGuest');
-
-/**
- * Whether the account takes part in the thread right now. A read with no lock; whatever acts on it
- * rechecks. `on` is where it reads: a caller inside a personal write passes its scope and the read
- * uses that transaction, never a second connection.
- */
-export type ReadThreadStanding = (on: ReadOn, accountId: string, threadId: string) => Promise<boolean>;
-export const READ_THREAD_STANDING = Symbol('social.readThreadStanding');
-
-/** Tells every participant's inbox the thread changed, after a commit. A disposable hint; polling repairs a lost one. */
-export type AnnounceThread = (threadId: string) => Promise<void>;
-export const ANNOUNCE_THREAD = Symbol('social.announceThread');

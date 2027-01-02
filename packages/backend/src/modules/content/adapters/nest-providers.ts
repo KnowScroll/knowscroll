@@ -1,25 +1,24 @@
 import { lockKeepPositionTarget } from './keep-position-target.js';
 import { LOCK_KEEP_POSITION_TARGET } from '../public.js';
 import type { Kysely } from 'kysely';
-import type { PgBoss } from 'pg-boss';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withSessionLock } from '../../../infrastructure/postgres/session-lock.js';
 import type { TopicGrowthLock } from '../production/grow-topics.js';
-import { makeImportEditorialScroll } from '../application/import-editorial-scroll.js';
-import { makeEnqueueScrollProduction } from './enqueue-production.js';
 import {
+  READ_OFFER_COVERS,
   READ_CONTINUATIONS,
   FIND_SCROLL_OF_REEL,
   READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
   READ_ENCOUNTER_TOPICS,
-  READ_REVISION_TOPICS,
   READ_SAVED_METADATA,
   READ_SAVED_PAGE_METADATA,
   READ_PUBLIC_CONTENT,
+  SHARE_PICTURES,
+  type SharePictures,
   READ_SHAREABLE_CONTENT,
   READ_CONTENT_SEQUENCE,
   READ_CONTENT_SEQUENCES,
@@ -28,7 +27,6 @@ import {
   READ_ENCOUNTER_ATTRIBUTION,
   FIND_ASSET_FOR_ACTION,
   READ_SCROLL_READING_FACTS,
-  READ_SCROLL_PLAY_FACTS,
   READ_SCROLL_ASK_FACTS,
   READ_SCROLL_QUICK_ANSWER_FACTS,
   READ_ADMITTED_COVERAGE_MAPPING,
@@ -40,13 +38,7 @@ import {
   READ_GAP_RECIPES,
   READ_RECIPE_STATES,
   CHOOSE_SHARED_SCROLL_RECIPE,
-  RECORD_MADE_TO_ORDER_SCROLL,
-  READ_MADE_TO_ORDER_PRODUCTION,
-  READ_MADE_TO_ORDER_PRODUCTION_IN,
-  READ_SCROLL_EVIDENCE,
-  READ_SCROLL_SOURCE_PAGES,
   CHECK_ASSET_AUDIENCE,
-  ENQUEUE_SCROLL_PRODUCTION,
   READ_PLAY_LEVEL,
   READ_LIBRARY_PASSAGES,
   ORDER_REEL_FOR_RECIPE,
@@ -55,18 +47,14 @@ import {
   CATALOGUE,
   type Catalogue,
   type CheckAssetAudience,
-  type EnqueueScrollProduction,
   type ReelOrders,
-  type ReadMadeToOrderProduction,
-  type ReadOrderAudience,
   type RenderScroll,
-  type ReadRevisionTopics,
 } from '../public.js';
 import {
+  readOfferCovers,
   readContinuations,
   resolveContinuityLink,
   readEncounterTopics,
-  makeReadRevisionTopics,
   readSavedMetadata,
   readSavedPageMetadata,
   readEncounterAttribution,
@@ -75,24 +63,14 @@ import {
 import { readNextLinks } from './continuity-sql.js';
 import { findScrollOfReel } from './scroll-of-reel.js';
 import { makeRenderScroll } from './render-scroll.js';
-import { readScrollPlayFacts } from './scroll-play-facts.js';
 import { readScrollAskFacts } from './scroll-ask-facts.js';
 import { readScrollQuickAnswerFacts } from './scroll-quick-answer-facts.js';
 import { makeReadPublicContent, readShareableContent } from './shareable-content.js';
-import { admitEditorialCoverage } from './editorial-coverage.js';
-import { compileEditorialSourceFile, parseEditorialSourceFile } from './editorial-sources.js';
-import { recipeOfEditorialSourceV3 } from './scroll-compiler-v3.js';
-import { findAssetForAction, makeAdmissionStore, readScrollReadingFacts } from './postgres-store.js';
-import {
-  makeCheckAssetAudience,
-  makeReadMadeToOrderProduction,
-  readMadeToOrderProductionIn,
-  readScrollEvidence,
-  readScrollSourcePages,
-  recordMadeToOrderScroll,
-} from './made-to-order.js';
+import { findAssetForAction, readScrollReadingFacts } from './postgres-store.js';
+import { makeCheckAssetAudience } from './asset-audience.js';
 import { readAdmittedCoverageMapping, lockCurrentCoverageAuthorities } from './coverage-store.js';
 import { readContentSequence, readContentSequences, readSeriesTotal } from './content-sequence.js';
+import { makeSharePictures } from './share-picture-store.js';
 import { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.js';
 import { chooseScrollRecipe, chooseScrollRecipeIn, readScrollProduction } from './production-state.js';
 import { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
@@ -134,6 +112,7 @@ export function reelOrderProviders(tokens: {
 export function contentProviders() {
   return [
     { provide: LOCK_KEEP_POSITION_TARGET, useValue: lockKeepPositionTarget },
+    { provide: READ_OFFER_COVERS, useValue: readOfferCovers },
     { provide: READ_CONTINUATIONS, useValue: readContinuations },
     { provide: READ_NEXT_LINKS, useValue: readNextLinks },
     { provide: FIND_SCROLL_OF_REEL, useValue: findScrollOfReel },
@@ -151,12 +130,7 @@ export function contentProviders() {
     { provide: READ_ENCOUNTER_ATTRIBUTION, useValue: readEncounterAttribution },
     { provide: READ_PLAY_LEVEL, useValue: readPlayLevel },
     { provide: FIND_ASSET_FOR_ACTION, useValue: findAssetForAction },
-    { provide: RECORD_MADE_TO_ORDER_SCROLL, useValue: recordMadeToOrderScroll },
-    { provide: READ_SCROLL_SOURCE_PAGES, useValue: readScrollSourcePages },
-    { provide: READ_MADE_TO_ORDER_PRODUCTION_IN, useValue: readMadeToOrderProductionIn },
-    { provide: READ_SCROLL_EVIDENCE, useValue: readScrollEvidence },
     { provide: READ_SCROLL_READING_FACTS, useValue: readScrollReadingFacts },
-    { provide: READ_SCROLL_PLAY_FACTS, useValue: readScrollPlayFacts },
     { provide: READ_SCROLL_ASK_FACTS, useValue: readScrollAskFacts },
     { provide: READ_SCROLL_QUICK_ANSWER_FACTS, useValue: readScrollQuickAnswerFacts },
     { provide: READ_ADMITTED_COVERAGE_MAPPING, useValue: readAdmittedCoverageMapping },
@@ -180,27 +154,13 @@ export function catalogueProviders(tokens: { readonly database: symbol }) {
   ];
 }
 
-/**
- * Reads of Scrolls ordered from code that need the database handle: where an order's production
- * stands (the resolver, in the worker) and whether a caller may read an asset (the API's document
- * read). `orderAudiences` names the token of each module that orders Scrolls; an order none of them claims is
- * open to nobody.
- */
-export function madeToOrderProviders(tokens: {
-  readonly database: symbol;
-  readonly orderAudiences?: readonly symbol[];
-}) {
+/** The check whether a caller may open an asset, for every process that opens, saves, lists or quotes one. */
+export function assetAudienceProviders(tokens: { readonly database: symbol }) {
   return [
     {
-      provide: READ_MADE_TO_ORDER_PRODUCTION,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>): ReadMadeToOrderProduction => makeReadMadeToOrderProduction(db),
-    },
-    {
       provide: CHECK_ASSET_AUDIENCE,
-      inject: [tokens.database, ...(tokens.orderAudiences ?? [])],
-      useFactory: (db: Kysely<Database>, ...audiences: ReadOrderAudience[]): CheckAssetAudience =>
-        makeCheckAssetAudience(db, audiences),
+      inject: [tokens.database],
+      useFactory: (db: Kysely<Database>): CheckAssetAudience => makeCheckAssetAudience(db),
     },
   ];
 }
@@ -258,17 +218,6 @@ export function sharedLibraryProviders(tokens: { readonly database: symbol }) {
   ];
 }
 
-/** The sender of production jobs outside a transaction, over the process's pg-boss (the branch resolver, the operator). */
-export function scrollProductionSenderProviders(tokens: { readonly boss: symbol }) {
-  return [
-    {
-      provide: ENQUEUE_SCROLL_PRODUCTION,
-      inject: [tokens.boss],
-      useFactory: (boss: PgBoss): EnqueueScrollProduction => makeEnqueueScrollProduction(boss),
-    },
-  ];
-}
-
 /** `renderScroll` for the API's composition root: reads the shared document outside any transaction. */
 export function contentRenderProviders(tokens: { readonly database: symbol }) {
   return [
@@ -278,31 +227,16 @@ export function contentRenderProviders(tokens: { readonly database: symbol }) {
       useFactory: (db: Kysely<Database>): RenderScroll => makeRenderScroll(db),
     },
     {
-      provide: READ_REVISION_TOPICS,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>): ReadRevisionTopics => makeReadRevisionTopics(db),
-    },
-    {
       provide: READ_PUBLIC_CONTENT,
       inject: [tokens.database],
       useFactory: (db: Kysely<Database>) => makeReadPublicContent(db),
     },
+    {
+      provide: SHARE_PICTURES,
+      inject: [tokens.database],
+      useFactory: (db: Kysely<Database>): SharePictures => makeSharePictures(db),
+    },
   ];
-}
-
-/**
- * The operator command's use case (`dist/operator.js content import-editorial`): admits an authored
- * editorial Scroll over its own database handle. Re-exported by the API's `modules/content.ts`,
- * because only composition roots choose concrete implementations.
- */
-export function importEditorialScrollUseCase(db: Kysely<Database>) {
-  return makeImportEditorialScroll({
-    parseSource: parseEditorialSourceFile,
-    compile: compileEditorialSourceFile,
-    recipeOf: recipeOfEditorialSourceV3,
-    admitCoverage: admitEditorialCoverage,
-    ...makeAdmissionStore(db),
-  });
 }
 
 export { makeReadLibraryPassages } from './library-passages.js';
@@ -356,33 +290,14 @@ export { fetchResearchWithLinks } from '../../../infrastructure/research/public-
 export { makeFindPages, countFreshPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
 export { listSearches, writeOffSearch, SEARCH_STATES, type SearchState } from './research-searches.js';
 export { fetchResearchPage } from '../../../infrastructure/research/public-pages.js';
-export {
-  listLivePictures,
-  makeReadLivePictures,
-  putLivePicture,
-  retireLivePicture,
-  type LivePictureListing,
-  type PutLivePicture,
-  type PutLivePictureResult,
-} from './live-picture-store.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';
-/**
- * The live code generator's adapters (#895, D-480): the candidates and the stored document of one (reads only) and the checker, which drives the
- * installed Chrome. Playwright is loaded when the checker first runs, never at start-up.
- */
-export {
-  listLivePictureCandidates,
-  readLivePictureSource,
-  type LivePictureCandidate,
-  type LivePictureSource,
-} from './live-picture-candidates.js';
-export { LiveCheckerUnavailable, makeLiveProgramChecker, type LiveProgramChecker } from './live-picture-checker.js';
 /** The topic growth pass's session advisory lock: one pass at a time, on one dedicated connection, with no transaction across a model call. */
 export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),
 });
 export { readLibraryReels } from './library-reels.js';
 export { gatedReelProviders } from './reels-gate.js';
+export { findScrollOfReel } from './scroll-of-reel.js';
 export { readReleasedFacetScrolls } from './facet-scrolls.js';
 export { makeReadLibraryFinds } from './library-finds.js';
 export { makeCutroomReelImporter, type CutroomImportSettings } from './import-cutroom-reel.js';
@@ -390,75 +305,29 @@ export { makeMediaAccess } from './media-access.js';
 
 /** Composition-only factory for the worker's bounded, nonpersonal Scroll operator. */
 export { makeProduceScroll as produceScrollUseCase } from '../production/produce.js';
+/** The operator's `content carry-story` (D-538). */
+export { makeCarryStory } from '../production/carrying/carry-story.js';
+export { makeProgramRecorder } from './story-program.js';
+export { makeStoryStills } from './story-stills.js';
+export { makeSharePictures } from './share-picture-store.js';
+export { makePhotographForLinks } from './share-picture.js';
 /** The operator's `content propose-recipes` and `content recipes`: stored recipes for the planets that exist (#674, D-412). */
 export { makeProposeRecipes, previewRecipeProposal, type ProposeRecipesResult } from '../production/propose-recipes.js';
 export { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
 export { chooseScrollRecipeIn, readScrollProductionIn } from './production-state.js';
 export { MAX_PROPOSAL_RETRY } from '../production/recipe-brief.js';
 export { listStoredRecipes, retireStoredRecipe, RETIRE_REASON_MAX } from './recipe-proposals.js';
-/** What the operator's writer spike shares: the one model it accepts, the most jobs that run at once and the batch that runs them (#771). */
-export { runSpikeJobs, SPIKE_MAX_CONCURRENCY, SPIKE_MODEL } from '../production/spike-run.js';
-/** The most paid requests the document v3 writer sends for one run: the writer and its two repairs (D-445). */
-export { REQUEST_BOUND_V3_WRITER } from '../production/topics.js';
-/**
- * The support repair of the writer stage (D-484): the checker a world chose (its harness, role id and cap), the role ids of the two checkers, and the
- * operator's replay of the check on stored revisions.
- */
-export { SUPPORT_CHECKER_ROLE_IDS, SUPPORT_CHECKERS, type SupportChecker } from '../production/support-repair.js';
-export type { SupportCheckerParts } from '../production/support-repair-step.js';
-export {
-  makeSupportRepairReplay,
-  readerOver as supportReplayReaderOver,
-  SUPPORT_REPLAY_MAX_REQUESTS,
-  SUPPORT_REPLAY_MAX_REVISIONS,
-  type ReplayLine as SupportRepairReplayLine,
-  type ReplaySummary as SupportRepairReplaySummary,
-  type SupportReplayTarget,
-} from '../production/support-repair-replay.js';
-/**
- * The operator's writer spike for the document v3 writer (#771): the ten recipes' plans, the two arms, the spike that
- * writes one recipe in one arm, and what the blind-read page needs of a stored document. Nothing is admitted or published.
- */
-export {
-  makeWriterSpikeV3,
-  SPIKE_ID_PATTERN,
-  spikeJobLabel,
-  type SpikeJobV3,
-  type SpikeLineV3,
-  type SpikeResultV3,
-} from '../production/spike-v3/run.js';
-export {
-  parseSpikeArms,
-  parseSpikeTopicsV3,
-  SPIKE_ARMS,
-  SPIKE_TOPICS_V3,
-  type SpikeArm,
-  type SpikeTopicV3,
-} from '../production/spike-v3/plans.js';
-export { describePicture, ScrollDocumentV3 } from '@knowscroll/scroll-model';
-/**
- * The support check of a library Scroll (D-415): the use case, the job that runs it for a queue delivery, the sweep that finds held
- * revisions with no result, the send that hands one over, and the operator's replay that measures the check against the
- * operator's own release and reject decisions.
- */
-export { makeCheckLibrarySupport } from '../production/library-support-check.js';
-export { makeRunLibrarySupportCheck, makeSweepLibrarySupport } from '../production/library-support-job.js';
-export { makeEnqueueLibrarySupport } from './enqueue-library-support.js';
-export {
-  LIBRARY_SUPPORT_REPLAY_MAX_REQUESTS,
-  LIBRARY_SUPPORT_REPLAY_MAX_REVISIONS,
-  makeLibrarySupportReplay,
-  type ReplayLine as LibrarySupportReplayLine,
-  type ReplaySummary as LibrarySupportReplaySummary,
-} from '../production/library-support-replay.js';
 /** The job one `content.produce-scroll` delivery runs, and the operator's enqueue and status reads. */
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
+export { makeResendOpenTakes } from './resend-open-takes.js';
 export { readLibraryStatus } from './production-state.js';
-/** The facts the Sonnet rewrite's cost estimate rests on, and the stored recipes it may name (#895, D-477). */
-export { readProducedStoredRecipeKeys, readRegenerationFacts } from './regeneration-facts.js';
+/** The stored recipes `content regenerate --only all-published` names. */
+export { readProducedStoredRecipeKeys } from './produced-recipes.js';
 /** The operator's review gate for library v2 Scrolls: list, show, release, reject (D-138). */
 export { makeReviewGate, type ReviewGate } from './review-gate.js';
+/** Takes any released Scroll down (#1130): `content withdraw`. */
+export { withdrawScroll } from './withdraw-scroll.js';
 /** The review gate on the app's operator screen (#780): the API composition root binds it with its operator check. */
 export { deciderOfAccount, makeOperatorReview } from './operator-review.js';
 /** The operator's list of cutroom-v2 Reel orders (#913): the API composition root binds it with its operator check. */
@@ -514,7 +383,6 @@ export { lockKeepPositionTarget } from './keep-position-target.js';
 export { readSavedPageMetadata } from './discovery-store.js';
 export { makeReadPublicContent, readShareableContent } from './shareable-content.js';
 export { readContentSequence, readContentSequences } from './content-sequence.js';
-export { readScrollPlayFacts } from './scroll-play-facts.js';
 export { readScrollAskFacts } from './scroll-ask-facts.js';
 export { readScrollQuickAnswerFacts } from './scroll-quick-answer-facts.js';
 export { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.js';
@@ -531,12 +399,3 @@ export { contentCutroomV2Stores } from './cutroom-v2/stores.js';
 export { postgresReelPublisher } from './reel/postgres-publisher.js';
 export type { ReelOperator } from '../application/reel/operator.js';
 export type { PublishReel } from '../application/reel/ports.js';
-
-export {
-  contentOldScrollRemoval,
-  findWronglyWithdrawnAssets,
-  prepareOldScrolls,
-  repairWronglyWithdrawnAssets,
-  withdrawOldAssets,
-  withOldScrollCleanupLock,
-} from './old-scroll-removal.js';

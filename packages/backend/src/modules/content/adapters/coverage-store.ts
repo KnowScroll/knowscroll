@@ -1,15 +1,6 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { z } from 'zod';
-import {
-  admitDocument,
-  canonicalJson,
-  canonicalSha256,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  utf8ByteLength,
-  walkBlocks,
-} from '@knowscroll/scroll-model';
-import { ScrollProvenance } from '@knowscroll/scroll-model/internal';
+import { canonicalJson, canonicalSha256, SCROLL_SCHEMA, utf8ByteLength } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { AdmissionTx } from '../application/ports.js';
@@ -28,6 +19,7 @@ import {
   CoverageMappingSchema,
   CoverageRefSchema,
   currentCoverageMapping,
+  pastCoverageMapping,
   type CoverageCatalogue,
   type CoverageRef,
   type CoverageTarget,
@@ -36,13 +28,11 @@ import { RELEASE_1_PLAN } from '../domain/catalogue/release-1.fixture.js';
 import { seedSnapshot } from '../domain/catalogue/seed.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import { admissionTransaction, makeAdmissionStore } from './postgres-store.js';
-import { coverageTargetOfV2 } from './coverage-target-v2.js';
-import { coverageTargetOfV3 } from './coverage-target-v3.js';
+import { coverageTargetOfParagraphs, type StoredRevision } from './coverage-target-paragraphs.js';
 import { coverageTargetOfReel } from './coverage-target-reel.js';
 import { ReelTwinOfProvenanceSchema } from '../domain/cutroom-v2/provenance.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity, type RevisionKey } from './revision-facts.js';
-import { readingFactsOf } from './scroll-compiler.js';
 
 /**
  * The coverage catalogue of one release: its digest, the identity of each facet's wording, and which recorded identities still stand.
@@ -109,9 +99,8 @@ async function readReelTarget(
   // Scroll no longer makes, and one whose twin was withdrawn rests on nothing a reader may be shown.
   const twinRows = await sql<{
     explanation_unit_id: string;
-    framing_kind: string | null;
     provenance: unknown;
-  }>`select r.explanation_unit_id,r.document->'framing'->>'kind' as framing_kind,p.provenance
+  }>`select r.explanation_unit_id,p.provenance
     from content.assets a join content.asset_revisions r on r.asset_id=a.id and r.revision=a.revision
     join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
     where a.id=${twin.assetId}::uuid and a.kind='scroll' and ${reachable} and r.revision=${twin.assetRevision}`.execute(
@@ -121,27 +110,27 @@ async function readReelTarget(
 }
 
 /** The stored bytes a Scroll's coverage target is derived from. */
-interface StoredScroll {
-  readonly document: unknown;
-  readonly document_sha256: string;
-  readonly explanation_unit_id: string;
+interface ScrollTargetRow extends StoredRevision {
   readonly document_version: string;
-  readonly provenance_kind: string;
-  readonly provenance_version: string;
-  readonly provenance: unknown;
 }
 const storedScrollColumns = sql`r.document,r.document_sha256,r.explanation_unit_id,r.document_version,r.provenance_kind,p.provenance_version,p.provenance`;
 
 /** The revision a reader may be given: admitted and not under review. */
 const served = () => sql`a.status='admitted' and ${notUnderReview('r.asset_id', 'r.revision')}`;
 
+/**
+ * What coverage is about, or `past` for a Scroll in a format of the past (D-536): its document is not read any more, so it can be mapped
+ * no more, and the mapping it has stands.
+ */
+type StoredTarget = CoverageTarget | 'past';
+
 async function readTarget(
   db: Transaction<Database>,
   ref: CoverageRef,
   scope: TargetScope,
-): Promise<CoverageTarget | undefined> {
+): Promise<StoredTarget | undefined> {
   const reachable = scope === 'served' ? served() : sql`a.status in ('admitted','held')`;
-  const result = await sql<StoredScroll>`select ${storedScrollColumns}
+  const result = await sql<ScrollTargetRow>`select ${storedScrollColumns}
     from content.assets a join content.asset_revisions r on r.asset_id=a.id
     join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
     where a.id=${ref.assetId}::uuid and a.kind='scroll' and ${reachable}
@@ -150,51 +139,9 @@ async function readTarget(
   return row ? scrollTargetOf(row, ref) : readReelTarget(db, ref, reachable);
 }
 
-/** The coverage target of a stored Scroll of any format; `undefined` when the revision, its provenance and its lineage do not agree. */
-function scrollTargetOf(row: StoredScroll, ref: CoverageRef): CoverageTarget | undefined {
-  if (row.document_version === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) return coverageTargetOfV2(row, ref);
-  if (row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) return coverageTargetOfV3(row, ref);
-  const parsed = admitDocument(row.document);
-  const provenance = ScrollProvenance.safeParse(row.provenance);
-  if (parsed.kind !== 'valid' || !provenance.success || provenance.data.production.kind === 'fixture') return undefined;
-  const document = parsed.document;
-  if (
-    provenance.data.schemaVersion !== row.provenance_version ||
-    !(
-      (row.provenance_kind === 'authored_editorial' && provenance.data.production.kind === 'authored-editorial') ||
-      (row.provenance_kind === 'generated' && provenance.data.production.kind === 'model')
-    ) ||
-    document.assetId !== ref.assetId ||
-    document.revision !== ref.assetRevision ||
-    document.schemaVersion !== row.document_version ||
-    document.integrity.sha256 !== row.document_sha256 ||
-    document.explanationUnitId !== row.explanation_unit_id ||
-    provenance.data.assetId !== ref.assetId ||
-    provenance.data.revision !== ref.assetRevision ||
-    provenance.data.documentSha256 !== document.integrity.sha256 ||
-    document.framing.kind !== 'factual'
-  )
-    return undefined;
-  const facts = readingFactsOf(document);
-  const truth = new Map(provenance.data.claims.map((claim) => [claim.claimId, claim.truthState]));
-  return {
-    documentSha256: document.integrity.sha256,
-    provenanceSha256: canonicalSha256(provenance.data),
-    explanationUnitId: document.explanationUnitId,
-    framing: document.framing.kind,
-    framingSha256: canonicalSha256(document.framing),
-    readingFactsVersion: facts.v,
-    readingFactsSha256: canonicalSha256(facts),
-    blocks: [...walkBlocks(document.sections)].map((visit) => ({
-      id: visit.block.id,
-      type: visit.block.type,
-      nested: visit.parent !== null,
-      truthSupported: provenance.data.bindings
-        .filter((binding) => 'blockId' in binding && binding.blockId === visit.block.id)
-        .every((binding) => ['documented', 'synthesis'].includes(truth.get(binding.claimId) ?? 'unknown')),
-    })),
-  };
-}
+/** The coverage target of a stored Scroll; `undefined` when the revision, its provenance and its lineage do not agree. */
+const scrollTargetOf = (row: ScrollTargetRow, ref: CoverageRef): StoredTarget | undefined =>
+  row.document_version === SCROLL_SCHEMA ? coverageTargetOfParagraphs(row, ref) : 'past';
 
 interface StoredHead {
   readonly revision: number;
@@ -248,7 +195,8 @@ export const coverageHeadPorts: CoverageHeadPorts = {
     await sql`select revision from content.coverage_heads where asset_id=${ref.assetId}::uuid and asset_revision=${ref.assetRevision} for update`.execute(
       trx,
     );
-    return readTarget(trx, ref, 'stored');
+    const target = await readTarget(trx, ref, 'stored');
+    return target === 'past' ? undefined : target;
   },
   readHead: (tx, ref) => readHead(admissionTransaction(tx), ref),
   async append(tx, command, head) {
@@ -302,10 +250,14 @@ async function readMapping(
   return coverageOf(target, await readHead(trx, ref), catalogue);
 }
 
-function coverageOf(target: CoverageTarget, head: CoverageHead | undefined, catalogue: MappingCatalogue): CoverageRead {
+function coverageOf(target: StoredTarget, head: CoverageHead | undefined, catalogue: MappingCatalogue): CoverageRead {
   if (!head) return { kind: 'unmapped' };
   if (head.status === 'retracted') return { kind: 'retracted', authority: head.authority };
-  return { kind: 'mapped', head: { ...head, mapping: currentCoverageMapping(head.mapping, target, catalogue) } };
+  const mapping =
+    target === 'past'
+      ? pastCoverageMapping(head.mapping, catalogue)
+      : currentCoverageMapping(head.mapping, target, catalogue);
+  return { kind: 'mapped', head: { ...head, mapping } };
 }
 
 /** An entry is a few KiB (the ids of the reading units and five hashes), and one place reads at most 100 Scrolls. */
@@ -316,14 +268,14 @@ const REMEMBERED_TARGETS = 1_000;
  * together. A Reel's is not here: it depends on whether its twin is still served.
  */
 const scrollTargets = makeRevisionFacts<
-  StoredScroll & RevisionIdentity,
-  { readonly target: CoverageTarget | undefined }
+  ScrollTargetRow & RevisionIdentity,
+  { readonly target: StoredTarget | undefined }
 >(
   REMEMBERED_TARGETS,
   async (db, keys) =>
     (
       await sql<
-        StoredScroll & RevisionIdentity
+        ScrollTargetRow & RevisionIdentity
       >`select r.asset_id,r.revision as asset_revision,r.admitted_at,${storedScrollColumns}
         from content.asset_revisions r join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
         where ${isOneOf(keys)}`.execute(db)

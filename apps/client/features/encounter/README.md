@@ -11,7 +11,7 @@ the explore, reel, rooms, saved, scroll and threads features import `readResume`
 | File | Owns |
 | --- | --- |
 | [encounter-session.ts](encounter-session.ts) | The published state, the move under way (`work`), the latest server intent, moving between covers, entries and sheets, and the order of everything on dispose |
-| [cover-hand.ts](cover-hand.ts) | The last hand of covers, how long each cover was on screen, and the passes not yet reported. No network |
+| [cover-hand.ts](cover-hand.ts) | The covers of Explore and which of them is up, how long each cover was on screen, and the passes not yet reported. No network |
 | [keep-checkpoint.ts](keep-checkpoint.ts) | The one Keep handle of the entry on screen, and earlier handles whose write has not settled |
 | [entry-actions.ts](entry-actions.ts) | The one Like, Hide or Save command that waits for its outcome, and its retry |
 | [load-entry.ts](load-entry.ts) | No state: reads an activated offer's context and document or media, and checks that they belong to it |

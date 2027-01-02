@@ -5,7 +5,7 @@ import { REEL_COVERAGE_POLICY } from '@knowscroll/backend/modules/content';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { insertCutroomV2Reel, setTwinClaims, type V2Shot } from '../support/cutroom-v2-reel.js';
 import { geographyWorld, topic, facet, otherFacet, type GeographyWorld } from '../support/geography-world.js';
-import { starterSource } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * A cutroom-v2 Reel's coverage is decided from its real shot times, claim by claim (#910, D-471). The Reels are
@@ -139,24 +139,11 @@ describe('a cutroom-v2 Reel’s coverage (real PostgreSQL CI fixtures)', () => {
 
   it.each(['corrected', 'withdrawn'] as const)('gives a Reel no coverage once its twin is %s', async (change) => {
     const unit = `ci-reel-v2-twin-${randomUUID()}`;
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-reel-v2-twin';
-    source.publication.explanationUnitId = unit;
-    source.draft.title = 'Authored CI twin';
-    const imported = await world.c.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('CI twin import refused');
-    const twin = { assetId: source.assetId, revision: imported.revision, unit };
+    const imported = await storeStory(world.database.db, { unit, parts: { title: 'Authored CI twin' } });
+    const twin = { assetId: imported.assetId, revision: imported.revision, unit };
     await setTwinClaims(db(), twin, documented);
     if (change === 'corrected')
-      expect(
-        await world.c.importScroll({ ...source, draft: { ...source.draft, title: 'Authored CI twin, corrected' } }),
-      ).toMatchObject({ kind: 'imported', revision: twin.revision + 1 });
+      await storeStory(db(), { replaces: imported, parts: { title: 'Authored CI twin, corrected' } });
     else await db().updateTable('content.assets').set({ status: 'withdrawn' }).where('id', '=', twin.assetId).execute();
     const reel = await insertCutroomV2Reel(db(), { twin, shots: SHOTS }, recipeOf(unit));
     expect(reel.outcome).toEqual({ kind: 'not_admitted', code: 'target_unavailable' });

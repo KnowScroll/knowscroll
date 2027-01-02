@@ -1,8 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { RoomIdentity } from '@knowscroll/contracts';
 import { focusHalo, printed, type FocusHalo, type TalkTheme } from '@knowscroll/design-tokens';
 import { FocusHaloProvider, TalkGround, useTalkTheme } from '@knowscroll/ui';
-import { BandToneContext, type BandTone } from './band-tone';
+import { BandToneContext, SPACE_TONE, toneOf, type BandTone } from './band-tone';
 
 /** The tone of the room's ground where one is drawn; `undefined` on a page of the app that has none. */
 const RoomGroundContext = createContext<BandTone | undefined>(undefined);
@@ -84,6 +85,12 @@ export function contrastOf(first: string, second: string): number {
   const [lighter, darker] = [luminanceOf(first), luminanceOf(second)].sort((a, b) => b - a);
   return (lighter! + 0.05) / (darker! + 0.05);
 }
+
+/** The phone's clock and battery over a room's band: whichever of the two reads better on its ground. */
+export const iconsOnBand = (identity: RoomIdentity | undefined): 'light' | 'dark' => {
+  const { ground } = identity === undefined ? SPACE_TONE : toneOf(identity.kit);
+  return contrastOf('#ffffff', ground) > contrastOf('#000000', ground) ? 'light' : 'dark';
+};
 
 /**
  * The halo the focus ring needs on this ground to be seen at 3:1 (WCAG 2.4.11 and 1.4.11): none on a ground the ring reads

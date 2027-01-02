@@ -213,7 +213,7 @@ async function startOf(
     creates: !existing,
     ...(existing ? { existing } : {}),
     capabilities,
-    formats: renderableFormats(parsed.data.documentSchemas),
+    formats: renderableFormats(parsed.data),
     mode: isNavigation
       ? command.intent.mode
       : command.target.kind === 'return'
@@ -507,6 +507,10 @@ async function retrieveContinuation(
   };
 }
 
+function rankingModeOf(start: Start): ComposerSnapshot['mode'] {
+  return start.mode === 'series' || start.mode === 'related' ? 'horizontal' : start.mode;
+}
+
 /** Reads Hide, Not interested and prepared context for the retrieved candidates and builds the immutable ranking input. */
 async function rankingInput(
   p: NavigationPorts,
@@ -537,14 +541,12 @@ async function rankingInput(
         )
       : undefined;
   const variantFormat = 'intent' in command && command.intent.mode === 'variant' ? command.intent.to : undefined;
-  const mode: ComposerSnapshot['mode'] =
-    start.mode === 'series' || start.mode === 'related' ? 'horizontal' : start.mode;
   return assembleSnapshot({
     universeId: scope.authority.universeId,
     privacyEpoch: scope.authority.privacyEpoch,
     evaluatedAt: start.now.toISOString(),
     seed: command.commandId,
-    mode,
+    mode: rankingModeOf(start),
     ...(start.sourceContent ? { source: start.sourceContent } : {}),
     candidates: found.candidates,
     hiddenAssetIds,

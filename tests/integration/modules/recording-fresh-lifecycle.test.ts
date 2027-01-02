@@ -27,7 +27,9 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { gate } from '../support/fixture-model.js';
 import { experienceUseCases } from '../support/experience.js';
 import { seedPerson, seedAsset, type FixturePerson } from '../support/fixtures.js';
-import { admitStarter, scrollUseCases, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /** Actions-only real disposable lifecycle/required graph. No synthetic empty certificate,
  * direct pointer seed, provider output, owner Clear or installed Pause acceptance. */
@@ -111,14 +113,14 @@ describe('fresh recording lifecycle certification (Actions only)', () => {
     }
   }
   async function twoExposures(c: Awaited<ReturnType<typeof scrollUseCases>>, p: FixturePerson) {
-    const asset = await admitStarter(c.importScroll),
+    const asset = await storeStory(database.db),
       ids: string[] = [];
     for (let i = 0; i < 2; i++) {
       const opened = await c.openExposure(p.authority, {
         commandId: randomUUID(),
         target: { kind: 'scroll', assetId: asset.assetId },
         origin: { kind: 'direct' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       });
       if (opened.kind !== 'opened') throw new Error('CI open');
       expect(
@@ -295,7 +297,7 @@ describe('fresh recording lifecycle certification (Actions only)', () => {
     const p = await born(),
       c = await scrollUseCases(database, { recording: true });
     try {
-      const asset = await admitStarter(c.importScroll),
+      const asset = await storeStory(database.db),
         target = { assetId: asset.assetId, assetRevision: asset.revision };
       const before = await database.db
         .selectFrom('identity.universes')
@@ -719,14 +721,14 @@ describe('fresh recording lifecycle certification (Actions only)', () => {
     expect(await certificates(p)).toEqual([]);
     const c = await scrollUseCases(database, { recording: true });
     try {
-      const asset = await admitStarter(c.importScroll),
+      const asset = await storeStory(database.db),
         activationCommandId = randomUUID(),
         saveCommandId = randomUUID();
       const open = await c.openExposure(p.authority, {
         commandId: randomUUID(),
         target: { kind: 'scroll', assetId: asset.assetId },
         origin: { kind: 'direct' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       });
       if (open.kind !== 'opened') throw new Error('CI necessary open after erasure');
       expect(

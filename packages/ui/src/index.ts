@@ -8,7 +8,6 @@ export { keyboardFocus } from './display/keyboard-focus';
 export { linkPress } from './display/link';
 export { printedSurface } from './display/printed';
 export { ScreenReaderOnly } from './display/screen-reader-only';
-export { scrollPageSurface } from './display/scroll-page-surface';
 export {
   dialogHostSemantics,
   dialogSemantics,
@@ -47,6 +46,8 @@ export {
 } from './actions/encounter-actions';
 export { Tag, type TagProps, type TagVariant } from './status/tag';
 export { Banner, type BannerKind, type BannerProps } from './status/banner';
+export { elementOf } from './display/web-only';
+export { loadPageAgain } from './status/load-page-again';
 export { Skeleton, type SkeletonProps } from './status/skeleton';
 export { ErrorState, OfflineState, StateBlock, type StateAction, type StateBlockProps } from './status/state-block';
 export { BottomSheet, Scrim, type BottomSheetProps } from './overlay/bottom-sheet';
@@ -71,3 +72,17 @@ export { ReelProgress, formatClock, type ReelProgressProps } from './media/reel-
 export * from './emoji';
 export * from './talk';
 export * from './motion';
+export { SwipeArea, SwipeFrame } from './swipe/swipe-frame';
+export { useSwipe } from './swipe/swipe-context';
+export type { DrawnNeighbour, DrawnNeighbours, SwipeFrameProps, SwipeHandle } from './swipe/swipe-frame.types';
+export { swipePage } from './swipe/page-style';
+export {
+  wayOfKey,
+  waysOf,
+  type Lead,
+  type Move,
+  type PartsBeside,
+  type Place,
+  type Way,
+  type Ways,
+} from './swipe/ways';

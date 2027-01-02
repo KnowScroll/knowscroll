@@ -5,7 +5,7 @@ import {
   type KeepPlaceState,
 } from '@knowscroll/client-core';
 import type { KeepAssetRef, KeepEntrySnapshot, KeepPosition } from '@knowscroll/contracts';
-import type { EncounterEntry, PrivatePosition } from '../encounter/encounter-history';
+import type { CapturedPlace, EncounterEntry, PrivatePosition } from '../encounter/encounter-history';
 import { positionIds } from '../scroll/scroll-session';
 import { newCommandId } from '../../platform/command-id';
 
@@ -185,26 +185,22 @@ export function sameKeep(a: AvailableKeep, b: AvailableKeep): boolean {
     JSON.stringify(a.place) === JSON.stringify(b.place)
   );
 }
-export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep): PrivatePosition | undefined {
-  if (!snapshot) {
-    if (entry.kind === 'reel') return { kind: 'reel', positionMs: 0, playing: false, muted: false };
-    const first = positionIds(entry.scroll)[0];
-    return first !== undefined
-      ? {
-          kind: 'scroll',
-          value: {
-            assetId: entry.offer.assetId,
-            revision: entry.offer.assetRevision,
-            blockId: first,
-            offsetWithinBlock: 0,
-          },
-        }
-      : undefined;
-  }
+/**
+ * Whether a kept place holds in this revision. The server gives a Scroll's place as it stands in the Scroll served now, also when it was kept
+ * in an earlier revision (D-527). A Reel's place is a time of the one Reel it was kept in.
+ */
+export const opensAt = ({ entry, place }: AvailableKeep, assetRevision: number): boolean =>
+  entry.assetRevision === assetRevision || (place.status === 'set' && place.position.kind === 'scroll');
+/** Where something opens from its top. The top of a Scroll is its cover, which is before every paragraph and so has no place. */
+export const topOf = (entry: EncounterEntry): PrivatePosition | undefined =>
+  entry.kind === 'reel' ? { kind: 'reel', positionMs: 0, playing: false, muted: false } : undefined;
+
+/** Where something opens at the place it was kept at; nothing when that place does not hold in what opened. */
+export function keepPositionFor(entry: EncounterEntry, snapshot: AvailableKeep): PrivatePosition | undefined {
   if (
     snapshot.entry.assetId !== entry.offer.assetId ||
-    snapshot.entry.assetRevision !== entry.offer.assetRevision ||
-    snapshot.place.status !== 'set'
+    snapshot.place.status !== 'set' ||
+    !opensAt(snapshot, entry.offer.assetRevision)
   )
     return undefined;
   const p = snapshot.place.position;
@@ -227,8 +223,8 @@ export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep)
     };
   return undefined;
 }
-/** Only an actual measured surface capture is eligible; never a local/incoming resume record. */
-export function checkpointPosition(entry: EncounterEntry, capture: PrivatePosition): KeepPosition | undefined {
+/** Only an actual measured surface capture is eligible; never a local/incoming resume record, and never the cover. */
+export function checkpointPosition(entry: EncounterEntry, capture: CapturedPlace): KeepPosition | undefined {
   if (
     entry.kind === 'reel' &&
     capture.kind === 'reel' &&

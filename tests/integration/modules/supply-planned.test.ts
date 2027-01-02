@@ -1,25 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { PlannedDemandInput } from '@knowscroll/backend/modules/supply';
 import { expireStalePlannedDemand } from '@knowscroll/backend/modules/supply/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
 import { plannedIntent, realSupply } from '../support/planned-demand.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
-import { markLibraryV1 } from '../support/scroll-v2.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { lendRecipesToCreate } from '../support/commissioned-story.js';
+import { storeStory } from '../support/story.js';
+import { bothFormats } from '../support/capabilities.js';
 
 /** Authored CI content and real PostgreSQL: the Planner's entry into Supply, which commissions production jobs but runs none. */
 describe('Supply planned demand (real PostgreSQL, authored CI content)', () => {
   // Create commissions only v1 recipes (D-138): this file tests the Planner's demand on the v1 library.
-  const restoreLibrary = markLibraryV1();
+  const restoreLibrary = lendRecipesToCreate();
   afterAll(restoreLibrary);
   let database: TestDatabase<Database>, content: Awaited<ReturnType<typeof scrollUseCases>>;
   let supply: ReturnType<typeof realSupply>;
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
-  const capabilities = { ...FULL_V1_CAPABILITIES, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+  const capabilities = bothFormats;
   beforeAll(async () => {
     database = await createTestDatabase<Database>('supply_planned');
     content = await scrollUseCases(database);
@@ -31,11 +32,7 @@ describe('Supply planned demand (real PostgreSQL, authored CI content)', () => {
   });
 
   async function admit(topicId: string) {
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-planned-${randomUUID()}`;
-    const imported = await content.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('CI fixture admission refused');
+    const imported = await storeStory(database.db, { unit: `ci-planned-${randomUUID()}` });
     await database.db
       .insertInto('content.encounter_topics')
       .values({
@@ -46,7 +43,7 @@ describe('Supply planned demand (real PostgreSQL, authored CI content)', () => {
         weight: 1,
       })
       .execute();
-    return { assetId: imported.assetId, unit: source.publication.explanationUnitId };
+    return { assetId: imported.assetId, unit: imported.unit };
   }
   const demandInput = (topicIds: string[], overrides: Partial<PlannedDemandInput> = {}): PlannedDemandInput => ({
     plannerRunId: randomUUID(),

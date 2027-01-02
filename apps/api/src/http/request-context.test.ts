@@ -27,7 +27,7 @@ function cachePolicy(method: string, path: string): string | undefined {
 describe('the cache policy chosen before a request is authenticated', () => {
   it('keeps every private route of the contract out of caches', () => {
     const routes = routesOf(apiContract);
-    expect(routes.length).toBeGreaterThan(200);
+    expect(routes.length).toBeGreaterThan(190);
     const elsewhere: string[] = [];
     for (const { method, path } of routes) {
       const filled = path.replace(/\{[^}]+\}/g, 'x');

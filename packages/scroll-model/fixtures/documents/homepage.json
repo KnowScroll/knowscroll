@@ -1,0 +1,473 @@
+{
+  "schemaVersion": "scroll-document.v4",
+  "assetId": "fixture-homepage",
+  "revision": 1,
+  "language": "en",
+  "explanationUnitId": "fixture-homepage-unit",
+  "title": "The Million-Dollar Grid",
+  "dek": "A student put tiny empty spaces online and waited for strangers to fill them.",
+  "paragraphs": [
+    {
+      "kind": "told",
+      "id": "p1",
+      "text": "Alex Tew opened his website. An empty grid of 1,000,000 pixels filled the screen, with a counter beside it showing how many had been sold.",
+      "strong": ["1,000,000 pixels"]
+    },
+    {
+      "kind": "told",
+      "id": "p2",
+      "text": "He was about to begin a business management course at the University of Nottingham, and worried a student loan could take years to repay.",
+      "strong": ["student loan"]
+    },
+    {
+      "kind": "told",
+      "id": "p3",
+      "text": "His answer was to sell the squares. Each pixel cost $1, with the money meant to pay his way through university.",
+      "strong": ["Each pixel cost $1"]
+    },
+    {
+      "kind": "told",
+      "id": "p4",
+      "text": "Buyers had to take 100-pixel blocks for $100. Individual pixels were too small to see easily. In return, buyers could add a tiny image, a slogan and a link to their own website.",
+      "strong": ["100-pixel blocks"]
+    },
+    {
+      "kind": "told",
+      "id": "p5",
+      "text": "Three days later, a friend who ran an online music website bought the first block. Soon, friends and family were filling more of the grid.",
+      "strong": ["bought the first block"]
+    },
+    {
+      "kind": "told",
+      "id": "p6",
+      "text": "Tew sent a press release, and the BBC picked it up. Soon the site was getting attention around the world.",
+      "strong": ["sent a press release"]
+    },
+    {
+      "kind": "told",
+      "id": "p7",
+      "text": "By New Year's Eve, 999,000 of the 1,000,000 pixels had been sold. The empty grid had become a field of tiny pictures and links.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p8",
+      "text": "Demand for what remained was so fierce that Tew put them on eBay rather than start a second grid.",
+      "strong": ["put them on eBay"]
+    },
+    {
+      "kind": "told",
+      "id": "p9",
+      "text": "Tew had 1,000 pixels left. He put them on eBay instead of opening another million-pixel page.",
+      "strong": ["put them on eBay"]
+    },
+    {
+      "kind": "told",
+      "id": "p10",
+      "text": "The auction lasted ten days and drew 99 legitimate bids. Some reached $160,109.99, but many were retracted or cancelled as hoaxes.",
+      "strong": ["99 legitimate bids"]
+    },
+    {
+      "kind": "told",
+      "id": "p11",
+      "text": "MillionDollarWeightLoss won with $38,100. After costs, taxes and a donation to the Prince's Trust, Tew expected $650,000–$700,000 for himself.",
+      "strong": ["won with $38,100"]
+    },
+    {
+      "kind": "told",
+      "id": "p12",
+      "text": "But near the end of the auction, an email from an organization calling itself The Dark Group threatened the site with an attack unless Tew paid a ransom. He ignored it.",
+      "strong": ["ignored it"]
+    },
+    {
+      "kind": "told",
+      "id": "p13",
+      "text": "Then came a bigger demand. Tew ignored that too.",
+      "strong": ["ignored that too"]
+    },
+    {
+      "kind": "quote",
+      "id": "p14",
+      "text": "I haven't replied to any of them as I don't want to give them the satisfaction and I certainly don't intend to pay them any money.",
+      "by": "Alex Tew"
+    },
+    {
+      "kind": "told",
+      "id": "p15",
+      "text": "The site was flooded with extra traffic and emails and crashed. For a week, visitors could not reach it.",
+      "strong": ["site was flooded"]
+    },
+    {
+      "kind": "told",
+      "id": "p16",
+      "text": "The site stayed unreachable for a week. Then the host strengthened its protection and filtered out the attack traffic.",
+      "strong": ["filtered out the attack traffic"]
+    },
+    {
+      "kind": "told",
+      "id": "p17",
+      "text": "After one term, Tew left the business degree the site had been built to fund.",
+      "strong": ["left the business degree"]
+    },
+    {
+      "kind": "told",
+      "id": "p18",
+      "text": "By 2017, only the main page was available. Of the 2,816 original links, 547 were dead and 489 had moved to different domains.",
+      "strong": ["547 were dead"]
+    }
+  ],
+  "staging": {
+    "language": "stage-language.v1",
+    "thread": "grid",
+    "colour": "yellow",
+    "stages": [
+      {
+        "kind": "scene",
+        "place": "study",
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "grid": {
+            "is": "screen",
+            "state": "empty"
+          },
+          "counter": {
+            "is": "paper",
+            "look": "page",
+            "state": "blank",
+            "sign": "SOLD"
+          },
+          "course": {
+            "is": "book",
+            "state": "closed"
+          },
+          "alex": {
+            "is": "person",
+            "look": "youth",
+            "state": "sitting"
+          },
+          "block": {
+            "is": "paper",
+            "look": "page",
+            "state": "blank",
+            "sign": "100 PIXELS"
+          }
+        },
+        "beats": [
+          {
+            "shot": "wide",
+            "things": ["grid", "counter"],
+            "p": "p1",
+            "number": "1000000",
+            "now": {
+              "counter": "written"
+            }
+          },
+          {
+            "shot": "close",
+            "main": "course",
+            "p": "p2",
+            "now": {
+              "course": "open"
+            }
+          },
+          {
+            "shot": "close",
+            "main": "grid",
+            "p": "p3",
+            "now": {
+              "grid": "on"
+            }
+          },
+          {
+            "shot": "beside",
+            "main": "grid",
+            "small": "block",
+            "p": "p4",
+            "now": {
+              "block": "written"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "study",
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "grid": {
+            "is": "screen",
+            "state": "on"
+          },
+          "first": {
+            "is": "paper",
+            "look": "page",
+            "state": "blank",
+            "sign": "MUSIC"
+          },
+          "news": {
+            "is": "paper",
+            "look": "newspaper",
+            "state": "blank",
+            "sign": "BBC"
+          }
+        },
+        "beats": [
+          {
+            "shot": "close",
+            "main": "first",
+            "p": "p5",
+            "now": {
+              "first": "written",
+              "grid": "few"
+            }
+          },
+          {
+            "shot": "close",
+            "main": "news",
+            "p": "p6",
+            "now": {
+              "news": "written"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "study",
+        "light": "night",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "grid": {
+            "is": "screen",
+            "state": "on"
+          },
+          "auction": {
+            "is": "paper",
+            "look": "page",
+            "state": "blank",
+            "sign": "EBAY"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "grid",
+            "p": "p7",
+            "number": "999,000",
+            "now": {
+              "grid": "full"
+            }
+          },
+          {
+            "shot": "beside",
+            "main": "grid",
+            "small": "auction",
+            "p": "p8",
+            "now": {
+              "auction": "written"
+            }
+          },
+          {
+            "shot": "close",
+            "main": "grid",
+            "p": "p9",
+            "now": {
+              "grid": "on"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "office",
+        "light": "night",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "grid": {
+            "is": "screen",
+            "state": "on"
+          },
+          "coins": {
+            "is": "coins",
+            "state": "stacked",
+            "count": 60
+          },
+          "winner": {
+            "is": "paper",
+            "look": "ticket",
+            "state": "blank",
+            "sign": "WEIGHTLOSS"
+          },
+          "accounts": {
+            "is": "scales",
+            "state": "level"
+          },
+          "threat": {
+            "is": "letter",
+            "state": "sealed"
+          },
+          "demand": {
+            "is": "letter",
+            "state": "sealed"
+          }
+        },
+        "beats": [
+          {
+            "shot": "many",
+            "main": "coins",
+            "p": "p10",
+            "now": {
+              "coins": "spilled"
+            }
+          },
+          {
+            "shot": "wide",
+            "things": ["grid", "winner", "coins", "accounts"],
+            "p": "p11",
+            "number": "38,100",
+            "now": {
+              "winner": "written",
+              "coins": "stacked",
+              "accounts": "right-down"
+            }
+          },
+          {
+            "shot": "close",
+            "main": "threat",
+            "p": "p12",
+            "now": {
+              "threat": "open"
+            }
+          },
+          {
+            "shot": "close",
+            "main": "demand",
+            "p": "p13",
+            "now": {
+              "demand": "open"
+            }
+          },
+          {
+            "shot": "quote",
+            "p": "p14"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "office",
+        "light": "night",
+        "weather": "storm",
+        "moon": "crescent",
+        "things": {
+          "grid": {
+            "is": "screen",
+            "state": "on"
+          },
+          "software": {
+            "is": "paper",
+            "look": "page",
+            "state": "blank",
+            "sign": "SECURITY"
+          }
+        },
+        "beats": [
+          {
+            "shot": "close",
+            "main": "grid",
+            "p": "p15",
+            "now": {
+              "grid": "off"
+            }
+          },
+          {
+            "shot": "wide",
+            "things": ["grid", "software"],
+            "p": "p16",
+            "now": {
+              "grid": "on",
+              "software": "written"
+            },
+            "weather": "clear"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "study",
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "degree": {
+            "is": "book",
+            "state": "open"
+          },
+          "alex": {
+            "is": "person",
+            "look": "youth",
+            "state": "standing"
+          }
+        },
+        "beats": [
+          {
+            "shot": "close",
+            "main": "alex",
+            "p": "p17",
+            "now": {
+              "alex": "walking",
+              "degree": "closed"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "study",
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "grid": {
+            "is": "screen",
+            "state": "on"
+          },
+          "dead": {
+            "is": "paper",
+            "look": "page",
+            "state": "written"
+          },
+          "moved": {
+            "is": "paper",
+            "look": "page",
+            "state": "blank",
+            "sign": "NEW DOMAIN"
+          }
+        },
+        "beats": [
+          {
+            "shot": "wide",
+            "things": ["grid", "dead", "moved"],
+            "p": "p18",
+            "now": {
+              "dead": "torn",
+              "moved": "written"
+            }
+          }
+        ]
+      }
+    ],
+    "drawings": []
+  },
+  "questions": ["What happened to the people afterwards?"],
+  "integrity": {
+    "method": "canonical-json-sha256.v1",
+    "sha256": "5b8a22209d3927b8c930a283654059508ef47f281e37a3e5e975f05febac7994"
+  }
+}

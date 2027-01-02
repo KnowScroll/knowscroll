@@ -1,10 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { coverFrameOfV3, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
 import {
-  declaredCoverSchema,
-  OFFER_COVER_SCHEMA,
-  OFFER_COVER_V2_SCHEMA,
   ActivateExposureRequestSchema,
   ActivateExposureResponseSchema,
   ActivateOfferRequestSchema,
@@ -25,7 +20,7 @@ import {
 // Wire-only fixtures: neither admitted content nor product activity.
 const id = '0199f0a0-0000-7000-8000-000000000001';
 const otherId = '0199f0a0-0000-7000-8000-000000000002';
-const capabilities = { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } };
+const capabilities = { documentSchemas: ['scroll-document.v4'], blocks: {} };
 const directOpen = { commandId: id, target: { kind: 'scroll', assetId: id }, origin: { kind: 'direct' }, capabilities };
 const directOpened = {
   commandId: id,
@@ -301,143 +296,53 @@ describe('Explore prerequisite wire contracts', () => {
     ).toBe(false);
   });
 
-  it('carries an optional offer cover: absent on old offers, strict when present', () => {
+  describe('offer-cover.v3: the cover of a scroll-document.v4', () => {
     const cover = {
-      version: 'offer-cover.v1',
-      kicker: 'Wire fixture',
-      readingMinutes: 3,
-      readStops: 7,
-      figure: {
-        kit: 'earth-sky.v1',
-        state: { view: 'sun-earth', earthAt: 'jun', moonAt: 'off', focus: 'axis' },
-        alt: 'Wire fixture: the Sun on the left, Earth on the right, in June.',
+      version: 'offer-cover.v3',
+      readingMinutes: 1.4,
+      paragraphs: 9,
+      picture: {
+        language: 'stage-language.v1',
+        thread: 'lamp',
+        colour: 'red',
+        stages: [
+          {
+            kind: 'scene',
+            place: 'street',
+            light: 'night',
+            weather: 'clear',
+            moon: 'full',
+            things: { lamp: { is: 'lamp' } },
+            beats: [{ shot: 'alone', main: 'lamp', p: 'p1' }],
+          },
+        ],
+        drawings: [],
       },
     };
-    const withCover = { ...offer, cover };
-    expect(EncounterOfferSchema.parse(withCover)).toEqual(withCover);
-    // A Scroll v1 cover has only its kicker and minutes.
-    const minimal = { ...offer, cover: { version: 'offer-cover.v1', kicker: 'Wire fixture', readingMinutes: 2 } };
-    expect(EncounterOfferSchema.parse(minimal)).toEqual(minimal);
-    // Offers stored before covers existed carry no `cover` key and must still parse, without gaining one.
-    expect(Object.hasOwn(EncounterOfferSchema.parse(offer), 'cover')).toBe(false);
-    const ready = { ...outcome, status: 'ready', offer: withCover, bufferedOffers: [] };
-    expect(NavigationOutcomeSchema.parse(ready)).toEqual(ready);
-    for (const invalid of [
-      { ...cover, price: 1 },
-      { ...cover, version: 'offer-cover.v3' },
-      { ...cover, kicker: '' },
-      { ...cover, kicker: 'k'.repeat(41) },
-      { ...cover, readingMinutes: 0 },
-      { ...cover, readStops: 0 },
-      { ...cover, readStops: 65 },
-      { ...cover, readStops: 1.5 },
-      { ...cover, figure: { ...cover.figure, extra: true } },
-      { ...cover, figure: { ...cover.figure, state: 'jun' } },
-      { ...cover, figure: { ...cover.figure, kit: 'Earth-Sky' } },
-    ])
-      expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
-    expect(
-      EncounterOfferSchema.safeParse({ ...offer, cover: { kicker: 'Wire fixture', readingMinutes: 3 } }).success,
-    ).toBe(false);
-  });
 
-  it('accepts a figure of any stage kit, since the code defines none: a stored offer may still name one', () => {
-    const cover = {
-      version: 'offer-cover.v1',
-      kicker: 'Wire fixture',
-      readingMinutes: 3,
-      figure: { kit: 'gone.v1', state: { old: 'word' }, alt: 'What the removed kit drew.' },
-    };
-    expect(EncounterOfferSchema.parse({ ...offer, cover }).cover).toEqual(cover);
-    // transit.v1, tides.v1 and star.v1 (#799), greenhouse.v1 and circulation.v1 (#802), nerve.v1 (#809), black-hole.v1 (#832), starlight.v1 (#834) and earth-sky.v1 (#835) were deleted from the code; a stored offer may still name them.
-    for (const kit of [
-      'transit.v1',
-      'tides.v1',
-      'star.v1',
-      'greenhouse.v1',
-      'circulation.v1',
-      'nerve.v1',
-      'black-hole.v1',
-      'starlight.v1',
-      'earth-sky.v1',
-    ]) {
-      const stored = { ...cover, figure: { ...cover.figure, kit } };
-      expect(EncounterOfferSchema.parse({ ...offer, cover: stored }).cover, kit).toEqual(stored);
-    }
-    expect(
-      EncounterOfferSchema.safeParse({ ...offer, cover: { ...cover, figure: { ...cover.figure, kit: 'constructor' } } })
-        .success,
-    ).toBe(false);
-  });
-
-  describe('offer-cover.v2: a cover whose figure may be a picture frame', () => {
-    const seasons = JSON.parse(
-      readFileSync(new URL('../../scroll-model/fixtures/documents/seasons-v3-ci.json', import.meta.url), 'utf8'),
-    ) as ScrollDocumentV3;
-    const frame = coverFrameOfV3(seasons);
-    const picture = { version: 'offer-cover.v2', kicker: 'Fixture', readingMinutes: 3, readStops: 12, figure: frame };
-
-    it('carries a picture frame, a stage frame or no figure, and round-trips each', () => {
-      expect(frame).toBeDefined();
-      const stage = {
-        kit: 'earth-sky.v1',
-        state: { view: 'sun-earth', earthAt: 'jun', moonAt: 'off', focus: 'axis' },
-        alt: 'Wire fixture: the Sun on the left, Earth on the right, in June.',
-      };
-      for (const cover of [
-        picture,
-        { ...picture, figure: stage },
-        { version: 'offer-cover.v2', kicker: 'k', readingMinutes: 1 },
-      ])
-        expect(EncounterOfferSchema.parse({ ...offer, cover }).cover).toEqual(cover);
-      const ready = { ...outcome, status: 'ready', offer: { ...offer, cover: picture }, bufferedOffers: [] };
+    it('carries the first picture, the minutes and the number of paragraphs, and round-trips', () => {
+      expect(EncounterOfferSchema.parse({ ...offer, cover }).cover).toEqual(cover);
+      const ready = { ...outcome, status: 'ready', offer: { ...offer, cover }, bufferedOffers: [] };
       expect(NavigationOutcomeSchema.parse(ready)).toEqual(ready);
     });
 
-    it('is strict: a stray key, a malformed or half a picture frame, a bad count are refused', () => {
+    it('is optional: an offer without one gains no key', () => {
+      expect(Object.hasOwn(EncounterOfferSchema.parse(offer), 'cover')).toBe(false);
+    });
+
+    it('has none of the words and styles of the older covers', () => {
       for (const invalid of [
-        { ...picture, price: 1 },
-        { ...picture, figure: { ...frame, extra: true } },
-        { ...picture, figure: { picture: frame?.picture } },
-        { ...picture, figure: { state: frame?.state } },
-        { ...picture, figure: { picture: { ...frame?.picture, kind: 'hologram' }, state: frame?.state } },
-        { ...picture, readStops: 0 },
-        { ...picture, readStops: 65 },
-        { ...picture, kicker: '' },
+        { ...cover, kicker: 'Fixture' },
+        { ...cover, pictureStyle: 'paper' },
+        { ...cover, picture: undefined },
+        { ...cover, paragraphs: 0 },
+        { ...cover, version: 'offer-cover.v2' },
+        { ...cover, readingMinutes: 0 },
+        { ...cover, paragraphs: 1.5 },
+        { ...cover, price: 1 },
+        { ...cover, parts: { part: 1, total: 2, others: [] } },
       ])
         expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
-    });
-
-    it("carries the Scroll's picture style with a picture frame, and refuses one without a picture or not a style", () => {
-      const styled = { ...picture, pictureStyle: 'blueprint' };
-      expect(EncounterOfferSchema.parse({ ...offer, cover: styled }).cover).toEqual(styled);
-      for (const invalid of [
-        { ...picture, pictureStyle: 'neon' },
-        { version: 'offer-cover.v2', kicker: 'k', readingMinutes: 1, pictureStyle: 'ink' },
-        {
-          ...picture,
-          figure: { kit: 'earth-sky.v1', state: { view: 'sun-earth' }, alt: 'Wire fixture: a stage.' },
-          pictureStyle: 'ink',
-        },
-      ])
-        expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
-    });
-
-    it('keeps the v1 cover stage-only: a picture frame is refused under offer-cover.v1', () => {
-      expect(
-        EncounterOfferSchema.safeParse({ ...offer, cover: { ...picture, version: 'offer-cover.v1' } }).success,
-      ).toBe(false);
-    });
-
-    it('names the newest cover version a client declares, and none when it declares neither', () => {
-      expect(OFFER_COVER_V2_SCHEMA).toBe('offer-cover.v2');
-      expect(declaredCoverSchema(['scroll-document.v1', OFFER_COVER_SCHEMA, OFFER_COVER_V2_SCHEMA])).toBe(
-        'offer-cover.v2',
-      );
-      expect(declaredCoverSchema([OFFER_COVER_V2_SCHEMA])).toBe('offer-cover.v2');
-      expect(declaredCoverSchema(['scroll-document.v3', OFFER_COVER_SCHEMA])).toBe('offer-cover.v1');
-      expect(declaredCoverSchema(['scroll-document.v1', 'scroll-document.v3'])).toBeUndefined();
-      expect(declaredCoverSchema([])).toBeUndefined();
     });
   });
 

@@ -50,6 +50,7 @@ flowchart LR
 | [API](apps/api/README.md), [worker](apps/worker/README.md) | Process entry points and dependency wiring |
 | [Backend](packages/backend/README.md) | Module ownership, public ports and store lifecycle |
 | [Scroll model](packages/scroll-model/README.md), [scene core](packages/scene-core/README.md) | Shared document and scene rules |
+| [Scroll stage](packages/scroll-stage/README.md) | The drawings of a Scroll |
 | [Migrations](migrations/README.md) | Reviewed, forward-only schema changes |
 | [Integration tests](tests/integration/README.md) | Disposable PostgreSQL and installed-release journeys |
 | [Operations](ops/vps/README.md), [Reel pool](ops/pool/README.md) | Deployment recovery and shared spend ownership |

@@ -14,14 +14,12 @@ export type Part =
   | 'keys:rooms'
   | 'keys:format'
   | 'keys:video'
-  | 'keys:challenge'
   | 'keys:moment'
   | 'banners:chats'
   | 'banners:invites'
   | 'share:conversation'
   | 'share:thread'
   | 'share:moment'
-  | 'share:challenge'
   | 'button:your_universe'
   | 'button:visit'
   | 'button:visitors'
@@ -85,16 +83,7 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
     tab: 'conversations',
     screens: ['/conversations'],
     ground: space.s0,
-    parts: [
-      'read:chats',
-      'button:talk',
-      'share:conversation',
-      'share:challenge',
-      'keys:challenge',
-      'keys:talk',
-      'banners:chats',
-      'words:talk',
-    ],
+    parts: ['read:chats', 'button:talk', 'share:conversation', 'keys:talk', 'banners:chats', 'words:talk'],
   },
   threads: {
     screens: ['/threads'],

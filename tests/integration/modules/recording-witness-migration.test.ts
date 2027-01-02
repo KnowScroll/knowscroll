@@ -20,7 +20,9 @@ import { createEmptyDatabase } from '../support/empty-database.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { testQueues } from '../support/queues.js';
 import { clearRecordingPerson } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /** The registry digests that 0044 and 0047 stamped on witnesses (labelled historical constants). */
 const DIGEST_STAMPED_AT_SCHEMA = new Map([
@@ -154,22 +156,14 @@ describe.each(upgradePaths)(
       const cases = await scrollUseCases(database, { recording: true, buffers: true });
       try {
         for (const title of ['First explanation', 'Second explanation']) {
-          const source = starterSource() as {
-            assetId: string;
-            draft: { title: string };
-            publication: { explanationUnitId: string };
-          };
-          source.assetId = randomUUID();
-          source.publication.explanationUnitId = `migration-0051-${randomUUID()}`;
-          source.draft = { ...source.draft, title };
-          expect((await cases.importScroll(source)).kind).toBe('imported');
+          await storeStory(database.db, { unit: `migration-0051-${randomUUID()}`, parts: { title } });
         }
         /** Open, activate and navigate on the upgraded schema. */
         const encounterWorks = async (person: FixturePerson) => {
           const opened = await cases.navigate(person.authority, {
             commandId: randomUUID(),
             target: { kind: 'discover' },
-            capabilities: textCapabilities,
+            capabilities: scrollCapabilities,
           });
           if (opened.kind !== 'accepted' || opened.outcome.status !== 'ready') throw new Error('open must be ready');
           const { sessionId, intentRevision, offer } = opened.outcome;

@@ -1,5 +1,5 @@
 /**
- * What every Messages-route transport (MiniMax, Anthropic) shares: which connection failures mean nothing left the machine, a bounded body read
+ * What a transport of a Messages route needs: which connection failures mean nothing left the machine, a bounded body read
  * and a deadline joined to the caller's signal. No transport retries; the attempt ledger decides whether to send again.
  * A role may opt into a streamed answer (`stream.ts`); its deadline is an idle limit plus an overall ceiling (`streamDeadline`).
  */

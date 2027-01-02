@@ -21,6 +21,7 @@ import { openToEveryone } from '../support/audience.js';
 import { postFind, sourceLink, votePost } from '../support/rooms-feed.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { reportCases } from '../support/feedback.js';
+import { leaveJobsInRemovedQueues } from '../support/removed-queues.js';
 import { everyStoreSeeder } from '../support/every-store.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
@@ -436,6 +437,7 @@ describe('account deletion (real database)', () => {
         .values({ thread_id: scenarioThreadId, asset_id: talkContent.assetId, revision: 1, stop_id: 'call-one' })
         .execute();
       await seedScenarioRows(erased, scenarioThreadId);
+      await leaveJobsInRemovedQueues(boss, erased.universeId);
       // A room: the person joined, started a discussion, wrote in it, invited their friend and asked an inhabitant.
       const rooms = await roomWorld(database, { now: new Date('2026-10-24T08:00:00Z') }, { starsPerDay: 20 });
       try {

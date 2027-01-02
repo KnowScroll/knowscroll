@@ -2,9 +2,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withTransaction } from '../../../infrastructure/postgres/personal-scope.js';
 import type { Catalogue } from '../application/catalogue.js';
-import { summariseAnswerChecks } from '../domain/answer-check.js';
 import type { CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
-import { LIBRARY_SUPPORT_POLICY, countsOf, decideRevision } from '../domain/library-support.js';
 import {
   POLICY_DECIDER_PREFIX,
   RELEASE_POLICY,
@@ -14,15 +12,12 @@ import {
   isCatalogueTopic,
   isSystemDecided,
   releasesLeftToday,
-  type AnswerCheckFact,
   type AutoReleaseFacts,
-  type SupportCheckFact,
 } from '../domain/release-policy.js';
 import { SENSITIVITY_VERSION, type SensitiveCategory } from '../domain/release-sensitive-data.js';
-import { answerChecksOf } from '../production/answer-check.js';
-import { LIBRARY_CHECKER_VERSIONS, checkerVersionOfDocument } from '../production/library-support-kinds.js';
-import { libraryCheckStore } from '../production/library-support-store.js';
-import { policyDocumentOf } from './release-policy-document.js';
+import { arePublishable, FACT_CHECK_VERSION, PICTURE_CHECK_VERSION } from '../production/story/index.js';
+import { readPictureCheck } from './picture-check-store.js';
+import { policyWordsOf } from './release-policy-document.js';
 import { releasePolicyStore, type HeldSummary, type PolicyCounts } from './release-policy-store.js';
 import { lockAssetForReview, makeReviewGate, type ReleaseGuard, type ReleaseResult } from './review-gate.js';
 
@@ -33,12 +28,10 @@ export const RELEASE_POLICY_SWEEP_LIMIT = 100;
 export const RELEASE_POLICY_SWEEP_PAGES = 10;
 
 /**
- * The rules a hold was judged under: the policy, the sensitivity file and the support checker's versions (a document v2's and a document v3's, D-435). A recorded
- * permanent hold is skipped only while this is the same, so changing any of them makes the sweep look again. (A document v3 held `unreadable` before D-435 is
- * looked at again for that reason.)
+ * The rules a hold was judged under: the policy, the sensitivity file and the versions of the two checks. A recorded permanent hold is skipped
+ * only while this is the same, so changing any of them makes the sweep look again.
  */
-const rulesVersion = (): string =>
-  `${RELEASE_POLICY.id}|${SENSITIVITY_VERSION}|${LIBRARY_CHECKER_VERSIONS.v2}|${LIBRARY_CHECKER_VERSIONS.v3}`;
+const RULES_VERSION = `${RELEASE_POLICY.id}|${SENSITIVITY_VERSION}|${FACT_CHECK_VERSION}|${PICTURE_CHECK_VERSION}`;
 
 /** The most held revisions `status` evaluates. */
 export const RELEASE_POLICY_STATUS_LIMIT = 1_000;
@@ -125,56 +118,31 @@ const bump = (counts: Record<string, number>, key: string): void => {
   counts[key] = (counts[key] ?? 0) + 1;
 };
 
-/** What the production job's answer check said about the revision, from the receipts the job kept. */
-function answerCheckFact(outcomes: unknown): AnswerCheckFact {
-  return summariseAnswerChecks(answerChecksOf(outcomes))?.outcome ?? 'none';
-}
-
 /** The facts of a held revision the policy decides from, read from stored rows: nothing is asked of a model. */
 async function factsOf(db: Queryable, summary: HeldSummary, catalogue: CatalogueSnapshot): Promise<AutoReleaseFacts> {
   const topicId = summary.topicIds.length === 1 ? (summary.topicIds[0] ?? null) : null;
-  const [body, raised, supportCheck] = await Promise.all([
-    releasePolicyStore.readBody(db, summary.assetId, summary.revision),
+  const [document, raised, pictures] = await Promise.all([
+    releasePolicyStore.readDocument(db, summary.assetId, summary.revision),
     releasePolicyStore.raisesOf(db, summary.assetId, summary.revision),
-    supportCheckFact(db, summary),
+    readPictureCheck(db, summary.assetId, summary.revision),
   ]);
-  const document = body === undefined ? { readable: false, prose: '' } : policyDocumentOf(body.document);
+  const words = policyWordsOf(document);
   return {
     assetStatus: summary.assetStatus,
-    documentVersion: summary.documentVersion,
-    servedDocumentVersion: summary.servedDocumentVersion,
     topicId,
     topicApproved: summary.approved,
-    risk: assessRisk({ catalogue, topicId, text: document.prose, raised }),
-    documentReadable: document.readable,
-    // An active coverage mapping at the head of this revision, for a v2 and for a v3 alike: the review gate also refuses a v3 without one (`coveredIfDocumentV3`).
+    risk: assessRisk({ catalogue, topicId, text: words ?? '', raised }),
+    documentReadable: words !== undefined,
     coverageMapped: summary.mapped,
-    answerCheck: answerCheckFact(body?.outcomes),
-    supportCheck,
+    factsChecked: summary.factsChecked,
+    picturesRight: pictures !== null && arePublishable(pictures.verdicts),
   };
 }
 
 /**
- * What the library support check said for the checker version of this build that reads the revision's document (v2's for a document v2, v3's for a document
- * v3, D-435; a result of the other version, or of an older build, is `stale`). The verdict is code's: it is read again from every stored sentence under the
- * policy in force, and a stored `passed` that the sentences no longer support counts as `flagged`.
- */
-async function supportCheckFact(db: Queryable, summary: HeldSummary): Promise<SupportCheckFact> {
-  const current = summary.currentCheck;
-  if (current === null) return summary.otherVersionCheck ? { kind: 'stale' } : { kind: 'none' };
-  if (current.state === 'unchecked') return { kind: 'unchecked' };
-  const checkerVersion = checkerVersionOfDocument(summary.documentVersion);
-  if (checkerVersion === undefined) return { kind: 'none' };
-  const stored = await libraryCheckStore.read(db, summary.assetId, summary.revision, checkerVersion);
-  if (stored?.state !== 'checked') return { kind: 'none' };
-  const decided = decideRevision(countsOf(stored.sentences), LIBRARY_SUPPORT_POLICY);
-  return { kind: 'checked', verdict: stored.verdict === 'passed' && decided === 'passed' ? 'passed' : 'flagged' };
-}
-
-/**
  * The decision of a policy release, made inside the release transaction under the asset's lock, from rows read there and nowhere else: the asset's status,
- * the primary topic and its approval, the coverage head, the support check of this build's checker version, the answer check, the document and every raise, then the
- * day's cap. Nothing a sweep read earlier is trusted, so a topic revoked, a coverage retracted, a check replaced or a raise recorded after the sweep looked still
+ * the primary topic and its approval, the coverage head, the fact check, the document and every raise, then the
+ * day's cap. Nothing a sweep read earlier is trusted, so a topic revoked, a coverage retracted or a raise recorded after the sweep looked still
  * stops the release. The policy lock comes first, so the cap's count and the release are one step and two releases cannot both take the last place; the approval
  * row is locked `for share`, so a revocation that arrives later waits for the release to commit.
  */
@@ -187,7 +155,7 @@ function guardFor(
     await releasePolicyStore.lockPolicy(trx);
     await releasePolicyStore.lockApproval(trx, target.assetId, target.revision);
     const [summary] = await releasePolicyStore.heldSummaries(trx, {
-      checkerVersions: LIBRARY_CHECKER_VERSIONS,
+      factCheckVersion: FACT_CHECK_VERSION,
       onlyReady: false,
       limit: 1,
       only: target,
@@ -240,16 +208,15 @@ export function makeReleasePolicy(db: Kysely<Database>, catalogue: Catalogue) {
     const released: PolicyRelease[] = [];
     const left = releasesLeftToday(settings.dailyCap, await releasePolicyStore.releasedToday(db));
     if (left === 0) return { kind: 'swept', considered: 0, released, held, capReached: true };
-    const rules = rulesVersion();
     const startedAt = await releasePolicyStore.clock(db);
     let considered = 0;
     let capReached = false;
     for (let page = 0; page < RELEASE_POLICY_SWEEP_PAGES && !capReached; page += 1) {
       const candidates = await releasePolicyStore.heldSummaries(db, {
-        checkerVersions: LIBRARY_CHECKER_VERSIONS,
+        factCheckVersion: FACT_CHECK_VERSION,
         onlyReady: true,
         limit: RELEASE_POLICY_SWEEP_LIMIT,
-        paging: { rulesVersion: rules, lookedBefore: startedAt },
+        paging: { rulesVersion: RULES_VERSION, lookedBefore: startedAt },
       });
       if (candidates.length === 0) break;
       for (const candidate of candidates) {
@@ -271,7 +238,7 @@ export function makeReleasePolicy(db: Kysely<Database>, catalogue: Catalogue) {
             assetId: candidate.assetId,
             revision: candidate.revision,
             holdCode: result.reason,
-            rulesVersion: rules,
+            rulesVersion: RULES_VERSION,
           });
         }
       }
@@ -311,9 +278,8 @@ export function makeReleasePolicy(db: Kysely<Database>, catalogue: Catalogue) {
   /**
    * Withdraws a Scroll the policy released and revokes its topic's approval, in one transaction under the asset's lock. The withdrawal is the
    * existing one: the asset's status becomes `withdrawn`, which every read already treats as not served (and which advances its availability
-   * counter). It takes the whole asset down, as a withdrawal always has. A v3 the policy released over a served v1 or v2 retired that revision
-   * (D-435), so withdrawing it leaves nothing of the asset served: the retired revision is not served again. A person's own release is left
-   * alone, and repeating the command changes nothing.
+   * counter). It takes the whole asset down, as a withdrawal always has. A person's own release is left alone, and repeating the command
+   * changes nothing.
    */
   function withdraw(request: {
     readonly assetId: string;
@@ -379,7 +345,7 @@ export function makeReleasePolicy(db: Kysely<Database>, catalogue: Catalogue) {
     const counts = await releasePolicyStore.counts(db);
     const release = await catalogue.current();
     const summaries = await releasePolicyStore.heldSummaries(db, {
-      checkerVersions: LIBRARY_CHECKER_VERSIONS,
+      factCheckVersion: FACT_CHECK_VERSION,
       onlyReady: false,
       limit: RELEASE_POLICY_STATUS_LIMIT,
     });

@@ -1,74 +1,28 @@
-import { BLOCK_TYPES } from '@knowscroll/scroll-model';
 import { z } from 'zod';
-import { READING_UNIT_TYPES } from './reading-facts-v2.js';
-import { BEAT_UNIT_TYPE } from './reading-facts-v3.js';
-import {
-  READING_FACTS_V3_VERSION,
-  READING_FACTS_V4_VERSION,
-  READING_FACTS_VERSION,
-  type ReadingFacts,
-} from '../domain/reading-facts.js';
+import type { ReadingFacts } from '../domain/reading-facts.js';
 
-const measuresVersion = z.string().regex(/^[a-z][a-z0-9.-]{1,39}$/);
+const unit = { id: z.string(), type: z.string().min(1).max(40) };
 
-/** Reading facts of a v1 document or a Reel. */
-const ReadingFactsV2Schema = z.object({
-  v: z.literal(READING_FACTS_VERSION),
+/**
+ * Validates stored derived facts at content's adapter boundary. The facts of a Scroll in a format of the past are read here as they were
+ * stored: its document is not read any more, but what a person read in it was counted by them (D-536).
+ */
+export const ReadingFactsSchema = z.object({
+  v: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   reelDurationMs: z.number().int().min(20000).max(120000).optional(),
-  measuresVersion,
-  totalWeight: z.number().int().min(0),
-  estimatedReadingMs: z.number().int().min(0),
-  blocks: z.array(z.object({ id: z.string(), weight: z.number().int().min(0), type: z.enum(BLOCK_TYPES) })).max(2_000),
-  nested: z.array(z.object({ id: z.string(), owner: z.string(), type: z.enum(BLOCK_TYPES) })).max(2_000),
-});
-
-/** How a v2 unit counts as read: visible long enough, or a call locked in or revealed. */
-const SeenRuleSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('visible'), minVisibleMs: z.number().int().min(500).max(120_000) }),
-  z.strictObject({ kind: z.literal('interaction'), interactions: z.array(z.string().min(1).max(40)).min(1).max(4) }),
-]);
-
-/** Reading facts of a `scroll-document.v2`: its stops and calls, each with its own rule, nothing nested. */
-const ReadingFactsV3Schema = z.object({
-  v: z.literal(READING_FACTS_V3_VERSION),
-  measuresVersion,
+  measuresVersion: z.string().regex(/^[a-z][a-z0-9.-]{1,39}$/),
   totalWeight: z.number().int().min(0),
   estimatedReadingMs: z.number().int().min(0),
   blocks: z
     .array(
       z.object({
-        id: z.string(),
+        ...unit,
         weight: z.number().int().min(0),
-        type: z.enum(READING_UNIT_TYPES),
-        seen: SeenRuleSchema,
+        seen: z
+          .strictObject({ kind: z.literal('visible'), minVisibleMs: z.number().int().min(500).max(120_000) })
+          .optional(),
       }),
     )
-    .max(64),
-  nested: z.tuple([]),
-});
-
-/** Reading facts of a `scroll-document.v3`: its beats, each counted when visible long enough, nothing nested. */
-const ReadingFactsV4Schema = z.object({
-  v: z.literal(READING_FACTS_V4_VERSION),
-  measuresVersion,
-  totalWeight: z.number().int().min(0),
-  estimatedReadingMs: z.number().int().min(0),
-  blocks: z
-    .array(
-      z.object({
-        id: z.string(),
-        weight: z.number().int().min(0),
-        type: z.literal(BEAT_UNIT_TYPE),
-        seen: SeenRuleSchema,
-      }),
-    )
-    .max(64),
-  nested: z.tuple([]),
-});
-
-/** Validates stored derived facts at content's adapter boundary, against the canonical block registry. */
-export const ReadingFactsSchema = z.discriminatedUnion('v', [
-  ReadingFactsV2Schema,
-  ReadingFactsV3Schema,
-  ReadingFactsV4Schema,
-]) satisfies z.ZodType<ReadingFacts>;
+    .max(2_000),
+  nested: z.array(z.object({ ...unit, owner: z.string() })).max(2_000),
+}) satisfies z.ZodType<ReadingFacts>;

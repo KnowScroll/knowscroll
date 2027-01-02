@@ -4,23 +4,21 @@ import { threadRowView, threadsHolding, type AccountScope, type ThreadsHolding }
 import type { ContentThreadRef, ThreadSummary } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Skeleton, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
-import { momentAnchorOf, type NoMoment } from '@knowscroll/scroll-model';
+import { momentAnchorOf } from '@knowscroll/scroll-model';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
-import type { OpenedScrollFolio } from '../scroll/scroll-session';
-import { momentOfPlace, whyNoMomentAt } from '../scroll/scroll-moment';
+import type { OpenedScroll } from '../scroll/scroll-session';
+import { momentOfPlace, whyNoMomentAt, type NoMoment } from '../scroll/scroll-moment';
 import { useSnippetSend } from './use-snippet-send';
 import { useThreadInbox } from './use-thread-inbox';
 
-/** Why a stop is not offered as a moment, in the words shown next to the disabled row and in the sheet. */
+/** Why a paragraph is not offered as a moment, in the words the sheet shows. */
 function noMomentWords(reason: NoMoment): string {
   switch (reason) {
-    case 'call':
-      return 'A call would give its answer away, so it can’t be shared as a moment. Challenge a friend sends it without one.';
     case 'too_long':
-      return 'This stop is too long to share as a moment.';
+      return 'These words are too many to share as a moment.';
     case 'no_stop':
-      return 'A moment is one stop. Go to a stop to share it.';
+      return 'A moment is one paragraph. Go to it, then share it.';
   }
 }
 
@@ -131,7 +129,7 @@ function SendMoment({
   onClose,
 }: {
   readonly scope: AccountScope;
-  readonly scroll: OpenedScrollFolio;
+  readonly scroll: OpenedScroll;
   readonly stopId: string;
   readonly thread: MomentThread;
   readonly onClose: () => void;
@@ -176,7 +174,7 @@ function SendMoment({
         <Banner
           kind="error"
           lead="This thread can’t take it."
-          message="Nothing was sent. It doesn’t hold this Scroll, or this stop can’t be shared as a moment."
+          message="Nothing was sent. It doesn’t hold this Scroll, or these words can’t be shared as a moment."
         />
       ) : null}
       {send.status === 'unavailable' ? (
@@ -212,18 +210,17 @@ function SendMoment({
 }
 
 /**
- * What is about to be shared, shown before any thread is chosen (V3 G5): the stop and the words the card will quote. The
- * card never carries a picture, so the sheet does not promise one. A v2 Scroll once showed its stage's picture here; no
- * drawing kit is left (#835), so a v2 Scroll's moment shows words alone, as a v3 Scroll's one beat does.
+ * What is about to be shared, shown before any thread is chosen (V3 G5): the words the card will quote. The card never carries a
+ * picture, so the sheet does not promise one.
  */
-function MomentPreview({ scroll, stopId }: { readonly scroll: OpenedScrollFolio; readonly stopId: string }) {
+function MomentPreview({ scroll, stopId }: { readonly scroll: OpenedScroll; readonly stopId: string }) {
   const moment = momentOfPlace(scroll, stopId);
   if (moment === undefined) return null;
   const { document } = scroll;
   return (
     <View style={styles.preview} testID="moment-preview">
       <Text variant="monoXs" color={content.ink2}>
-        This stop · {document.title}
+        {document.title}
       </Text>
       <Text variant="bodyS" style={styles.quote} testID="moment-quote">
         “{moment.quote}”
@@ -233,8 +230,8 @@ function MomentPreview({ scroll, stopId }: { readonly scroll: OpenedScrollFolio;
 }
 
 /**
- * Share a moment (V3 G5 "Share a moment: this stop, with its picture", D-292, D-293): the read stop on screen, sent into a
- * thread as a snippet. The message carries the exact revision and an anchor with a hash of the stop's words, never the words
+ * Share a moment (V3 G5, D-292, D-293): the paragraph on screen, sent into a
+ * thread as a snippet. The message carries the exact revision and an anchor with a hash of the paragraph's words, never the words
  * themselves; the card's quote is read from the revision. Inside a thread the thread is known; anywhere else the person
  * chooses one of theirs. Sharing is not reading and records nothing about the person's reading.
  */
@@ -244,8 +241,8 @@ export function ShareStopSheet({
   thread,
   onClose,
 }: {
-  readonly scroll: OpenedScrollFolio;
-  /** The stop (or, for a v3 Scroll, the beat) on screen when the sheet opened. */
+  readonly scroll: OpenedScroll;
+  /** The paragraph on screen when the sheet opened. */
   readonly stopId: string | undefined;
   /** The thread the Scroll is being read in, when it is read in one. */
   readonly thread?: MomentThread | undefined;

@@ -6,6 +6,7 @@ import {
   ObservedCoverageSchema,
   ReadingCoverageSummarySchema,
   ReelCoverageSummarySchema,
+  READABLE_POLICY_NAMES,
   reelBindingWatched,
   type ObservedCoverage,
 } from '../domain/coverage.js';
@@ -15,26 +16,12 @@ import {
   type CheckCoverageEvidence,
   type ObservedCoveragePorts,
 } from '../application/coverage-ports.js';
-import {
-  SCROLL_QUALIFICATION_POLICY_V0,
-  SCROLL_RECORDING_QUALIFICATION_POLICY,
-  SCROLL_SHARED_QUALIFICATION_POLICY,
-  SCROLL_SHARED_RECORDING_QUALIFICATION_POLICY,
-} from '../domain/policy.js';
-import { REEL_QUALIFICATION_POLICY_V0, REEL_RECORDING_QUALIFICATION_POLICY } from '../domain/reel-summary.js';
+import { SCROLL_QUALIFICATION_POLICY } from '../domain/policy.js';
+import { REEL_QUALIFICATION_POLICY_V0 } from '../domain/reel-summary.js';
 
-/** The qualification policies whose rows a legacy (initial generation) certificate may rest on, Scroll and Reel. */
-const LEGACY_POLICIES = [
-  SCROLL_QUALIFICATION_POLICY_V0,
-  SCROLL_SHARED_QUALIFICATION_POLICY,
-  REEL_QUALIFICATION_POLICY_V0,
-];
-/** The same for a recorded session. */
-const SESSION_POLICIES = [
-  SCROLL_RECORDING_QUALIFICATION_POLICY,
-  SCROLL_SHARED_RECORDING_QUALIFICATION_POLICY,
-  REEL_RECORDING_QUALIFICATION_POLICY,
-];
+/** Whether a certificate of this clock domain may rest on a row with this name. */
+const mayRestOn = (domain: 'legacy' | 'session', policyName: string): boolean =>
+  READABLE_POLICY_NAMES[domain].some((name) => name === policyName);
 
 /**
  * Whether the stored evidence row still shows the reading a certificate claims: qualified under the policy it was
@@ -57,8 +44,8 @@ function evidenceStillShows(
   const summary = ReadingCoverageSummarySchema.safeParse(row.summary);
   return (
     summary.success &&
-    row.q >= SCROLL_QUALIFICATION_POLICY_V0.minQ &&
-    row.coverage >= SCROLL_QUALIFICATION_POLICY_V0.minCoverage &&
+    row.q >= SCROLL_QUALIFICATION_POLICY.minQ &&
+    row.coverage >= SCROLL_QUALIFICATION_POLICY.minCoverage &&
     c.bindings.every((b) => b.requiredBlockIds.every((id) => summary.data.seenBlocks.includes(id)))
   );
 }
@@ -81,7 +68,7 @@ export const readCoverageEvidence: ObservedCoveragePorts['readEvidence'] = async
     estimated_reading_ms: number;
     summary: unknown;
   }>`select id,revision,input_watermark,policy_version,asset_id,asset_revision,qualification,q,coverage,estimated_reading_ms,summary
-    from evidence.encounter_evidence where universe_id=${scope.authority.universeId}::uuid and privacy_epoch=${scope.authority.privacyEpoch} and exposure_id=${id}::uuid and recording_generation=${generation ?? 1} and (${generation === undefined} and policy_version in('scroll-qualification.v0','scroll-qualification.shared.v1','reel-qualification.v0') or ${generation !== undefined} and (${qualificationId !== undefined} and id=${qualificationId ?? null}::uuid or ${qualificationId === undefined} and id=(select qualification_id from evidence.recording_segment_heads where universe_id=${scope.authority.universeId}::uuid and exposure_id=${id}::uuid and recording_generation=${generation ?? 1}))) order by revision desc limit 1`.execute(
+    from evidence.encounter_evidence where universe_id=${scope.authority.universeId}::uuid and privacy_epoch=${scope.authority.privacyEpoch} and exposure_id=${id}::uuid and recording_generation=${generation ?? 1} and (${generation === undefined} and policy_version = any(${[...READABLE_POLICY_NAMES.legacy]}::text[]) or ${generation !== undefined} and (${qualificationId !== undefined} and id=${qualificationId ?? null}::uuid or ${qualificationId === undefined} and id=(select qualification_id from evidence.recording_segment_heads where universe_id=${scope.authority.universeId}::uuid and exposure_id=${id}::uuid and recording_generation=${generation ?? 1}))) order by revision desc limit 1`.execute(
     transactionOf(scope),
   );
   const r = rows.rows[0];
@@ -139,7 +126,7 @@ export const checkCoverageEvidence: CheckCoverageEvidence = async (scope, input)
         r.revision === e.revision &&
         r.input_watermark === e.inputWatermark &&
         r.policy_version === e.policyVersion &&
-        LEGACY_POLICIES.some((policy) => policy.version === r.policy_version) &&
+        mayRestOn('legacy', r.policy_version) &&
         r.asset_id === c.assetId &&
         r.asset_revision === c.assetRevision &&
         evidenceStillShows(r, c) &&
@@ -211,7 +198,6 @@ export const checkRecordingCoverageEvidence: CheckRecordingCoverageEvidence = as
         transactionOf(scope),
       )
     ).rows[0];
-    const policies = w.sourceKind === 'legacy' ? LEGACY_POLICIES : SESSION_POLICIES;
     if (
       row &&
       // A retained generation keeps its sealed head. Within that same generation, a real
@@ -219,13 +205,11 @@ export const checkRecordingCoverageEvidence: CheckRecordingCoverageEvidence = as
       // Independent legacy-base witnesses never borrow a newer segment's authority.
       (w.sourceKind === 'legacy' ||
         (row.head_activity_id === w.activityId &&
-          (LEGACY_POLICIES.some((policy) => policy.version === row.policy_version)
+          (mayRestOn('legacy', row.policy_version)
             ? row.head_legacy_q === w.qualificationId
             : row.head_session_q === w.qualificationId))) &&
-      (policies.some((policy) => policy.version === row.policy_version) ||
-        (w.sourceKind === 'segment' &&
-          w.recordingGeneration === 1 &&
-          LEGACY_POLICIES.some((policy) => policy.version === row.policy_version))) &&
+      (mayRestOn(w.sourceKind === 'legacy' ? 'legacy' : 'session', row.policy_version) ||
+        (w.sourceKind === 'segment' && w.recordingGeneration === 1 && mayRestOn('legacy', row.policy_version))) &&
       evidenceStillShows(row, c) &&
       row.revision === c.evidence.revision &&
       row.input_watermark === c.evidence.inputWatermark &&

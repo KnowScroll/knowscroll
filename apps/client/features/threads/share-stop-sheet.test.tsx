@@ -1,12 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import stageDocument from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import pictured from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { createApiClient, type AccountScope } from '@knowscroll/client-core';
 import { problemDetails, type ProblemCode } from '@knowscroll/contracts';
-import type { ScrollDocumentV2, ScrollDocumentV3 } from '@knowscroll/scroll-model';
-import { beatsOfV3, momentAnchorOf, momentOf, momentOfBeat } from '@knowscroll/scroll-model';
+import { momentAnchorOf } from '@knowscroll/scroll-model';
 import { DisplayProvider } from '@knowscroll/ui';
-import type { OpenedScrollFolio, OpenedScrollV2 } from '../scroll/scroll-session';
+import { openedSample } from '../scroll/opened-scroll.fixture';
 import { ShareStopSheet } from './share-stop-sheet';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -73,10 +70,10 @@ jest.mock('./use-thread-inbox', () => ({
   useThreadInbox: () => ({ items: mockInbox, loading: false, failed: false, retry: jest.fn() }),
 }));
 
-const document = stageDocument as unknown as ScrollDocumentV2;
-const scroll = { assetId: ASSET, assetRevision: 3, document } as unknown as OpenedScrollV2;
-const readStop = document.stops.find((stop) => stop.kind === 'read')!;
-const callStop = document.stops.find((stop) => stop.kind === 'call_it')!;
+const scroll = { ...openedSample, assetId: ASSET, assetRevision: 3 };
+const { document } = scroll;
+const paragraph = document.paragraphs[1]!;
+const moment = { stopId: paragraph.id, quote: paragraph.text };
 const here = { ref: mockInbox[0]!.thread, name: 'this thread' };
 
 /** What the API client throws for a problem answer: the real error, made by answering a request with it. */
@@ -106,7 +103,7 @@ async function show(props: Partial<Parameters<typeof ShareStopSheet>[0]>) {
   const onClose = jest.fn();
   await render(
     <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <ShareStopSheet scroll={scroll} stopId={readStop.id} onClose={onClose} {...props} />
+      <ShareStopSheet scroll={scroll} stopId={paragraph.id} onClose={onClose} {...props} />
     </DisplayProvider>,
   );
   return onClose;
@@ -118,55 +115,16 @@ beforeEach(() => {
   mockState.outcome = 'ok';
 });
 
-describe('Share a moment on a document v3 Scroll', () => {
-  const document3 = pictured as unknown as ScrollDocumentV3;
-  const scroll3 = { assetId: ASSET, assetRevision: 3, document: document3 } as unknown as OpenedScrollFolio;
-  const beat = beatsOfV3(document3)[1]!;
-
-  it('names the beat: the anchor carries its id and a hash of its words, and no words', async () => {
-    await show({ scroll: scroll3, stopId: beat.id, thread: here });
-    const moment = momentOfBeat(document3, beat.id)!;
-    expect(await screen.findByTestId('moment-quote')).toHaveTextContent(`“${beat.text}”`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Share this moment' }));
-    expect(await screen.findByText('Shared.')).toBeOnTheScreen();
-    expect(mockSends).toHaveLength(1);
-    expect(mockSends[0]!.body).toEqual({
-      kind: 'snippet',
-      target: { assetId: ASSET, assetRevision: 3 },
-      anchor: momentAnchorOf(moment),
-    });
-    expect(momentAnchorOf(moment).blockId).toBe(beat.id);
-    expect(JSON.stringify(mockSends[0]!.body)).not.toContain(beat.text.slice(0, 15));
-  });
-
-  it('shows no picture for the moment, before a thread is chosen or after', async () => {
-    await show({ scroll: scroll3, stopId: beat.id });
-    expect(await screen.findByTestId('moment-preview')).toBeOnTheScreen();
-    expect(screen.getByTestId('moment-quote')).toHaveTextContent(`“${beat.text}”`);
-    expect(screen.queryByTestId('moment-picture')).toBeNull();
-    expect(screen.queryByTestId('stage')).toBeNull();
-    await fireEvent.press((await screen.findAllByTestId('moment-thread'))[0]!);
-    expect(await screen.findByTestId('moment-share')).toBeOnTheScreen();
-    expect(screen.queryByTestId('moment-picture')).toBeNull();
-  });
-
-  it('says there is no stop to share when no beat is on screen', async () => {
-    await show({ scroll: scroll3, stopId: undefined });
-    expect(await screen.findByTestId('moment-not-shareable')).toHaveTextContent(/Go to a stop to share it/);
-    expect(screen.queryByTestId('moment-preview')).toBeNull();
-  });
-});
-
 describe('Share a moment', () => {
-  it('sends the stop into the thread it is read in, as an anchor with a hash and no words', async () => {
+  it('sends the paragraph into the thread it is read in, as an anchor with a hash and no words', async () => {
     await show({ thread: here });
-    const moment = momentOf(document, readStop.id)!;
     expect(await screen.findByTestId('moment-quote')).toHaveTextContent(`“${moment.quote}”`);
     await fireEvent.changeText(screen.getByLabelText('Message (optional)'), '  Does this hold?  ');
     await fireEvent.press(screen.getByRole('button', { name: 'Share this moment' }));
     expect(await screen.findByText('Shared.')).toBeOnTheScreen();
     expect(mockSends).toHaveLength(1);
     const { body } = mockSends[0]!;
+    expect(momentAnchorOf(moment).blockId).toBe(paragraph.id);
     expect(body).toEqual({
       kind: 'snippet',
       target: { assetId: ASSET, assetRevision: 3 },
@@ -176,45 +134,24 @@ describe('Share a moment', () => {
     expect(JSON.stringify(body)).not.toContain(moment.quote.slice(0, 15));
   });
 
-  it('shows the stop and its words before any thread is chosen, and keeps them while one is picked: a v2 Scroll’s stored stage is not drawn (#835)', async () => {
-    // The fixture's stage is Earth & sky's, a kit no code draws any more: the sheet shows the words alone, as a v3 Scroll's does.
-    expect(document.stage?.kit).toBe('earth-sky.v1');
+  it('shows the words before any thread is chosen and while one is picked, and promises no picture', async () => {
     await show({});
     expect(await screen.findByTestId('moment-preview')).toBeOnTheScreen();
+    expect(screen.getByTestId('moment-quote')).toHaveTextContent(`“${moment.quote}”`);
     expect(screen.queryByTestId('moment-picture')).toBeNull();
-    expect(screen.queryByTestId('stage')).toBeNull();
-    expect(screen.getByTestId('moment-quote')).toHaveTextContent(`“${momentOf(document, readStop.id)!.quote}”`);
     await fireEvent.press((await screen.findAllByTestId('moment-thread'))[0]!);
     expect(await screen.findByTestId('moment-share')).toBeOnTheScreen();
-    expect(screen.getByTestId('moment-quote')).toHaveTextContent(`“${momentOf(document, readStop.id)!.quote}”`);
+    expect(screen.getByTestId('moment-quote')).toHaveTextContent(`“${moment.quote}”`);
     expect(screen.queryByTestId('moment-picture')).toBeNull();
   });
 
-  it('draws no picture for a Scroll that has no stage', async () => {
-    const plain = { ...document, stage: undefined } as unknown as ScrollDocumentV2;
-    await show({ scroll: { ...scroll, document: plain } });
-    expect(await screen.findByTestId('moment-preview')).toBeOnTheScreen();
-    expect(screen.queryByTestId('moment-picture')).toBeNull();
-  });
-
-  it.each([
-    'transit.v1',
-    'tides.v1',
-    'star.v1',
-    'greenhouse.v1',
-    'circulation.v1',
-    'nerve.v1',
-    'black-hole.v1',
-    'starlight.v1',
-    'earth-sky.v1',
-    'gone.v1',
-  ])('draws no picture, and still shows the words, for a stored stage of %s', async (kit) => {
-    const states = (document.stage?.states ?? []).map((entry) => ({ ...entry, state: { old: 'word' } }));
-    const stored = { ...document, stage: { kit, states } } as unknown as ScrollDocumentV2;
-    await show({ scroll: { ...scroll, document: stored } });
-    expect(await screen.findByTestId('moment-preview')).toBeOnTheScreen();
-    expect(screen.getByTestId('moment-quote')).toHaveTextContent(`“${momentOf(document, readStop.id)!.quote}”`);
-    expect(screen.queryByTestId('moment-picture')).toBeNull();
+  it('says there is nothing to share when no paragraph is on screen', async () => {
+    await show({ stopId: undefined });
+    expect(await screen.findByTestId('moment-not-shareable')).toHaveTextContent(
+      /one paragraph. Go to it, then share it/,
+    );
+    expect(screen.queryByTestId('moment-preview')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share this moment' })).toBeNull();
   });
 
   it('offers only the joined threads whose series holds the Scroll, and asks each one once', async () => {
@@ -265,14 +202,8 @@ describe('Share a moment', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Share this moment' }));
     expect(await screen.findByText('This thread can’t take it.', { exact: false })).toBeOnTheScreen();
     expect(
-      screen.getByText('doesn’t hold this Scroll, or this stop can’t be shared as a moment.', { exact: false }),
+      screen.getByText('doesn’t hold this Scroll, or these words can’t be shared as a moment.', { exact: false }),
     ).toBeOnTheScreen();
     expect(screen.queryByText('may have been updated', { exact: false })).toBeNull();
-  });
-
-  it('shares a read stop only, and says why a call is not offered', async () => {
-    await show({ stopId: callStop.id });
-    expect(await screen.findByTestId('moment-not-shareable')).toHaveTextContent(/A call would give its answer away/);
-    expect(screen.queryByRole('button', { name: 'Share this moment' })).toBeNull();
   });
 });

@@ -50,7 +50,7 @@ account and queues work, and the worker calls the registry's erasers. Follow the
 | Geography | Established places and changes from qualified evidence | [README](src/modules/geography/README.md) |
 | Scenes | Deterministic appearance and formation delivery | [README](src/modules/scenes/README.md) |
 | Social | Friends, conversations, threads, sharing and visits | [README](src/modules/social/README.md) |
-| Scenarios | What-if branches and alternative perspectives | [README](src/modules/scenarios/README.md) |
+| Scenarios | Erasure and export of stored what-if branches; nothing else is left | [README](src/modules/scenarios/README.md) |
 | Rooms | Membership, discussions, AI residents and the feed | [README](src/modules/rooms/README.md) |
 | Notices | In-app notices for room mentions and what a person is told | [README](src/modules/notices/README.md) |
 | Play | Private call results, sparks and landmarks | [README](src/modules/play/README.md) |

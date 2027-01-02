@@ -1,0 +1,66 @@
+import type { WORLD } from './world.js';
+import type { StateWordsOf } from './entry.js';
+
+/** What one sees of nature, the sky, the body and machines in each state. The rules of these words are with STATE_WORDS. */
+export const WORLD_WORDS: StateWordsOf<typeof WORLD> = {
+  tree: { standing: 'standing', fallen: 'lying felled beside its stump', burning: 'on fire' },
+  sheaves: { standing: '' },
+  flower: { closed: 'closed in bud', open: 'in full bloom' },
+  mountain: {
+    quiet: {
+      peak: 'capped with snow',
+      cliff: 'with a waterfall down its face',
+      volcano: 'with a thin thread of smoke',
+    },
+    erupting: {
+      peak: 'erupting, with fire and smoke',
+      cliff: 'with fire and smoke at its top',
+      volcano: 'erupting, lava running down it',
+    },
+    crumbling: 'breaking apart, rocks falling from it',
+  },
+  rock: { still: 'resting on the ground', falling: 'falling through the air', split: 'split in two' },
+  island: { still: '' },
+  iceberg: { drifting: 'floating, most of it under water', breaking: 'cracking apart' },
+  wave: { breaking: '' },
+  fire: { burning: 'blazing', out: 'gone out, its logs smoking' },
+  'water-jet': {
+    quiet: {
+      geyser: 'with only a wisp of steam above it',
+      fountain: 'with no water rising from its bowl',
+      'burst-pipe': 'with no water coming from the break',
+    },
+    spouting: 'shooting up a tall column of water',
+    steaming: 'under a tall cloud of steam',
+  },
+  cloud: { white: 'that is white', dark: 'that is dark and heavy' },
+  lightning: { striking: '' },
+  sun: { shining: 'shining', eclipsed: 'eclipsed, a black disc ringed with light' },
+  moon: { full: 'that is full', half: 'half lit', crescent: 'that is a thin crescent' },
+  earth: { turning: '' },
+  planet: { turning: '' },
+  star: { shining: 'shining', collapsing: 'with rings of matter falling into it', exploding: 'blowing apart' },
+  'black-hole': { quiet: 'with a thin ring of light round it', feeding: 'pulling in a stream of matter' },
+  comet: { flying: '' },
+  heart: { beating: 'beating', slow: 'beating slowly', still: 'grey, not beating' },
+  brain: { quiet: 'at rest', active: 'sparking with signals' },
+  nerve: { quiet: 'at rest', firing: 'with a spark running along it' },
+  eye: { open: 'that is open', closed: 'that is shut' },
+  lungs: { breathing: 'breathing', still: 'grey, not moving' },
+  blood: { flowing: 'streaming along', still: 'lying still' },
+  germ: { alive: 'whole', dead: 'grey and falling apart' },
+  skeleton: { standing: 'standing', lying: 'lying flat' },
+  'steam-engine': { still: 'standing idle', working: 'at work, with smoke and steam' },
+  'model-engine': {
+    still: 'standing still',
+    working: 'running, with a puff of steam',
+    broken: { boiler: 'with a crack in its boiler', beam: 'with its beam tipped askew and smoke' },
+  },
+  kettle: { cold: 'with no steam', boiling: 'boiling, steam rushing from its spout' },
+  'sewing-machine': { still: 'at rest', working: 'stitching cloth' },
+  loom: { still: 'at rest', working: 'weaving, its shuttle flying' },
+  press: { still: 'with bare type on its bed', working: 'with a sheet of paper on its bed' },
+  crane: { still: 'with its crate on the ground', lifting: 'hoisting a crate into the air' },
+  waterwheel: { turning: 'turning, water pouring over it', still: 'standing still, with no water' },
+  pump: { still: 'not pumping', working: 'pouring water into a bucket' },
+};

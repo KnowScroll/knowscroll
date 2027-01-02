@@ -4,11 +4,9 @@ import {
   REEL_RECORDING_QUALIFICATION_POLICY,
 } from '../domain/reel-summary.js';
 import {
-  SCROLL_QUALIFICATION_POLICY_V0,
+  countsScrollReading,
+  SCROLL_QUALIFICATION_POLICY,
   SCROLL_RECORDING_QUALIFICATION_POLICY,
-  SCROLL_SHARED_QUALIFICATION_POLICY,
-  SCROLL_SHARED_RECORDING_QUALIFICATION_POLICY,
-  SHARED_CLOCK_FACTS_VERSION,
 } from '../domain/policy.js';
 import { qualifyScrollReading } from '../domain/qualification.js';
 import { summariseReading, summariseRecordingReading, type ObservationRecord } from '../domain/reading-summary.js';
@@ -47,7 +45,7 @@ export type ProjectScrollReadingResult =
  *   skipped, never applied. The exposure must still exist at that epoch and be active.
  * Steps (one transaction): lock → read the exposure, its revision's reading facts and its
  *   observations in intake order → if the latest revision already covers this watermark under this
- *   policy, stop (`already_applied`) → summarise (unique visible time, active dwell, interactions,
+ *   policy, stop (`already_applied`) → summarise (unique visible time, active dwell,
  *   sequence gaps) and qualify with the versioned policy → insert the revision keyed `(exposure,
  *   input watermark, policy version)` (a conflict is a redelivery: no-op) → advance the universe
  *   revision and `pg_notify` it → commit. The hint is disposable: a client that misses it reads the
@@ -71,7 +69,7 @@ export function makeProjectScrollReading(ports: ProjectScrollReadingPorts) {
       privacyEpoch: payload.privacyEpoch,
       actor: { kind: 'system', purpose: 'evidence.project-scroll-reading' },
     } as const;
-    const domainPolicy = domain === 'legacy' ? SCROLL_QUALIFICATION_POLICY_V0 : SCROLL_RECORDING_QUALIFICATION_POLICY;
+    const policy = domain === 'legacy' ? SCROLL_QUALIFICATION_POLICY : SCROLL_RECORDING_QUALIFICATION_POLICY;
     const reelPolicy = domain === 'legacy' ? REEL_QUALIFICATION_POLICY_V0 : REEL_RECORDING_QUALIFICATION_POLICY;
     const entered = await ports.withPersonalScope(authority, async (scope): Promise<ProjectScrollReadingResult> => {
       if ((await ports.fenceOwn(scope)).kind !== 'active') return { kind: 'skipped', reason: 'universe_unavailable' };
@@ -84,10 +82,6 @@ export function makeProjectScrollReading(ports: ProjectScrollReadingPorts) {
       if (exposure.activatedAt === undefined) return { kind: 'skipped', reason: 'exposure_not_active' };
       const facts = await ports.readReadingFacts(scope, exposure.assetId, exposure.assetRevision);
       if (facts === undefined) return { kind: 'skipped', reason: 'facts_missing' };
-      // A document v3's beats are read on the shared clock (#761, decision E1), under the label of the clock domain.
-      const sharedPolicy =
-        domain === 'legacy' ? SCROLL_SHARED_QUALIFICATION_POLICY : SCROLL_SHARED_RECORDING_QUALIFICATION_POLICY;
-      const policy = facts.v === SHARED_CLOCK_FACTS_VERSION ? sharedPolicy : domainPolicy;
       const read = await ports.readObservations(cap, exposure.id, domain);
       if (read.kind === 'limit') return { kind: 'skipped', reason: 'observation_limit' };
       const segment = await ports.readSegment(cap, exposure.id);
@@ -156,7 +150,8 @@ export function makeProjectScrollReading(ports: ProjectScrollReadingPorts) {
       if (
         latest !== undefined &&
         latest.inputWatermark === summary.inputWatermark &&
-        latest.policyVersion === policy.version
+        // What an earlier policy judged stands: the same observations are not judged a second time by another clock.
+        countsScrollReading(latest.policyVersion, facts.v)
       )
         return { kind: 'skipped', reason: 'already_applied' };
 
@@ -185,7 +180,7 @@ export function makeProjectScrollReading(ports: ProjectScrollReadingPorts) {
           seenWeight: summary.seenWeight,
           totalWeight: summary.totalWeight,
           dwellRatio: result.dwellRatio,
-          interactions: summary.interactions,
+          interactions: [],
           coverageEvents: summary.coverageEvents,
           dwellEvents: summary.dwellEvents,
           instrumentationVersion: summary.instrumentationVersion,

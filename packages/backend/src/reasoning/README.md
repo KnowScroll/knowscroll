@@ -48,8 +48,7 @@ recording and erasure against disposable PostgreSQL. No provider call is needed 
 | Crash sweep and request purge jobs                                                                                             | Implemented, scheduled in the worker and CI-tested.                                                                                                                                                                                                                                                |
 | Idle-run sweep: personal runs left `admitted` for six hours with no live attempt are closed `cancelled`                        | Implemented, in the five-minute sweep job and CI-tested (D-052).                                                                                                                                                                                                                                   |
 | Operator commands                                                                                                              | Implemented and runtime-verified from the built worker tree (`release/worker-operator-journey.test.ts`).                                                                                                                                                                                           |
-| Anthropic transport (`claude-sonnet-5-5`): the Scroll writer's second arm and the picture judge (#895, D-477)                  | Implemented in source and CI with a fake `fetch`; never called for real by CI. Off in every world until `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` and a key are given; the first real answer is read by a person (what `model` it carries decides `ANTHROPIC_RESPONSE_MODEL_IDS`).                    |
-| Tool loops, a second queue, other providers for any other role                                                                 | Not planned (blueprint §15). MiniMax runs every other role; Anthropic is the Scroll writer's second arm and the picture judge only (D-477).                                                                                                                                                        |
+| Tool loops, a second queue, a second provider | Not planned (blueprint §15). MiniMax runs every role |
 
 ## Using it from a module
 
@@ -111,6 +110,9 @@ itself fails `schema-structure.test.ts`, instead of silently masking every path.
   once and `not_open` after (that is the applier's idempotency token; the run's fence is recorded
   for audit only). A run admitted at one privacy epoch answers `run_mismatch` under another: it never
   continues, and never returns output, across a reset.
+- **A job of many runs closes what is left of them** (production only): `cancelLeftRuns(scope, bundlePrefix)`
+  cancels every run still admitted whose `bundleRef` begins with the prefix, in the transaction that ends
+  the job. A run with a `reserved`, `dispatched` or `unknown` attempt stays open.
 - **Queue settings for a job that calls `propose`.** A job's `expireInSeconds` must exceed everything
   one delivery can do: per attempt the quota preflight (10 s) plus the request deadline
   (`KS_MINIMAX_REQUEST_TIMEOUT_MS`, default 240 s, at most 300 s) plus the database waits (each
@@ -119,9 +121,8 @@ itself fails `schema-structure.test.ts`, instead of silently masking every path.
   Scroll writer's roles do). Declare `expireInSeconds ≥ 2 × (10 + request deadline in seconds + 10) + 30`
   (550 s with the defaults, 670 s at the 300 s maximum), and `3 × (…) + 30` for a role with a second repair
   (810 s with the defaults, 990 s at the maximum). A job that makes several proposals counts
-  every request it may send at `10 + 300 + 10` s each: the Scroll production job fourteen for the answer
-  to a question plus 180 s for research and database steps (`content.produce-answer`,
-  `PRODUCE_ANSWER_CLAIM_SECONDS`, 4,660 s, D-267, D-297), a library recipe its six (`content.produce-scroll`, 2,100 s; a take of the document v3 writer sends three of them at most, the writer and its two repairs, D-445, 3 × 320 + 180 = 1,140 s, so the claim did not change), the support check of a held library Scroll its eleven, ten batches and the harness's one repair (`content.check-library-support`, 3,700 s, D-415), and the Quick answer job its six paid attempts (1,950 s). Below that, pg-boss expires a
+  every request it may send at `10 + 300 + 10` s each: the Scroll production job has a claim of its
+  own (`PRODUCE_SCROLL_CLAIM_SECONDS`), because its questions follow one another for up to hours, and the Quick answer job its six paid attempts (1,950 s). Below that, pg-boss expires a
   delivery that is still waiting on the provider; the next delivery finds the attempt `dispatched`, marks it
   `unknown` (never resent) and the operator has to write it off.
 - **Aborts.** A graceful stop (the delivery's signal) before the request leaves records a failure
@@ -145,18 +146,15 @@ ESLint rule keeps global `fetch`, Node's HTTP clients and provider SDKs out of e
 
 ### Streamed answers (opt-in, D-485)
 
-A port built with `stream: { idleTimeoutMs, ceilingMs }` (`makeMiniMaxModelPort` and `makeAnthropicModelPort` both take it) adds `"stream": true`
-to the request and reads the answer from the server-sent events that the Anthropic API and MiniMax's Anthropic-compatible route both send
+A port built with `stream: { idleTimeoutMs, ceilingMs }` (`makeMiniMaxModelPort` takes it) adds `"stream": true`
+to the request and reads the answer from the server-sent events that MiniMax's Anthropic-compatible route sends
 (`messages/stream.ts`: `message_start`, `content_block_start` / `_delta` / `_stop`, `message_delta`, `message_stop`, `ping`, `error`; an event it
 does not know is ignored). The events are assembled into the body a non-streaming call returns (text blocks in order, thinking dropped, cumulative
 usage, stop reason, model, id) and read by the same `parseMessagesReply`, so a role sees no difference: the model check (D-031), the thinking framing,
-`max_tokens` and `REPLY_REFUSED` are the same code. **It is off by default and on for one port**: `configuredLivePictureWriterPort`, given only to the
-live code writer's harness (`content live-picture make`); every other role, the judge and every Scroll writer keep `configuredModelPort` and the plain
-request. A server that answers a plain JSON body to a streamed request is read as a plain answer.
+`max_tokens` and `REPLY_REFUSED` are the same code. **It is off by default and on for one port**: `configuredStoryPort`, given only to the harness of the steps that write a
+story; every other role keeps `configuredModelPort` and the plain request. A server that answers a plain JSON body to a streamed request is read as a plain answer.
 
-- **Two limits replace the request deadline** for a streamed call: an idle limit (no byte, a keep-alive too, for `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS`,
-  default 120 s, 10 to 240 s: under undici's own 300 s wait between two chunks, so our timer fires first) and an overall ceiling
-  (`KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS`, default 900 s, 60 s to 30 min, never below the idle limit).
+- **Two limits replace the request deadline** for a streamed call: an idle limit (no byte, a keep-alive too, 120 s: under undici's own 300 s wait between two chunks, so our timer fires first) and an overall ceiling (900 s).
 - **Outcomes are the same families as before.** After the request left, an idle stall (`STREAM_IDLE_TIMEOUT`), the ceiling (`STREAM_CEILING_TIMEOUT`), a
   cut connection (`BODY_READ_INTERRUPTED`), a caller abort (`ABORTED_AFTER_DISPATCH`) and a body that ends before `message_stop` (`STREAM_ENDED_EARLY`)
   are `unknown`: it may have been paid for and is never resent. An `error` event, or a non-zero MiniMax `base_resp`, is a conclusive
@@ -164,11 +162,11 @@ request. A server that answers a plain JSON body to a streamed request is read a
   (`STREAM_EVENT_NOT_JSON`); a reply over the bound is `REPLY_TOO_LARGE`. Status codes before the stream starts map as they always did.
 - **Bounds.** The answer text is bound by `maxReplyBytes` as before; the events themselves are bound at 16 MiB (every delta carries framing, so a 32,000
   token answer is megabytes on the wire), one unfinished line at 1 MiB.
-- **What a longer ceiling does and does not touch.** The live writer is never queued, so `MINIMAX_REQUEST_TIMEOUT_MAX_MS` (300 s), which sizes
+- **What a longer ceiling does and does not touch.** A story's steps run inside a job with a claim of its own, so `MINIMAX_REQUEST_TIMEOUT_MAX_MS` (300 s), which sizes
   every queue claim above, does not change. The orphan sweep does: `dispatchStaleAfterSeconds` takes the longest deadline including the streamed
-  ceiling when the world has the live writer's cap (dev), because the sweep would otherwise move a streamed attempt that is still being read to
-  `unknown` and its answer could not be settled; in that world the sweep waits ceiling + 120 s (1,020 s by default) for every role.
-- **The role failure brake** (`ROLE_FAILURE_BRAKE_RUNS_PER_DAY`, 5 a day per role) counts an attempt whose receipt is `held`, `unknown` or
+  ceiling when the world has the story steps' cap, because the sweep would otherwise move a streamed attempt that is still being read to
+  `unknown` and its answer could not be settled; in that world the sweep waits ceiling + 120 s (1,020 s) for every role.
+- **The role failure brake** (`ROLE_FAILURE_BRAKE_RUNS_PER_DAY`, 5 a day per role; a role that asks many questions for one thing sets `failuresPerDay`, D-540) counts an attempt whose receipt is `held`, `unknown` or
   `written_off`, or a conclusive failure (a refunded one keeps its slot). So an `unknown` streamed call counts, which is right: it may have been paid for.
   A streamed answer that arrives, valid or not, is `succeeded` and does not count. The brake is not loosened by streaming; fewer calls end `unknown`.
 
@@ -268,7 +266,8 @@ The shared budget advisory lock protects check + reservation. A held/unknown/wri
 occupies a slot; success or `not_sent` releases it; conclusive failure keeps a `conclusive_failure`
 boolean even when its spend reservation is fully refunded or the personal attempt is erased.
 The next new primary run returns `refused: failure_brake`, before quota/transport. Changing role
-version/provider/model or raising spend limits does not clear that role/day brake. A new UTC day
+version/provider/model or raising spend limits does not clear that role/day brake. A role whose one
+piece of work is many runs has a number of its own (`ReasoningRole.failuresPerDay`; the story role: 500, D-540). A new UTC day
 uses its own admission window. Existing outcomes, reconciliation and the one bounded repair remain
 available; the brake is not a retry or a queue and never cancels accounting of work already admitted.
 
@@ -388,7 +387,7 @@ What a module hands in and gets back, and the checks of step 1, are in `applicat
    section. `outcomeOf` reads the finished attempt back as a typed outcome.
 4. **Repair** (`runRepair`), only after a conclusively invalid answer and unless the caller set
    `allowRepair: false`, or narrowed it with `repairOnlyFor` to refusals whose every finding has one of
-   the listed codes (its one user was the ask order's revision, for a copied passage, D-297, which is deleted with the v1 writer, #818). It reads the kept refused answer when the role asks for it, builds the
+   the listed codes. It reads the kept refused answer when the role asks for it, builds the
    richest request that fits (answer and notes, then the answer alone, then the findings alone) and
    runs a second attempt caused by the first.
 5. **A second repair, for a role that opts in** (`ReasoningRole.secondRepairOnlyFor`, D-445; `runRepairAttempt` with step
@@ -405,8 +404,7 @@ What a module hands in and gets back, and the checks of step 1, are in `applicat
    `role_invalid`) and a request that carries the first repair's kept answer (the findings alone are not a second repair), so it
    exists only for nonpersonal production: a personal ledger keeps no refused answer and sends none (`reasoning-harness.test.ts`). Its step is `repair2` (`repair2.2`, … when an attempt of it sent nothing and is replaced, as
    for `primary` and `repair`); `production_attempts.step` is free text under the unique `(scope_id, run_id, step)`, so it
-   needed no migration. The Scroll writer's three roles are the only users (`content.scroll-writer`, `content.scroll-stager`, for
-   `copied_passage`).
+   needed no migration. No role uses it today: its users were the writers of the old Scrolls (D-536).
 
 **Purge.** Before the first attempt a proposal may delete expired protected request bytes, so
 expiry does not depend on the scheduled job being on time. It is ledger-owned bookkeeping in its own
@@ -567,25 +565,10 @@ applicable, 1 failure. This is the worker tree's `dist/operator.js`; the API tre
   parser (`parseMessagesReply`, usage, `<think>` framing, the sanitised error type, the MiniMax quota judgement), the bounded read, the
   deadline and the "nothing left the machine" error codes. A reply's `model` is compared whole with the port's closed list of response ids.
   `stream.ts` is the opt-in streamed answer (below).
-- `anthropic/`: the Anthropic transport for Claude Sonnet 5.5 (`claude-sonnet-5-5`, #895, D-477), modelled on the MiniMax one. One raw
-  `fetch` to `https://api.anthropic.com/v1/messages` per attempt (no SDK, no retries, `redirect: "manual"`, one deadline, a bounded read),
-  headers `x-api-key` and `anthropic-version: 2026-10-21` (both only in headers). The request is canonical JSON of one user text block, `thinking:
-{type: "adaptive"}` (the model's own default, written out: `budget_tokens` and `disabled` are 400s on this model) and
-  `output_config.effort` (the role's, else `low`); no temperature, `top_p`, `top_k` or tool, and no stream unless the port is given `stream` (D-485). Thinking blocks are dropped from the
-  answer; thinking tokens are counted in the output. A `stop_reason: "refusal"` with no text is an `unreadable` `REPLY_REFUSED`.
-  Mapping as for MiniMax (200, 3xx/4xx/429/500/503/529 conclusive, 502/504, timeout, reset after sending unknown, refused connection not
-  sent). `observeQuota` answers `not_applicable` with no network call: a rate limit shows as `HTTP_429`. The key must be a Console key
-  (`sk-ant-…`; an admin key `sk-ant-admin…` is refused). The reply's `model` must be in `ANTHROPIC_RESPONSE_MODEL_IDS` (today
-  `claude-sonnet-5-5` alone, which the API documents as a complete id); if the first real answer carries another id, add that exact
-  string there, never a prefix match (D-031). Cache reads are reported apart from `input_tokens`, which is how `chargedTokens` adds
-  them, so the double count the MiniMax route may have does not apply.
-  `pictures.ts` (`withPictures`) is the picture judge's carrier: the ledger keeps at most 256 KiB of request (a database check), so the
-  stored and hashed request names each picture by its SHA-256, type and size, and `send` swaps each name for the real image block before the
-  one call; a name whose picture the port does not hold is a request that was **not sent** (`PICTURE_MISSING`). The judge itself is a role of
-  the content module (`modules/content/production/picture-judge.ts`, role `content.picture-judge`, its own cap, no repair).
-  A role may ask for at most `MAX_ROLE_OUTPUT_TOKENS` (32,768 since the live code writer, D-483: its program and the thinking before it ran
-  past 16,384 on MiniMax; every other role asks for far less). The live code writer (`content.live-picture-writer`, MiniMax) and the judge
-  are the two roles of `content live-picture make`.
+- `pictures.ts` (`withPictures`) carries the pictures of a story to the model that looks at them: the ledger keeps at most 256 KiB of
+  request (a database check), so the stored and hashed request names each picture by its SHA-256, type and size, and `send` swaps each
+  name for the real image block before the one call; a name whose picture the port does not hold is a request that was **not sent**
+  (`PICTURE_MISSING`).
 - The labelled CI **fixture** model (`success`, `malformed`, `truncated`, `timeout_after_dispatch`,
   `rate_limited`, `not_connected`, `server_error`, `gateway_timeout`, `hold`) is test support
   (`tests/integration/support/fixture-model-port.ts`), not part of this package or its build.
@@ -604,16 +587,6 @@ provider never does, whatever else is in its environment, and CI never exercises
 (tests inject the fixture model). The v2 worker unit sets `minimax` and reads
 `/etc/knowscroll/secrets/shared/minimax.env`; the Ansible role checks that the file exists and
 defines a token-plan key before it installs the unit (`ops/vps/ansible/roles/worlds_v2`).
-
-**The Anthropic provider (D-477)** is not a `KS_REASONING_PROVIDER` value: the MiniMax harness stays the default of every role, the
-checker's included. A world with `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` and `ANTHROPIC_API_KEY` (a Console key, `sk-ant-…`, checked for shape,
-never echoed) gets `ReasoningSettings.anthropic`, and the worker provides a second production harness
-(`ANTHROPIC_PRODUCTION_REASONING_HARNESS`, `null` while off) over the Anthropic port: the same engine, ledger, scope, root and caps. The
-Scroll writer's second arm (Content production, "The Sonnet writer arm") and the picture judge use it; nothing else does. The unit reads the
-key from `/etc/knowscroll/secrets/shared/anthropic.env` through a drop-in of the worker unit of each world in `ks_v2_scroll_writer_anthropic_worlds` only (dev; never the API, never stage or live), the role caps are
-`KS_REASONING_ANTHROPIC_WRITER_*` and `KS_REASONING_PICTURE_JUDGE_*`, and the Ansible role checks the file only for the worlds listed in
-`ks_v2_scroll_writer_anthropic_worlds`. A role id may have a third part that names a variant with its own budget
-(`content.scroll-writer.anthropic`): it is counted, capped and braked apart from `content.scroll-writer`.
 
 **Blast radius.** The worker is one process: a missing `minimax.env` stops the unit, and a key of
 the wrong shape (or an invalid `KS_MINIMAX_*`/`KS_REASONING_*` value) makes it exit with
@@ -700,11 +673,11 @@ root, transport profile, cap, accounting state machine, reservation policy or pa
 A strict `PersonalRecordingPurpose` contains version `personal-role-purpose.v1`, actual account,
 universe, privacy epoch, original recording generation, business run, current claim, immutable full
 frozen-context SHA and exact model-context SHA. Its owners are planner (purpose personal-planner), geography
-(personal-cartographer) and four modules that name their own steps (`StepOwnerModule`): supply (D-264, D-270: `ask-scope`,
-`ask-library`, `match-request`, `quick-answer`, `quick-answer-support`), scenarios (D-270: `suggest`, `answer`), rooms
+(personal-cartographer) and three modules that name their own steps (`StepOwnerModule`): supply (D-264, D-270:
+`match-request`, `quick-answer`, `quick-answer-support`), rooms
 (`inhabitant-contribution`) and composer (`jev-assessment`). The engine only checks that such a step is a lowercase code; the
 schema (`reasoning_personal_recording_proof_shape`, migrations 0096 and 0097) and each module's owner check hold the list.
-For these four, `claimId` is the ID of the request, draft, branch, ask, answer or exposure the run serves, and both hashes are
+For these three, `claimId` is the ID of the request, ask, answer or exposure the run serves, and both hashes are
 of the context the model is sent. All fields are required; bounded UUID,
 int32 positive odd generation and lowercase 64 hex parsing has no default/coercion/transform. Own
 undefined, extra/hidden/symbol fields, inherited objects and getters refuse. The facade snapshots
@@ -714,7 +687,7 @@ network waits. It hashes the actually supplied `{bundleRef,items}` independently
 ### Owner proof
 
 `CHECK_PLANNER_RECORDING_RUN`, `CHECK_GEOGRAPHY_RECORDING_RUN`, `CHECK_SUPPLY_RECORDING_RUN`,
-`CHECK_SCENARIOS_RECORDING_RUN`, `CHECK_ROOMS_RECORDING_RUN` and `CHECK_COMPOSER_RECORDING_RUN` are mandatory real owner
+`CHECK_ROOMS_RECORDING_RUN` and `CHECK_COMPOSER_RECORDING_RUN` are mandatory real owner
 ports. A closed dispatcher selects the exact owner; missing functions fail construction/DI. Each
 owner must read its exact account/generation/status/claim/hash HEADER before any frozen body,
 refuse old/malformed provenance, and recompute the complete frozen-context and model-items hashes.
@@ -735,8 +708,8 @@ what was asked. A run with no conclusive end (an attempt of unknown outcome) is 
 | Capability                                                                                                                       | Where                                                                   | Status                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `currentOwner` / `currentGeneration` on the facade read where recording is now, under the caller's root                          | `adapters/personal-recording.ts`, `readPersonalRecordingNow` (identity) | implemented, CI-verified                                          |
-| `startRunOwner`, `runOwnerOf`, `proposeAtGeneration`, `proposeWhenRecording`, `runToClose`, `applyClosingRun`, `closeStartedRun` | `application/recording-runs.ts`                                         | implemented, unit-tested and CI-verified through the four modules |
-| Owners Supply, Scenarios, Rooms, Composer; six-way closed dispatch                                                               | `application/personal-recording.ts`                                     | implemented                                                       |
+| `startRunOwner`, `runOwnerOf`, `proposeAtGeneration`, `proposeWhenRecording`, `runToClose`, `applyClosingRun`, `closeStartedRun` | `application/recording-runs.ts`                                         | implemented, unit-tested and CI-verified through the three modules |
+| Owners Supply, Rooms, Composer; five-way closed dispatch                                                               | `application/personal-recording.ts`                                     | implemented                                                       |
 
 ### Reads and writes under authority
 

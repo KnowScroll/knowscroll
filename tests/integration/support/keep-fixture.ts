@@ -2,23 +2,17 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { PostgresQueryCompiler, type Kysely, type KyselyPlugin } from 'kysely';
-import { expect } from 'vitest';
-import { admitDocument } from '@knowscroll/scroll-model/admission';
-import type { ScrollDocument } from '@knowscroll/scroll-model';
+import { readFileSync } from 'node:fs';
+import { readScroll } from '@knowscroll/scroll-model';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeWithPersonalScope } from '@knowscroll/backend/infrastructure/postgres';
 import type { WithPersonalScope } from '@knowscroll/backend/modules/identity';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
-import {
-  importEditorialScrollUseCase,
-  lockKeepPositionTarget,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { lockKeepPositionTarget } from '@knowscroll/backend/modules/content/nest-providers';
 import { keepPlaceUseCases } from '@knowscroll/backend/modules/experience/nest-providers';
 import type { KeepEntryRef } from '@knowscroll/contracts';
-import { worstDocument } from '../../../packages/scroll-model/src/test-support/worst-case.js';
-import { seal } from '../../../packages/scroll-model/src/test-support/arbitraries.js';
 import { seedPerson, type FixturePerson } from './fixtures.js';
-import { starterSource } from './scroll.js';
+import { storeStory } from './story.js';
 export type KeepVariant = 'ordinary' | 'maximal' | 'reel';
 export const hashKeepFixture = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface KeepFixture {
@@ -29,30 +23,13 @@ export interface KeepFixture {
   readonly documentSha256: string;
   readonly documentBytes: number;
 }
-export function maximalKeepDocument(assetId: string): ScrollDocument {
-  const original = worstDocument();
-  const document = seal(original.sections, {
-    assetId,
-    title: '[Fixture] maximum canonical proof',
-    explanationUnitId: 'ci-keep-worst',
-  });
-  const admitted = admitDocument(document);
-  expect(admitted.kind).toBe('valid');
-  const blocks = document.sections.flatMap((s) => s.blocks),
-    sims = blocks.filter((b) => b.type === 'simulation');
-  expect(blocks).toHaveLength(80);
-  expect(document.sections).toHaveLength(4);
-  expect(sims).toHaveLength(8);
-  expect(blocks.filter((b) => b.type === 'figure')).toHaveLength(12);
-  expect(sims.reduce((n, b) => n + b.data.params.length, 0)).toBe(16);
-  for (const sim of sims) {
-    expect(sim.data.params.map((p) => (p.max - p.min) / p.step + 1)).toEqual([100, 100]);
-    expect(sim.data.outputs).toHaveLength(6);
-    expect(sim.data.constants).toHaveLength(12);
-    expect(sim.data.outputs.filter((o) => o.formula.kind === 'power')).toHaveLength(5);
-    expect(sim.data.view.kind).toBe('cards');
-  }
-  return document;
+/** The words and the staging of the longest Scroll the model allows. */
+function longestParts() {
+  const file = new URL('../../../packages/scroll-model/fixtures/documents/longest.json', import.meta.url);
+  const read = readScroll(JSON.parse(readFileSync(file, 'utf8')));
+  if (read.kind !== 'valid') throw new Error('CI: the longest Scroll is not valid');
+  const { title, dek, paragraphs, staging, questions } = read.scroll;
+  return { title, dek, paragraphs, staging, questions };
 }
 export async function seedKeepFixture(
   db: Kysely<Database>,
@@ -63,88 +40,72 @@ export async function seedKeepFixture(
     assetId = randomUUID(),
     ref = { assetId, assetRevision: 1 };
   let document: unknown, documentSha256: string;
-  if (variant === 'ordinary') {
-    const source = starterSource();
-    source['assetId'] = assetId;
-    source['reference'] = 'ci-keep-http-canonical';
-    expect(await importEditorialScrollUseCase(db)(source)).toMatchObject({ kind: 'imported' });
-    const row = await db
-      .selectFrom('content.asset_revisions')
-      .select(['document', 'document_sha256'])
-      .where('asset_id', '=', assetId)
-      .executeTakeFirstOrThrow();
-    document = row.document;
-    documentSha256 = row.document_sha256;
-    expect(admitDocument(document).kind).toBe('valid');
+  if (variant !== 'reel') {
+    const story = await storeStory(db, { assetId, ...(variant === 'maximal' ? { parts: longestParts() } : {}) });
+    document = story.document;
+    documentSha256 = story.document.integrity.sha256;
   } else {
     const digest = hashKeepFixture(assetId),
       key = `sha256/${digest.slice(0, 2)}/${digest}.mp4`;
-    document =
-      variant === 'maximal'
-        ? maximalKeepDocument(assetId)
-        : {
-            schemaVersion: 'reel-document.v1',
-            assetId,
-            revision: 1,
-            title: '[Fixture] Keep HTTP Reel',
-            summary: 'Authored metadata, no provider or actual media bytes',
-            language: 'en',
-            truthLabel: 'generated',
-            fixture: true,
-            captions: 'burned_in',
-            mediaKey: key,
-            durationMs: 25789,
-            width: 720,
-            height: 1280,
-          };
-    documentSha256 =
-      variant === 'maximal' ? (document as ScrollDocument).integrity.sha256 : hashKeepFixture(JSON.stringify(document));
+    document = {
+      schemaVersion: 'reel-document.v1',
+      assetId,
+      revision: 1,
+      title: '[Fixture] Keep HTTP Reel',
+      summary: 'Authored metadata, no provider or actual media bytes',
+      language: 'en',
+      truthLabel: 'generated',
+      fixture: true,
+      captions: 'burned_in',
+      mediaKey: key,
+      durationMs: 25789,
+      width: 720,
+      height: 1280,
+    };
+    documentSha256 = hashKeepFixture(JSON.stringify(document));
     await db
       .insertInto('content.assets')
-      .values({ id: assetId, kind: variant === 'reel' ? 'reel' : 'scroll', revision: 1, status: 'admitted' })
+      .values({ id: assetId, kind: 'reel', revision: 1, status: 'admitted' })
       .execute();
     await db
       .insertInto('content.asset_revisions')
       .values({
         asset_id: assetId,
         revision: 1,
-        provenance_kind: variant === 'reel' ? 'cutroom_import' : 'authored_editorial',
-        document_version: variant === 'reel' ? 'reel-document.v1' : 'scroll-document.v1',
+        provenance_kind: 'cutroom_import',
+        document_version: 'reel-document.v1',
         document: JSON.stringify(document),
         document_sha256: documentSha256,
-        title: variant === 'maximal' ? (document as ScrollDocument).title : '[Fixture] Keep HTTP Reel',
-        explanation_unit_id:
-          variant === 'maximal' ? (document as ScrollDocument).explanationUnitId : 'ci-keep-http-only',
+        title: '[Fixture] Keep HTTP Reel',
+        explanation_unit_id: 'ci-keep-http-only',
         language: 'en',
         reading_facts: '{}',
       })
       .execute();
-    if (variant === 'reel') {
-      const mediaId = randomUUID();
-      await db
-        .insertInto('content.media_objects')
-        .values({
-          id: mediaId,
-          logical_key: key,
-          backend: 'local',
-          sha256: digest,
-          size_bytes: 1,
-          mime: 'video/mp4',
-          probe: JSON.stringify({ durationMs: 25789 }),
-        })
-        .execute();
-      await db
-        .insertInto('content.reel_imports')
-        .values({
-          run_id: randomUUID(),
-          asset_id: assetId,
-          asset_revision: 1,
-          media_id: mediaId,
-          script_name: 'greenhouse',
-          fixture: true,
-        })
-        .execute();
-    }
+    const mediaId = randomUUID();
+    await db
+      .insertInto('content.media_objects')
+      .values({
+        id: mediaId,
+        logical_key: key,
+        backend: 'local',
+        sha256: digest,
+        size_bytes: 1,
+        mime: 'video/mp4',
+        probe: JSON.stringify({ durationMs: 25789 }),
+      })
+      .execute();
+    await db
+      .insertInto('content.reel_imports')
+      .values({
+        run_id: randomUUID(),
+        asset_id: assetId,
+        asset_revision: 1,
+        media_id: mediaId,
+        script_name: 'greenhouse',
+        fixture: true,
+      })
+      .execute();
   }
   const member = await db
     .insertInto('experience.saved_items')

@@ -1,109 +1,33 @@
-import { sql, type Kysely } from 'kysely';
-import { Framing } from '@knowscroll/scroll-model';
+import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { makeStoredRecipes } from '../adapters/stored-recipes.js';
 import { isGeneratedRecipeKey, type BookRecipe } from '../domain/library/generated.js';
-import type { ScrollV3Plan } from '../domain/library/plan.js';
 import type { ProductionRecipeKey } from '../domain/library/serving.js';
-import { isMadeToOrderKey, type MadeToOrderKey } from '../domain/order-key.js';
-import {
-  libraryIdentity,
-  writerFormatOf,
-  type PublicationIdentity,
-  type WriterFormat,
-  type WriterMode,
-} from './publication-identity.js';
 
-/** A key the production job may run: a library recipe (code or stored, D-412) or an order. */
-export type ProductionKey = ProductionRecipeKey | MadeToOrderKey;
-
-/** What one production job writes: where its Scroll goes, what the writer is told and how it is framed. */
+/** What one production job makes: which Scroll it is, and what the writer is told and may read. */
 export interface ProductionSubject {
-  readonly key: ProductionKey;
-  readonly mode: WriterMode;
-  readonly identity: PublicationIdentity;
+  readonly key: ProductionRecipeKey;
+  readonly identity: { readonly assetId: string; readonly explanationUnitId: string };
   readonly brief: string;
   readonly pages: readonly string[];
-  readonly format: WriterFormat;
-  /**
-   * `library`: published Scrolls are attributed to their planet and given coverage. `none`: an order
-   * is a hypothetical or a lens on someone's content and never grows the real-world map (D-049).
-   */
-  readonly attribution: 'library' | 'none';
-  /** The planet a library recipe teaches; absent for an order, which belongs to no planet. */
-  readonly topicId?: string;
-  /** Present when the library plan marks the recipe as a `scroll-document.v3` (#771); absent for v1 recipes and orders. */
-  readonly scrollV3?: ScrollV3Plan;
+  /** The planet the recipe teaches. */
+  readonly topicId: string;
 }
 
-/** The subject of a library recipe, from the recipe book. */
-export function librarySubject(recipe: BookRecipe): ProductionSubject {
-  return {
-    key: recipe.key as ProductionRecipeKey,
-    mode: 'library',
-    identity: libraryIdentity(recipe),
-    brief: recipe.brief,
-    pages: recipe.pages,
-    format: writerFormatOf(recipe),
-    attribution: 'library',
-    topicId: recipe.topicId,
-    ...(recipe.scrollV3 === undefined ? {} : { scrollV3: recipe.scrollV3 }),
-  };
-}
+const subjectOfRecipe = (recipe: BookRecipe): ProductionSubject => ({
+  key: recipe.key as ProductionRecipeKey,
+  identity: { assetId: recipe.assetId, explanationUnitId: recipe.explanationUnitId },
+  brief: recipe.brief,
+  pages: recipe.pages,
+  topicId: recipe.topicId,
+});
 
-interface OrderRow {
-  readonly recipe: string;
-  readonly asset_id: string;
-  readonly explanation_unit_id: string;
-  readonly mode: 'what_if' | 'perspective' | 'question';
-  readonly brief: string;
-  readonly pages: readonly string[];
-  readonly kicker: string;
-  readonly framing: unknown;
-}
-
-/**
- * The subject of a Scroll ordered from code, read from the stored order, or `undefined` when no such
- * order exists or its brief was wiped by an erasure (nothing is written for words that were erased). Nothing writes it any more: the job
- * ends at once with `made_to_order_unavailable` (#818, D-443), and the subject only says which asset and order the job belongs to.
- */
-export async function madeToOrderSubject(
-  db: Kysely<Database>,
-  key: MadeToOrderKey,
-): Promise<ProductionSubject | undefined> {
-  const row = (
-    await sql<OrderRow>`select recipe, asset_id, explanation_unit_id, mode, brief, pages, kicker, framing
-      from content.made_to_order_scrolls where recipe = ${key}`.execute(db)
-  ).rows[0];
-  const framing = row === undefined ? undefined : Framing.safeParse(row.framing);
-  if (row === undefined || !framing?.success || row.brief === '') return undefined;
-  return {
-    key,
-    mode: row.mode,
-    identity: {
-      assetId: row.asset_id,
-      explanationUnitId: row.explanation_unit_id,
-      kicker: row.kicker,
-      framing: framing.data,
-    },
-    brief: row.brief,
-    pages: row.pages,
-    format: row.mode === 'question' ? 'plain' : 'comparison',
-    attribution: 'none',
-  };
-}
-
-/**
- * The subject a job's key names, or `undefined` for a key that is neither a library recipe nor a stored order. A stored
- * recipe that was retired is not a subject: nothing is produced for it any more.
- */
+/** The subject a job's key names, or `undefined` for a key that is no recipe. Nothing is produced any more for a stored recipe that was retired. */
 export async function subjectOf(db: Kysely<Database>, key: string): Promise<ProductionSubject | undefined> {
   const code = codeRecipeOf(key);
-  if (code !== undefined) return librarySubject(code);
-  if (isGeneratedRecipeKey(key)) {
-    const stored = await makeStoredRecipes(db).get(key);
-    return stored === undefined || stored.status === 'retired' ? undefined : librarySubject(stored);
-  }
-  return isMadeToOrderKey(key) ? madeToOrderSubject(db, key) : undefined;
+  if (code !== undefined) return subjectOfRecipe(code);
+  if (!isGeneratedRecipeKey(key)) return undefined;
+  const stored = await makeStoredRecipes(db).get(key);
+  return stored === undefined || stored.status === 'retired' ? undefined : subjectOfRecipe(stored);
 }

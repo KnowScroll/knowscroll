@@ -8,6 +8,7 @@ import { EncounterRail } from '../encounter/encounter-actions';
 import type { EncounterEntry } from '../encounter/encounter-history';
 import type { EncounterSession, EncounterState } from '../encounter/encounter-session';
 import { encounterOrigin } from '../encounter/encounter-origin';
+import { moveFromReel } from '../encounter/reel-moves';
 import { EncounterOriginChip } from '../encounter/encounter-origin-chip';
 import { EncounterFormatSwitch } from '../encounter/encounter-top-bar';
 import { KeyboardMapSheet } from '../shell/keyboard-map';
@@ -112,8 +113,8 @@ export function ReelFrame({
             label="Previous subject"
             icon="arrowUp"
             size="sm"
-            disabled={idle}
-            onPress={() => session.navigate({ mode: 'vertical', direction: 'previous' })}
+            disabled={idle || !session.canBack()}
+            onPress={() => moveFromReel(session, entry, 'topic-before')}
           />
           <EncounterFormatSwitch entry={entry} session={session} />
           <IconButton icon="more" label="More options" variant="paper" onPress={() => session.setOverlay(true)} />

@@ -50,11 +50,22 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Explore',
+    title: 'Covers',
+    where: 'While a cover is on the screen and nothing else is focused',
+    shortcuts: [
+      { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'The next cover' },
+      { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'The cover before' },
+      { keys: ['Enter'], spoken: 'Enter', action: 'Open the cover' },
+      { keys: ['Esc'], spoken: 'Escape', action: 'Back' },
+    ],
+  },
+  {
+    title: 'Reel',
     where: 'While the video is focused (Tab to it, or click it)',
     part: 'keys:video',
     shortcuts: [
-      { keys: ['↑', '↓'], spoken: 'Up and down arrow', action: 'Previous and next subject' },
+      { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'The next subject' },
+      { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'The Reel before, or back' },
       {
         keys: ['←', '→'],
         spoken: 'Left and right arrow',
@@ -67,7 +78,8 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
     title: 'Scroll reader',
     where: 'While the Scroll is focused (Tab to it, or click it)',
     shortcuts: [
-      { keys: ['↓', '↑'], spoken: 'Down and up arrow', action: 'Read on, or back, a few lines' },
+      { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'Read on' },
+      { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'Read back' },
       { keys: ['Space', 'PgDn'], spoken: 'Space or Page Down', action: 'Down a screen; Shift+Space goes up one' },
       { keys: ['PgUp'], spoken: 'Page Up', action: 'Up a screen' },
       { keys: ['Home', 'End'], spoken: 'Home or End', action: 'The start of the Scroll, or its end' },
@@ -87,9 +99,9 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         action: 'In the Ask sheet: pick a suggested question',
         madeToOrder: true,
       },
-      { keys: ['T'], spoken: 'T', action: 'Text version: every figure as words' },
+      { keys: ['T'], spoken: 'T', action: 'Text version: every picture as words' },
       { keys: ['F'], spoken: 'F', action: 'Switch between Reel and Scroll', part: 'keys:format' },
-      { keys: ['L'], spoken: 'L', action: 'In Explore: like this Scroll, or take the like back (the ♡ in the dock)' },
+      { keys: ['L'], spoken: 'L', action: 'In Explore: like this Scroll, or take the like back (the ♡ at the foot)' },
       {
         keys: ['S'],
         spoken: 'S',
@@ -98,12 +110,9 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
       {
         keys: ['H'],
         spoken: 'H',
-        action: 'Share a moment: the paragraph being read, with its figure (Share in the dock)',
+        action: 'Share a moment: the paragraph being read (Share at the foot)',
         part: 'keys:moment',
       },
-      { keys: ['C'], spoken: 'C', action: 'Challenge a friend with a call from this Scroll', part: 'keys:challenge' },
-      { keys: ['⇧S'], spoken: 'Shift and S', action: 'Say the paragraph being read in plainer words, or undo it' },
-      { keys: ['P'], spoken: 'P', action: 'Small print: where this stops working' },
       { keys: ['R'], spoken: 'R', action: 'Report something wrong here' },
     ],
   },

@@ -4,17 +4,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { sql, type Kysely, type KyselyPlugin, type PluginTransformResultArgs, type UnknownRow } from 'kysely';
 import { expect } from 'vitest';
 import type { PublicPersonRef } from '@knowscroll/contracts';
-import {
-  fencePersonalRecording,
-  makeWithPersonalScope,
-  type Database,
-} from '@knowscroll/backend/infrastructure/postgres';
+import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
 import {
   makeReadPublicContent,
   readContentSequence,
   readContentSequences,
-  readScrollPlayFacts,
   readShareableContent,
   resolveSnippetAnchor,
   validateSnippetAnchor,
@@ -24,7 +19,6 @@ import {
   conversationUseCases,
   searchTalk,
   socialUseCases,
-  threadGuest,
   threadUseCases,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import { seedPerson, type FixturePerson } from './fixtures.js';
@@ -52,8 +46,6 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     readVisited: readVisitedAssets,
     validateSnippet: validateSnippetAnchor,
     resolveSnippet: resolveSnippetAnchor,
-    readCallFacts: readScrollPlayFacts,
-    fenceRecording: fencePersonalRecording,
     readOwnStanding,
   };
   return {
@@ -64,16 +56,12 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
       db,
       readContent: readShareableContent,
       readPublicContent: makeReadPublicContent(db),
-      readCallFacts: readScrollPlayFacts,
-      fenceRecording: fencePersonalRecording,
       readOwnStanding,
     }),
     threads: threadUseCases(threadDeps),
     search: searchTalk(threadDeps),
     /** A search the database may spend only `limitMs` on. */
     hurriedSearch: (limitMs: number) => searchTalk({ ...threadDeps, limitMs }),
-    /** What the scenarios module may do inside a thread. */
-    guest: threadGuest(threadDeps),
   };
 }
 
@@ -198,9 +186,9 @@ async function addRevision(db: Kysely<Database>, assetId: string, revision: numb
       asset_id: assetId,
       revision,
       provenance_kind: 'authored_editorial',
-      document_version: 'scroll-document.v1',
+      document_version: 'scroll-document.v4',
       // The discovery row (title and summary shown on cards) is projected from this by a trigger.
-      document: JSON.stringify({ summary: `Summary of ${label}` }),
+      document: JSON.stringify({ dek: `Summary of ${label}` }),
       document_sha256: createHash('sha256')
         .update(`${assetId}:${String(revision)}`)
         .digest('hex'),

@@ -44,7 +44,9 @@ import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { clearRecordingPerson, pauseAndResume, recordingPerson, setRecording } from '../support/recording-person.js';
 import { buildFromProviders } from '../support/providers.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 type Ready = Extract<NavigationOutcome, { status: 'ready' }>;
@@ -80,13 +82,8 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
 
   /** Admits one Scroll as its own explanation unit. */
   async function admit(title: string) {
-    const source = starterSource() as { assetId: string; title?: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `fixture-buffer-${randomUUID()}`;
-    if (source.title !== undefined) source.title = title;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture admission refused');
-    return { assetId: imported.assetId, assetRevision: imported.revision, unit: source.publication.explanationUnitId };
+    const imported = await storeStory(database.db, { unit: `fixture-buffer-${randomUUID()}`, parts: { title } });
+    return { assetId: imported.assetId, assetRevision: imported.revision, unit: imported.unit };
   }
 
   /**
@@ -153,7 +150,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
       await using.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'discover' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     );
     return { open, ...(await activate(person, open, using, recordingGeneration)) };
@@ -259,7 +256,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
         await failing.navigate(person.authority, {
           commandId: randomUUID(),
           target: { kind: 'discover' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         }),
       );
       await expect(
@@ -612,7 +609,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
       expect(result).toMatchObject({ kind: 'prepared', jev: 'assessed' });
       expect(worker.calls()).toBe(1);
       const buffer = (await bufferOf(person.universeId))!;
-      expect(buffer.assessments).toMatchObject({ model: 'fixture-model-v1', roleVersion: 'jev.2/hp2' });
+      expect(buffer.assessments).toMatchObject({ model: 'fixture-model-v1', roleVersion: 'jev.3/hp2' });
       const decision = (await decisionPayload(buffer.decision_id))!;
       const fits = decision.evaluations.map((e) => e.features.semanticFit);
       expect(fits.some((fit) => Math.abs(fit - 1) < 1e-9)).toBe(true);
@@ -857,7 +854,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
       await expireBuffer(person.universeId);
       await run(worker, await latestJob(person.universeId));
       expect(worker.calls()).toBe(3);
-      expect((await poolOf(person.universeId))!.role_version).toBe('jev.2/hp2');
+      expect((await poolOf(person.universeId))!.role_version).toBe('jev.3/hp2');
 
       await sql`update composer.jev_assessments set model='another-model' where universe_id=${person.universeId}::uuid`.execute(
         database.db,

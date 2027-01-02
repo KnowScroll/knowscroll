@@ -32,4 +32,17 @@ describe('Keep revision and immutable target rules (synthetic unit fixtures)', (
       positionForTarget({ kind: 'reel', positionMs: 1 }, { kind: 'scroll', topLevelBlockIds: ['parent'] }),
     ).toBeUndefined();
   });
+  it('follows a place into the Scroll that replaced its own: to what tells the same now, or to the start', () => {
+    const target = {
+      kind: 'scroll' as const,
+      topLevelBlockIds: ['p1', 'p2', 'b3'],
+      earlierPlaces: { b1: 'p2', b2: null, b3: 'p1', p2: 'p2' },
+    };
+    const placed = (blockId: string) => positionForTarget({ kind: 'scroll', blockId, offsetWithinBlock: 40 }, target);
+    expect(placed('b1')).toEqual({ kind: 'scroll', blockId: 'p2', offsetWithinBlock: 0 });
+    expect(placed('b2')).toEqual({ kind: 'scroll', blockId: 'p1', offsetWithinBlock: 0 });
+    // An id both of them use, for two different things.
+    expect(placed('b3')).toEqual({ kind: 'scroll', blockId: 'p1', offsetWithinBlock: 0 });
+    expect(placed('p2')).toEqual({ kind: 'scroll', blockId: 'p2', offsetWithinBlock: 40 });
+  });
 });

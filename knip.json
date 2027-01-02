@@ -24,8 +24,8 @@
         "features/access/coming/drawing.web.tsx",
         "features/emoji/box-emoji.web.tsx",
         "features/encounter/encounter-overlay.web.tsx",
-        "features/encounter/gestures/reel-gesture-stage.web.tsx",
-        "features/explore/cover-paging.web.ts",
+        "features/explore/cover-keys.web.ts",
+        "features/reel/reel-stage.web.tsx",
         "features/universe/space/space-canvas.web.tsx",
         "features/universe/space/low-memory-device.web.ts",
         "features/universe/voyage/galaxy/fall-canvas.web.tsx"
@@ -63,6 +63,10 @@
     },
     "packages/scroll-model": {
       "project": ["src/**/*.ts"]
+    },
+    "packages/scroll-stage": {
+      "entry": ["sheet/sheet.mjs", "sheet/page.ts"],
+      "project": ["src/**/*.ts", "sheet/**/*.{ts,mjs}"]
     },
     "migrations": {
       "project": ["src/**/*.ts"],

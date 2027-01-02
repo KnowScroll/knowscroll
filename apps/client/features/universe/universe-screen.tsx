@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope, UniverseSceneState } from '@knowscroll/client-core';
 import { Button, Icon, printedSurface, Skeleton, Text, useDisplay } from '@knowscroll/ui';
@@ -10,6 +9,7 @@ import { useAccountScope } from '../../providers/account-scope';
 import { roomHref } from '../rooms/room-links';
 import { useRoomStationsOnMap } from '../rooms/use-room-stations';
 import { ScreenFrame } from '../shell/screen-frame';
+import { useStatusIcons } from '../shell/status-icons';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FirstOpenGate } from './animation/first-open';
 import { HOME_FALL_SCALE, homeFallRequested, subscribeHomeFall } from './crossing/home-fall';
@@ -71,9 +71,9 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // The formation story told as a birth in the sky (`voyage/birth/`): the new look where 3D is drawn and motion welcome.
   const skyBirth = useMemo(() => createSkyBirth(session.formation), [session]);
   useDocumentTitle('Universe · KnowScroll');
+  useStatusIcons('light');
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('light');
       const hold = (value: boolean) => {
         session.setForeground(value);
         setForeground(value);

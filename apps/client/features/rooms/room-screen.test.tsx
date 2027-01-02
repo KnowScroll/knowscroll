@@ -1,14 +1,16 @@
 import type * as React from 'react';
 import type * as ReactNative from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { setStatusBarStyle } from 'expo-status-bar';
 import type { RoomController, RoomState } from '@knowscroll/client-core';
 import type { RoomView } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { PreviewBody, RoomScreen } from './room-screen';
 import { RoomRow, roomRowSubtitle } from './room-row';
-import { member, roomState as memberState, workspaceValue } from './room-fixtures';
+import { member, privateRoom, roomState as memberState, workspaceValue } from './room-fixtures';
 
 const mockPush = jest.fn();
+jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');
   return {
@@ -198,6 +200,17 @@ describe('opening a room', () => {
     expect(screen.queryByTestId('member-room')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Join room' }));
     expect(join).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets the phone’s clock by the colour of the room’s band', async () => {
+    const paper = { kit: { ...privateRoom.identity.kit, palette: { ground: 'paper', accent: 'rust', ink: 'soot' } } };
+    await open({
+      view: preview({ room: { ...room, identity: paper } as never }) as never,
+      state: { phase: 'preview' },
+    });
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith('dark');
+    await open({ view: preview({ room: privateRoom }) as never, state: { phase: 'preview' } });
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith('light');
   });
 
   it('says plainly that a room is not available, or cannot be reached', async () => {

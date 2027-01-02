@@ -107,21 +107,32 @@ ks_v2_reasoning_global_tokens_per_day: { dev: 10000000 }
 # database root `reasoning.production_scopes` must also be enabled by an operator; both default off.
 ks_v2_production_enabled_worlds: [dev]
 # The production scope's own daily caps (KS_REASONING_PRODUCTION_REQUESTS_PER_DAY and _TOKENS_PER_DAY): the
-# writer, its repairs, the library support check and the growth roles all draw on them. A world not listed
+# writer's steps and the growth roles all draw on them. A world not listed
 # leaves both keys unset, so the defaults apply (200 requests, 3,000,000 tokens). Dev doubles both for step 7
 # (#895): retakes, the writer comparison and new topics need several hundred requests a day, and a writer
 # request uses about 20,000 tokens, so the token cap has to rise with the request cap.
-# Raised to 600 on dev on 13 Dec 2026 (owner, Q46 A): the MiniMax library support check is a background role, so it stops at half of
-# this cap, and at 400 it ran out by 02:00 UTC every day (200 requests) and paused the Sonnet rewrite. Half of 600 is the 300 below.
+# Raised to 600 on dev on 13 Dec 2026 (owner, Q46 A). A background role stops at half of this cap, so half of 600 is the 300 below.
 ks_v2_reasoning_production_requests_per_day: { dev: 600 }
 ks_v2_reasoning_production_tokens_per_day: { dev: 6000000 }
 # The default daily cap of each role that declares none of its own (KS_REASONING_ROLE_REQUESTS_PER_DAY and _TOKENS_PER_DAY), across
 # universes. A world not listed leaves both keys unset, so the defaults apply (200 requests, 2,000,000 tokens). Dev raises the requests to
-# 300 on 13 Dec 2026 (owner, Q46 A) for the MiniMax library support check (`content.library-support-check`, about 5,300 tokens a request,
-# so 300 fit the unchanged token cap). Every other role without a cap of its own may also reach 300; the production cap above still bounds
-# the production roles together.
+# 300 on 13 Dec 2026 (owner, Q46 A), first for a support check that is gone since (D-536). Every role without a cap of its own may reach 300;
+# the production cap above still bounds the production roles together.
 ks_v2_reasoning_role_requests_per_day: { dev: 300 }
 ks_v2_reasoning_role_tokens_per_day: { dev: 2000000 }
+# Stories (#1130, D-526): every new Scroll is one, and a world makes them only when it has all of this. No world has it yet; setting it is the
+# owner's decision, because it spends the model plan. The two caps are what the steps of all stories may ask in a UTC day
+# (KS_REASONING_STORY_REQUESTS_PER_DAY and _TOKENS_PER_DAY): one story asks 40 to 115 questions, at most 150, and the production caps above count
+# them too. A world with caps must have a font folder, or its worker would not start: the role refuses it. The release carries the two fonts:
+# `{ dev: /srv/knowscroll/dev/current/worker/fonts }`. The Chrome (/usr/bin/google-chrome for a world not listed) must be installed on the server.
+# The worker's unit forbids new namespaces (RestrictNamespaces, NoNewPrivileges), which Chrome's own sandbox needs, so expect to list the world in
+# ks_v2_story_chrome_no_sandbox_worlds: try `content produce-scroll` through the unit first. A Chrome also needs memory: it counts against the
+# worker's MemoryMax below.
+ks_v2_story_requests_per_day: {}
+ks_v2_story_tokens_per_day: {}
+ks_v2_story_font_dir: {}
+ks_v2_story_chrome_path: {}
+ks_v2_story_chrome_no_sandbox_worlds: []
 # Worlds where the gap loop runs (KS_SUPPLY_GROWTH_ENABLED=1, D-414): it notices planets that are thin and
 # proposes recipes for them, within KS_SUPPLY_GROWTH_DAILY_CAP. Worlds where topics grow (KS_TOPIC_GROWTH_ENABLED=1,
 # D-422): new topics under existing systems, invisible until an operator approves each one. Both need production
@@ -146,26 +157,6 @@ ks_v2_research_search_daily_cap: { dev: 20 }
 # Worlds whose web server answers a missing file under /assets or /_expo with Cache-Control: no-store, not the one-year value an existing
 # file gets (#1069; roles/caddy/README.md). Dev only: a world not listed keeps the one-year value on its 404s too.
 ks_missing_asset_no_store_worlds: [dev]
-# Worlds that serve live code pictures (KS_LIVE_PICTURES_ENABLED=1, #895, D-480): model-written interactive programs that draw some pictures of a
-# Scroll, run by the reader's web client in a sandboxed frame (packages/ui/src/scroll/picture/README.md, "Live pictures"). Listing a world does three
-# things and nothing else: its API settings gain KS_LIVE_PICTURES_ENABLED=1 (the document request then carries the stored programs, to a client that
-# declares it can run them), its Caddy site serves /live-frame.html under a policy of its own, and its app policy says frame-src is that one file
-# (every other world keeps frame-src 'none'). Dev only: the roles refuse any other world, and the API refuses the setting outside dev, ci and local.
-# Nothing is served until an operator stores a program (`content live-picture put`); an empty list turns every part of it off.
-ks_v2_live_pictures_worlds: [dev]
-# Worlds whose operator may MAKE live code pictures (`content live-picture make`, #895, D-483): MiniMax writes a program (best of three), Chrome runs it
-# in a network-blocked checker under hard time limits, and the strict Sonnet judge scores it; a score of 6 of 10 or more is stored, else the fixed picture
-# stays. Dev only, and only a world that also serves live pictures (above) and has the Sonnet judge (ks_v2_scroll_writer_anthropic_worlds, below): the role
-# refuses any other. Listing a world writes four settings into its settings file and nothing else; the command refuses to run without the writer's cap
-# (the writer is `content.live-picture-writer`, its own role: it never draws on the Scroll writer's cap). A full run with three attempts and two repairs is up
-# to 9 writer requests (about 22,000 tokens each with MiniMax's thinking, measured 12 Dec) and up to 3 judge requests, so 100 requests and 3,000,000
-# tokens a day is about eleven pictures (the owner raised it from 36 on 12 Dec 2026); the judge keeps its own cap below. Chrome is the one the cutroom_v2 role installs (/usr/bin/google-chrome, with its AppArmor
-# profile, so Chrome's own sandbox starts for the service user; do not add --no-sandbox: see docs/v2/operations/scroll-production.md). The frame folder
-# is the web export Caddy serves, so the checker runs the very live-frame.html and live-frame.js a reader gets, and finds the two fonts the pen draws with.
-ks_v2_live_picture_writer_worlds: [dev]
-ks_v2_reasoning_live_picture_writer_requests_per_day: { dev: 100 }
-ks_v2_reasoning_live_picture_writer_tokens_per_day: { dev: 3000000 }
-ks_v2_live_picture_chrome_path: { dev: /usr/bin/google-chrome }
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.
@@ -174,23 +165,11 @@ ks_v2_supply_create_daily_cap: { dev: 10 }
 # counted apart from people's requests and never exceeds the cap above, so a person's explicit ask is
 # not starved by the Planner. A world not listed gets the default of 5.
 ks_v2_supply_planner_create_daily_cap: { dev: 5 }
-# Ask orders (a short Scroll made for one person's question, #478, D-218) that Quartermaster may make per
-# UTC day, per world (KS_SUPPLY_ASK_DAILY_CAP), counted apart from every cap above. Each is one writer take of
-# at most two paid requests. A world not listed gets 0, which turns ask orders off.
-ks_v2_supply_ask_daily_cap: { dev: 8 }
-# The ask orders one person may have made per UTC day (KS_SUPPLY_ASK_PERSON_DAILY_CAP). A world not listed gets 5.
-ks_v2_supply_ask_person_daily_cap: { dev: 5 }
 # Quick answers (a short unchecked answer about selected words, #480, D-253) the whole world may have per UTC day, per world
 # (KS_SUPPLY_QUICK_ANSWER_DAILY_CAP). Each is at most six paid model attempts (the writer, its support check, one rewrite and its check). A world not listed gets 0, which turns them off.
 ks_v2_supply_quick_answer_daily_cap: {}
 # The Quick answers one person may ask per UTC day (KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP). A world not listed gets 10.
 ks_v2_supply_quick_answer_person_daily_cap: {}
-# Branches of content threads (a what-if or another perspective, #244, D-049) that Quartermaster may
-# order per UTC day, per world (KS_SUPPLY_SCENARIO_DAILY_CAP), counted apart from the caps above. Each is
-# one writer call and at most one repair. A world not listed gets 0, which turns scenario Create off.
-ks_v2_supply_scenario_daily_cap: { dev: 6 }
-# The branches one thread may have ordered per UTC day (KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP, D-158). A world not listed gets 5.
-ks_v2_supply_scenario_thread_daily_cap: { dev: 5 }
 # "Make it a Reel" (Rooms v6 5.7, #966, D-500): the three limits of a UTC day on the Reels a room may ask cutroom-v2 for. They count the asks that
 # need the engine (queued, being made or made; never a failed one, never a Reel the library already held), and each Reel costs about $0.3 to $0.6
 # (D-464), so they are the owner's to change: edit a value and deploy. KS_ROOMS_REEL_PERSON_DAILY_CAP, KS_ROOMS_REEL_ROOM_DAILY_CAP and
@@ -270,22 +249,3 @@ ks_cutroom_v2_approval: render
 ks_cutroom_v2_worlds: [dev]
 # Enable and start ks-cutroom-v2.service. True since the memory above was measured (#907) and the commit knows the voices above.
 ks_cutroom_v2_start: true
-
-# Worlds where Claude Sonnet is the Scroll writer's second arm and the picture judge (KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1, #895, D-477). Dev only:
-# stage and live stay off. The worker unit reads the key from /etc/knowscroll/secrets/shared/anthropic.env (the owner copies it once from the Mac);
-# listing a world here before that file is on the server makes the role refuse to run, so copy the file first. The caps are the arm's own role
-# cap (content.scroll-writer.anthropic: a wave of 11 Scrolls is 11 to 33 requests, 22,000 tokens a request at most) and the judge's (content.picture-judge),
-# beside the production scope's cap above, which bounds both together with the MiniMax checker. A world listed with no cap here gets the defaults
-# (150 requests and 3,000,000 tokens a day for the writer, 40 and 400,000 for the judge).
-ks_v2_scroll_writer_anthropic_worlds: [dev]
-ks_v2_reasoning_anthropic_writer_requests_per_day: { dev: 150 }
-ks_v2_reasoning_anthropic_writer_tokens_per_day: { dev: 3000000 }
-ks_v2_reasoning_picture_judge_requests_per_day: { dev: 40 }
-ks_v2_reasoning_picture_judge_tokens_per_day: { dev: 400000 }
-# Who checks a draft's sentences against their passages before a Scroll is held (D-484): `minimax` (the default) or `anthropic`, a Sonnet check with its own role cap
-# (content.library-support-check.anthropic; a Scroll's check is four or five requests of about 10,000 tokens). Only worlds listed above have the Anthropic provider.
-ks_v2_scroll_support_repair_checker: { dev: minimax }
-# The off switch of the whole support repair (D-487): `on` (the default) or `off`, which holds a take as it was held before D-484, with no check and no repair. Dev only, like the block it is in.
-ks_v2_scroll_support_repair: { dev: 'on' }
-ks_v2_reasoning_support_check_requests_per_day: { dev: 120 }
-ks_v2_reasoning_support_check_tokens_per_day: { dev: 1200000 }

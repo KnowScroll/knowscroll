@@ -9,7 +9,7 @@ import {
   readWorkerConfig,
   readWorkerOperatorConfig,
   readReelOperatorConfig,
-  readLivePictureMakeConfig,
+  readStoryMakeConfig,
   readScrollProductionOperatorConfig,
   readResearchSearchOperatorConfig,
   readTopicGrowthOperatorConfig,
@@ -131,38 +131,6 @@ describe('process configuration', () => {
     expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_CREATE_DAILY_CAP: '501' })).toThrow();
     expect(() => worker({ KS_WORLD: 'local', KS_SUPPLY_CREATE_DAILY_CAP: '-1' })).toThrow();
   });
-  it('bounds scenario Create by its own daily cap, off outside local, and by a cap per thread per day', () => {
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    expect(api({ KS_WORLD: 'local' }).supplyScenarioDailyCap).toBe(20);
-    for (const world of ['dev', 'stage', 'ci']) expect(api({ KS_WORLD: world }).supplyScenarioDailyCap).toBe(0);
-    expect(api({ KS_WORLD: 'dev', KS_SUPPLY_SCENARIO_DAILY_CAP: '6' }).supplyScenarioDailyCap).toBe(6);
-    // Five a day per thread (D-076): the old per-life variable is not read any more.
-    expect(api({ KS_WORLD: 'dev' }).supplyScenarioThreadDailyCap).toBe(5);
-    expect(api({ KS_WORLD: 'dev', KS_SUPPLY_SCENARIO_THREAD_CAP: '6' }).supplyScenarioThreadDailyCap).toBe(5);
-    expect(api({ KS_WORLD: 'dev', KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: '3' }).supplyScenarioThreadDailyCap).toBe(3);
-    expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_SCENARIO_DAILY_CAP: '501' })).toThrow();
-    expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: '0' })).toThrow();
-  });
-  it('bounds ask orders by their own daily cap for the world, off outside local, and by a cap for each person, in both processes (D-218)', () => {
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    const worker = (env: Record<string, string>) =>
-      readWorkerConfig({ ...production, ...release, DATABASE_URL: secretUrl, ...env });
-    for (const read of [api, worker]) {
-      expect(read({ KS_WORLD: 'local' }).supplyAskDailyCap).toBe(20);
-      for (const world of ['dev', 'stage', 'ci']) expect(read({ KS_WORLD: world }).supplyAskDailyCap).toBe(0);
-      expect(read({ KS_WORLD: 'dev', KS_SUPPLY_ASK_DAILY_CAP: '8' }).supplyAskDailyCap).toBe(8);
-      expect(read({ KS_WORLD: 'dev' }).supplyAskPersonDailyCap).toBe(5);
-      expect(read({ KS_WORLD: 'dev', KS_SUPPLY_ASK_PERSON_DAILY_CAP: '3' }).supplyAskPersonDailyCap).toBe(3);
-      expect(() => read({ KS_WORLD: 'local', KS_SUPPLY_ASK_DAILY_CAP: '501' })).toThrow();
-      expect(() => read({ KS_WORLD: 'local', KS_SUPPLY_ASK_PERSON_DAILY_CAP: '0' })).toThrow();
-    }
-    // The other Create caps are not what turns ask orders on.
-    expect(
-      api({ KS_WORLD: 'dev', KS_SUPPLY_CREATE_DAILY_CAP: '8', KS_SUPPLY_SCENARIO_DAILY_CAP: '6' }).supplyAskDailyCap,
-    ).toBe(0);
-  });
   it('names the operator accounts from the list, or from the sign-in pattern on dev only', () => {
     const api = (env: Record<string, string>) =>
       readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
@@ -236,41 +204,6 @@ describe('process configuration', () => {
     expect(set.supplyPlannerCreateDailyCap).toBe(5);
     expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_GROWTH_DAILY_CAP: '501' })).toThrow();
     expect(() => worker({ KS_WORLD: 'local', KS_SUPPLY_GROWTH_DAILY_CAP: '-1' })).toThrow();
-  });
-  it('keeps the Scrolls made to order off in every world, local included, until the switch is set to 1', () => {
-    const worker = (env: Record<string, string>) => readWorkerConfig({ DATABASE_URL: secretUrl, ...env });
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    for (const world of ['local', 'dev', 'stage', 'ci']) {
-      expect(worker({ KS_WORLD: world }).madeToOrderEnabled).toBe(false);
-      expect(api({ KS_WORLD: world }).madeToOrderEnabled).toBe(false);
-    }
-    expect(worker({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '1' }).madeToOrderEnabled).toBe(true);
-    expect(api({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '1' }).madeToOrderEnabled).toBe(true);
-    expect(worker({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '0' }).madeToOrderEnabled).toBe(false);
-    expect(api({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '0' }).madeToOrderEnabled).toBe(false);
-    // Anything but 0 or 1 is a mistake, never a quiet "on" or "off".
-    expect(() => worker({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: 'yes' })).toThrow();
-    expect(() => api({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: 'true' })).toThrow();
-    // The caps stay what they are: the switch is not a cap, and a cap does not turn the switch on.
-    expect(api({ KS_WORLD: 'local', KS_SUPPLY_ASK_DAILY_CAP: '8' }).madeToOrderEnabled).toBe(false);
-    expect(api({ KS_WORLD: 'local' }).supplyAskDailyCap).toBe(20);
-    expect(api({ KS_WORLD: 'local', KS_MADE_TO_ORDER_ENABLED: '1' }).supplyAskDailyCap).toBe(20);
-  });
-  it('serves live code pictures only where the switch is set to 1, and only in dev (and the test worlds)', () => {
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    for (const world of ['local', 'dev', 'stage', 'ci'])
-      expect(api({ KS_WORLD: world }).livePicturesEnabled).toBe(false);
-    for (const world of ['dev', 'ci', 'local'])
-      expect(api({ KS_WORLD: world, KS_LIVE_PICTURES_ENABLED: '1' }).livePicturesEnabled).toBe(true);
-    expect(api({ KS_WORLD: 'dev', KS_LIVE_PICTURES_ENABLED: '0' }).livePicturesEnabled).toBe(false);
-    // Stage and live refuse the setting whatever a settings file says; the process does not start.
-    for (const world of ['stage', 'live', 'production'])
-      expect(() => api({ KS_WORLD: world, KS_LIVE_PICTURES_ENABLED: '1' })).toThrow();
-    // Off in those worlds is fine; anything but 0 or 1 is a mistake.
-    expect(api({ KS_WORLD: 'stage', KS_LIVE_PICTURES_ENABLED: '0' }).livePicturesEnabled).toBe(false);
-    expect(() => api({ KS_WORLD: 'dev', KS_LIVE_PICTURES_ENABLED: 'true' })).toThrow();
   });
   it('keeps the gap loop off in every world until it is switched on, and reads its depth target from one value', () => {
     const worker = (env: Record<string, string>) => readWorkerConfig({ DATABASE_URL: secretUrl, ...env });
@@ -958,8 +891,6 @@ describe('process configuration', () => {
     const config = readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local' });
     expect(config.reasoning).toEqual({
       provider: 'none',
-      supportRepairChecker: 'minimax',
-      supportRepair: 'on',
       productionEnabled: false,
       roomEnabled: false,
       roomGeneration: 1,
@@ -1061,85 +992,6 @@ describe('process configuration', () => {
     expect(
       configurationError(() => readWorkerConfig({ ...env, KS_MINIMAX_REQUEST_TIMEOUT_MS: '300001' })).problems,
     ).toEqual(['KS_MINIMAX_REQUEST_TIMEOUT_MS: out_of_range']);
-  });
-
-  it('has the Anthropic provider off by default, and asks for a Console key only when the Sonnet writer is switched on', () => {
-    // Fixture keys only.
-    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
-    const fixtureKey = 'sk-ant-api03-FIXTUREfixtureFIXTUREfixture0000';
-    expect(readWorkerConfig(base).reasoning.anthropic).toBeUndefined();
-    // A key in the environment without the switch is ignored, and is not even checked.
-    expect(readWorkerConfig({ ...base, ANTHROPIC_API_KEY: 'whatever' }).reasoning.anthropic).toBeUndefined();
-    const problemsOf = (env: Record<string, string>) =>
-      configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_WRITER_ANTHROPIC_ENABLED: '1', ...env }));
-    expect(problemsOf({}).problems).toEqual(['ANTHROPIC_API_KEY: missing_or_wrong_type']);
-    expect(problemsOf({ ANTHROPIC_API_KEY: '' }).problems).toEqual(['ANTHROPIC_API_KEY: missing_or_wrong_type']);
-    for (const wrong of [
-      'sk-cp-hunter2-very-secret-key-000',
-      'sk-ant-hunter2',
-      'sk-ant-admin01-hunter2-secret-000000',
-    ]) {
-      const refused = problemsOf({ ANTHROPIC_API_KEY: wrong });
-      expect(refused.problems).toEqual(['ANTHROPIC_API_KEY: invalid_format']);
-      expect(refused.message).not.toContain('hunter2');
-    }
-    expect(problemsOf({ ANTHROPIC_API_KEY: fixtureKey, KS_ANTHROPIC_MODEL: 'claude-opus-5-5' }).problems).toEqual([
-      'KS_ANTHROPIC_MODEL: not_allowed',
-    ]);
-    expect(problemsOf({ ANTHROPIC_API_KEY: fixtureKey, KS_ANTHROPIC_REQUEST_TIMEOUT_MS: '300001' }).problems).toEqual([
-      'KS_ANTHROPIC_REQUEST_TIMEOUT_MS: out_of_range',
-    ]);
-    const config = readWorkerConfig({
-      ...base,
-      KS_SCROLL_WRITER_ANTHROPIC_ENABLED: '1',
-      ANTHROPIC_API_KEY: fixtureKey,
-      KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY: '90',
-    });
-    expect(config.reasoning.provider).toBe('none');
-    expect(config.reasoning.anthropic).toEqual({
-      apiKey: fixtureKey,
-      model: 'claude-sonnet-5-5',
-      requestTimeoutMs: 240_000,
-      writerCap: { requestsPerDay: 90, tokensPerDay: 3_000_000 },
-      judgeCap: { requestsPerDay: 40, tokensPerDay: 400_000 },
-      supportCheckCap: { requestsPerDay: 120, tokensPerDay: 1_200_000 },
-    });
-  });
-
-  it('has the support repair checked by MiniMax unless the world says Sonnet, which needs the Anthropic provider and has a cap of its own (D-484)', () => {
-    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
-    const fixtureKey = 'sk-ant-api03-FIXTUREfixtureFIXTUREfixture0000';
-    expect(readWorkerConfig(base).reasoning.supportRepairChecker).toBe('minimax');
-    expect(
-      readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'minimax' }).reasoning.supportRepairChecker,
-    ).toBe('minimax');
-    // Sonnet without the provider is a configuration error, whatever else is set.
-    expect(
-      configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'anthropic' })).problems,
-    ).toEqual(['KS_SCROLL_SUPPORT_REPAIR_CHECKER: needs_anthropic_enabled']);
-    expect(
-      configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'gpt' })).problems,
-    ).toEqual(['KS_SCROLL_SUPPORT_REPAIR_CHECKER: not_allowed']);
-    const sonnet = readWorkerConfig({
-      ...base,
-      KS_SCROLL_WRITER_ANTHROPIC_ENABLED: '1',
-      ANTHROPIC_API_KEY: fixtureKey,
-      KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'anthropic',
-      KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY: '60',
-    });
-    expect(sonnet.reasoning.supportRepairChecker).toBe('anthropic');
-    expect(sonnet.reasoning.anthropic?.supportCheckCap).toEqual({ requestsPerDay: 60, tokensPerDay: 1_200_000 });
-  });
-
-  it('has the support repair on unless the world says off (D-487): `on` and `off` are the only values', () => {
-    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
-    expect(readWorkerConfig(base).reasoning.supportRepair).toBe('on');
-    expect(readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR: 'on' }).reasoning.supportRepair).toBe('on');
-    expect(readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR: 'off' }).reasoning.supportRepair).toBe('off');
-    for (const wrong of ['0', 'false', 'ON', '1', ''])
-      expect(configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR: wrong })).problems).toEqual(
-        ['KS_SCROLL_SUPPORT_REPAIR: not_allowed'],
-      );
   });
 
   it('has web search off, with a cap of 0 and no key, in every world by default', () => {
@@ -1269,130 +1121,68 @@ describe('process configuration', () => {
       configurationError(() => readScrollProductionOperatorConfig({ ...env, KS_WORLD: 'live' })).problems,
     ).toContain('KS_WORLD: operator_command_refused_in_this_world');
   });
-
-  it('gives the live code writer a cap of its own only when both halves are set, and no default in any world (#895, D-480)', () => {
-    const env = { KS_WORLD: 'dev', DATABASE_URL: secretUrl };
-    expect(readScrollProductionOperatorConfig(env).reasoning.livePictureWriterCap).toBeUndefined();
-    expect(
-      readScrollProductionOperatorConfig({
-        ...env,
-        KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '36',
-        KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: '1200000',
-      }).reasoning.livePictureWriterCap,
-    ).toEqual({ requestsPerDay: 36, tokensPerDay: 1_200_000 });
-    expect(
-      configurationError(() =>
-        readScrollProductionOperatorConfig({ ...env, KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '36' }),
-      ).problems,
-    ).toEqual(['KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: set_both_or_neither_cap']);
-    expect(() =>
-      readScrollProductionOperatorConfig({
-        ...env,
-        KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '0',
-        KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: '1',
-      }),
-    ).toThrow(ConfigurationError);
-  });
 });
 
-describe('the live code writer’s streamed call (#895, D-485)', () => {
+describe('the settings for making a story', () => {
   const env = {
     KS_WORLD: 'dev',
-    DATABASE_URL: secretUrl,
-    KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '36',
-    KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: '1200000',
+    DATABASE_URL: 'postgres://worker@127.0.0.1:5999/ks',
+    KS_REASONING_STORY_REQUESTS_PER_DAY: '300',
+    KS_REASONING_STORY_TOKENS_PER_DAY: '6000000',
+    KS_LIVE_PICTURE_FONT_DIR: '/srv/fonts',
   };
-  const stream = (extra: Record<string, string> = {}) =>
-    readScrollProductionOperatorConfig({ ...env, ...extra }).reasoning.livePictureWriterStream;
-
-  it('is there exactly when the role has a cap, with an idle limit of 120 s and a ceiling of 900 s by default', () => {
-    expect(stream()).toEqual({ idleTimeoutMs: 120_000, ceilingMs: 900_000 });
-    expect(
-      readScrollProductionOperatorConfig({ KS_WORLD: 'dev', DATABASE_URL: secretUrl }).reasoning
-        .livePictureWriterStream,
-    ).toBeUndefined();
-  });
-
-  it('takes both limits from settings, within their bounds, and the ceiling may not be below the idle limit', () => {
-    expect(
-      stream({ KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: '60000', KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: '1200000' }),
-    ).toEqual({
-      idleTimeoutMs: 60_000,
-      ceilingMs: 1_200_000,
-    });
-    for (const [name, value] of [
-      ['KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS', '9999'],
-      ['KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS', '240001'],
-      ['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS', '59999'],
-      ['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS', '1800001'],
-    ] as const)
-      expect(() => stream({ [name]: value }), `${name}=${value}`).toThrow(ConfigurationError);
-    expect(
-      configurationError(() =>
-        stream({ KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: '200000', KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: '100000' }),
-      ).problems,
-    ).toEqual(['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: below_idle_timeout']);
-  });
-});
-
-describe('the live code generator’s configuration (#895, D-480)', () => {
-  const env = {
-    KS_WORLD: 'dev',
-    DATABASE_URL: secretUrl,
-    KS_LIVE_PICTURES_ENABLED: '1',
-    KS_LIVE_PICTURE_FRAME_DIR: '/srv/knowscroll/dev/current/web',
-  };
-
-  it('reads where Chrome and the frame are, with Chrome’s own sandbox on unless said otherwise', () => {
-    expect(readLivePictureMakeConfig(env).livePictures).toEqual({
+  it('reads its budget and the Chrome that photographs the pictures', () => {
+    const config = readStoryMakeConfig(env);
+    expect(config.reasoning.story?.cap).toEqual({ requestsPerDay: 300, tokensPerDay: 6_000_000 });
+    expect(config.stills).toEqual({
       chromePath: '/usr/bin/google-chrome',
-      frameDir: '/srv/knowscroll/dev/current/web',
+      fontDir: '/srv/fonts',
       noSandbox: false,
     });
-    expect(
-      readLivePictureMakeConfig({
-        ...env,
-        KS_LIVE_PICTURE_CHROME_PATH: '/opt/chrome/chrome',
-        KS_LIVE_PICTURE_FONT_DIR: '/srv/fonts',
-        KS_LIVE_PICTURE_CHROME_NO_SANDBOX: '1',
-      }).livePictures,
-    ).toEqual({
-      chromePath: '/opt/chrome/chrome',
-      frameDir: '/srv/knowscroll/dev/current/web',
-      fontDir: '/srv/fonts',
-      noSandbox: true,
-    });
-    // It carries the production operator's settings too: world, database, the harness and the writer's cap.
-    expect(readLivePictureMakeConfig(env)).toMatchObject({ world: 'dev', productionGeneration: 1 });
+  });
+  it('makes nothing in a world without a budget, and takes no half of one', () => {
+    const { KS_REASONING_STORY_REQUESTS_PER_DAY: _requests, ...half } = env;
+    const { KS_REASONING_STORY_TOKENS_PER_DAY: _tokens, ...none } = half;
+    expect(configurationError(() => readStoryMakeConfig(half)).problems).toContain(
+      'KS_REASONING_STORY_REQUESTS_PER_DAY: set_both_or_neither_cap',
+    );
+    expect(configurationError(() => readStoryMakeConfig(none)).problems).toEqual([
+      'KS_REASONING_STORY_REQUESTS_PER_DAY: missing',
+    ]);
+  });
+  it('lets a worker start with a story budget only when it can draw the pictures', () => {
+    const worker = { ...env, KS_WORLD: 'local' };
+    expect(readWorkerConfig(worker).storyStills).toMatchObject({ fontDir: '/srv/fonts' });
+    const { KS_LIVE_PICTURE_FONT_DIR: _fonts, ...blind } = worker;
+    expect(configurationError(() => readWorkerConfig(blind)).problems).toEqual(['KS_LIVE_PICTURE_FONT_DIR: missing']);
+  });
+});
+
+describe('whether a world makes stories', () => {
+  const stories = {
+    KS_REASONING_PRODUCTION_ENABLED: '1',
+    KS_REASONING_STORY_REQUESTS_PER_DAY: '300',
+    KS_REASONING_STORY_TOKENS_PER_DAY: '6000000',
+    KS_LIVE_PICTURE_FONT_DIR: '/srv/fonts',
+  };
+  const api = (settings: Record<string, string>) =>
+    readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...settings }).makesStories;
+  const worker = (settings: Record<string, string>) =>
+    readWorkerConfig({ KS_WORLD: 'local', DATABASE_URL: secretUrl, ...settings }).makesStories;
+  const minimax = { KS_REASONING_PROVIDER: 'minimax', MINIMAX_API_KEY: 'sk-cp-fixture-not-a-credential' };
+
+  it('is known to the process that orders them and to the one that makes them', () => {
+    expect(api(stories)).toBe(true);
+    expect(worker({ ...stories, ...minimax })).toBe(true);
   });
 
-  it('refuses a world that does not serve live pictures, and a world where the switch is not on, whatever else is set', () => {
-    for (const world of ['stage', 'live'])
-      expect(
-        configurationError(() => readLivePictureMakeConfig({ ...env, KS_WORLD: world })).problems.length,
-      ).toBeGreaterThan(0);
-    expect(configurationError(() => readLivePictureMakeConfig({ ...env, KS_WORLD: 'stage' })).problems).toContain(
-      'KS_WORLD: live_pictures_refused_in_this_world',
-    );
-    expect(configurationError(() => readLivePictureMakeConfig({ ...env, KS_WORLD: 'live' })).problems).toContain(
-      'KS_WORLD: operator_command_refused_in_this_world',
-    );
-    expect(readLivePictureMakeConfig({ ...env, KS_WORLD: 'ci' }).world).toBe('ci');
-    expect(readLivePictureMakeConfig({ ...env, KS_WORLD: 'local' }).world).toBe('local');
-    const { KS_LIVE_PICTURES_ENABLED: _on, ...off } = env;
-    expect(configurationError(() => readLivePictureMakeConfig(off)).problems).toEqual([
-      'KS_LIVE_PICTURES_ENABLED: not_enabled',
-    ]);
-    expect(
-      configurationError(() => readLivePictureMakeConfig({ ...env, KS_LIVE_PICTURES_ENABLED: '0' })).problems,
-    ).toEqual(['KS_LIVE_PICTURES_ENABLED: not_enabled']);
-  });
-
-  it('needs the frame folder', () => {
-    const { KS_LIVE_PICTURE_FRAME_DIR: _dir, ...without } = env;
-    expect(configurationError(() => readLivePictureMakeConfig(without)).problems).toEqual([
-      'KS_LIVE_PICTURE_FRAME_DIR: missing',
-    ]);
+  it('is no without any one of its settings, so that nobody waits for a Scroll that is never made', () => {
+    for (const name of Object.keys(stories))
+      expect(api(Object.fromEntries(Object.entries(stories).filter(([key]) => key !== name))), name).toBe(false);
+    expect(api({})).toBe(false);
+    // Production is on and there is no budget for stories: the settings of dev before a budget is given.
+    expect(worker({ KS_REASONING_PRODUCTION_ENABLED: '1', ...minimax })).toBe(false);
+    expect(worker({})).toBe(false);
   });
 });
 

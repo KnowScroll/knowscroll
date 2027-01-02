@@ -14,11 +14,8 @@ import {
   FIND_ASSET_FOR_ACTION,
   FIND_OPENABLE_ASSET,
   RENDER_SCROLL,
-  READ_REVISION_TOPICS,
   CHECK_ASSET_AUDIENCE,
   type CheckAssetAudience,
-  type ReadLivePictures,
-  type ReadRevisionTopics,
   type FindAssetForAction,
   type FindOpenableAsset,
   type RenderScroll,
@@ -106,18 +103,13 @@ export interface ExperienceDependencyTokens {
 /**
  * Reusable outer wiring (blueprint §22): Nest factory providers that build experience's commands
  * and queries from concrete adapters. Needs content's providers (`FIND_ASSET_FOR_ACTION`,
- * `FIND_OPENABLE_ASSET`, `RENDER_SCROLL`, `READ_REVISION_TOPICS`, `CHECK_ASSET_AUDIENCE`) in the same composition root. Only the apps' composition
+ * `FIND_OPENABLE_ASSET`, `RENDER_SCROLL`, `CHECK_ASSET_AUDIENCE`) in the same composition root. Only the apps' composition
  * roots import this file.
  */
 export function experienceProviders(
   tokens: ExperienceDependencyTokens,
   options: {
     readonly recordingEffects?: symbol;
-    /**
-     * The token of the world's `ReadLivePictures` (#895, D-480), given only by a composition root that serves live code programs
-     * (`KS_LIVE_PICTURES_ENABLED`, dev only). It may resolve to `undefined` (the switch is off): then nothing is read or sent.
-     */
-    readonly livePictures?: symbol;
   } = {},
 ) {
   return [
@@ -278,26 +270,12 @@ export function experienceProviders(
     },
     {
       provide: READ_EXPOSURE_DOCUMENT,
-      inject: [
-        tokens.database,
-        RENDER_SCROLL,
-        READ_REVISION_TOPICS,
-        CHECK_ASSET_AUDIENCE,
-        ...(options.livePictures === undefined ? [] : [options.livePictures]),
-      ],
-      useFactory: (
-        db: Kysely<Database>,
-        renderScroll: RenderScroll,
-        readTopics: ReadRevisionTopics,
-        audience: CheckAssetAudience,
-        readLivePictures?: ReadLivePictures,
-      ) =>
+      inject: [tokens.database, RENDER_SCROLL, CHECK_ASSET_AUDIENCE],
+      useFactory: (db: Kysely<Database>, renderScroll: RenderScroll, audience: CheckAssetAudience) =>
         makeReadExposureDocument({
           readExposure: makeReadExposureForDocument(db),
           renderScroll,
-          readTopics,
           audienceHolds: holdsOne(audience),
-          ...(readLivePictures === undefined ? {} : { readLivePictures }),
         }),
     },
   ];
@@ -374,4 +352,3 @@ export { makeNavigateEncounter, makeActivateOffer } from '../application/navigat
 export type { NavigationPorts, StoredOffer } from '../application/navigation-ports.js';
 
 export { hasActivatedExposure, readVisitedAssets } from './visited-assets.js';
-export { experienceOldScrollRemoval } from './old-scroll-removal.js';

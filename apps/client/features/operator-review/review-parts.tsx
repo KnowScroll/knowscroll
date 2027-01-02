@@ -3,7 +3,9 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import type { ReviewShow } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing, status } from '@knowscroll/design-tokens';
 import { Banner, Button, Text, useTypeStyle } from '@knowscroll/ui';
-import { findingChips, findingsOf, type FindingTone } from './review-copy';
+import { pictureChipOf } from './picture-findings';
+import type { FindingTone } from './finding';
+import { coverageChip, findingsOf } from './review-copy';
 import type { SourcedPart, SourcesIndex } from './review-sources';
 
 /** The longest reason the gate keeps (`MAX_REJECT_REASON_CHARS`). */
@@ -31,10 +33,7 @@ export function ReviewChip({
 
 const toneMark: Record<FindingTone, string> = { ok: 'OK', note: 'NOTE', attention: 'READ' };
 
-/**
- * What the checks and the revision's facts say, at the top of the page in plain words: the answer check, the support check,
- * coverage and topic, then, below, the sentences the support check could not clear. Folded to a line of chips while reading.
- */
+/** What the revision's facts say, at the top of the page in plain words. Folded to a chip while reading. */
 export function FindingsPanel({
   review,
   expanded,
@@ -46,17 +45,17 @@ export function FindingsPanel({
   readonly onToggle?: (() => void) | undefined;
 }) {
   const findings = findingsOf(review);
-  const attention = review.supportCheck?.attention ?? [];
+  const chips = [coverageChip(review.coverage), pictureChipOf(review)];
   return (
     <View style={styles.panel} testID="review-findings">
       <View style={styles.panelHead}>
         <Text variant="label" color={content.ink2} heading={2}>
-          What the checks say
+          What to know first
         </Text>
         {onToggle === undefined ? null : (
           <Button
             label={expanded ? 'Fold' : 'Unfold'}
-            accessibilityLabel={expanded ? 'Fold the checks' : 'Unfold the checks'}
+            accessibilityLabel={expanded ? 'Fold the facts' : 'Unfold the facts'}
             size="sm"
             variant="ghost"
             toggled={expanded}
@@ -75,32 +74,11 @@ export function FindingsPanel({
               </Text>
             </View>
           ))}
-          {attention.length === 0 ? null : (
-            <View style={styles.sentences} testID="review-sentences">
-              <Text variant="metaS" color={content.ink2}>
-                Sentences to read first
-              </Text>
-              {attention.map((sentence) => (
-                <View key={sentence.n} style={styles.sentence}>
-                  <Text variant="notice">
-                    {sentence.text}
-                    {sentence.problem === null ? '' : ` — ${sentence.problem}`}
-                  </Text>
-                  <Text variant="meta" color={content.ink2}>
-                    {`${sentence.outcome === 'unsupported' ? 'Unsupported' : 'Unclear'} · ${sentence.field} · ${sentence.partId}`}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-          <Text variant="meta" color={content.ink2}>
-            The checks are a model’s opinion. They inform the read and decide nothing: releasing is your call.
-          </Text>
         </>
       ) : (
         <View style={styles.chips}>
-          {findingChips(review).map((chip) => (
-            <ReviewChip key={chip.text} text={chip.text} tone={chip.tone} />
+          {chips.map(({ text, tone }) => (
+            <ReviewChip key={text} text={text} tone={tone} />
           ))}
         </View>
       )}
@@ -127,7 +105,7 @@ function PassageBlock({ part }: { readonly part: SourcedPart }) {
   );
 }
 
-/** The sources that go under one beat of the essay (its own, and its asides'). */
+/** The sources that go under one paragraph. */
 export function SourcesUnder({ parts }: { readonly parts: readonly SourcedPart[] }) {
   if (parts.length === 0) return null;
   return (
@@ -139,7 +117,7 @@ export function SourcesUnder({ parts }: { readonly parts: readonly SourcedPart[]
   );
 }
 
-/** The sources of the parts no beat carries (a picture, the end summary), at the end of the essay. */
+/** The sources of the parts that no paragraph is, at the end. */
 export function SourcesAtEnd({ sources }: { readonly sources: SourcesIndex }) {
   if (sources.rest.length === 0) return null;
   return (
@@ -162,7 +140,7 @@ export type DecisionState =
   | { readonly step: 'failed' };
 
 /**
- * Release and Reject at the end of the essay. Each asks for a confirmation in the page, never in a browser dialog; Reject asks for
+ * Release and Reject at the end of the Scroll. Each asks for a confirmation in the page, never in a browser dialog; Reject asks for
  * the reason the gate keeps. A refusal and a failure are said in words, and the buttons stay, so nothing is sent twice by a press
  * that seemed to do nothing.
  */
@@ -170,7 +148,6 @@ export function DecisionPanel({
   title,
   revision,
   coverage,
-  documentVersion,
   state,
   onState,
   onRelease,
@@ -180,7 +157,6 @@ export function DecisionPanel({
   readonly title: string;
   readonly revision: number;
   readonly coverage: ReviewShow['coverage'];
-  readonly documentVersion: 'v2' | 'v3';
   readonly state: DecisionState;
   readonly onState: (next: DecisionState) => void;
   readonly onRelease: () => void;
@@ -199,7 +175,7 @@ export function DecisionPanel({
       <Text variant="bodyS" color={content.ink2}>
         {`Release serves revision ${String(revision)} of “${title}” to readers from now on. Reject keeps it out for good and frees the recipe’s next take.`}
       </Text>
-      {documentVersion === 'v3' && coverage === 'unmapped' ? (
+      {coverage === 'unmapped' ? (
         <Banner
           kind="info"
           lead="Coverage is not mapped."
@@ -330,13 +306,6 @@ const styles = StyleSheet.create({
   finding: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
   findingText: { flexShrink: 1, flexGrow: 1, flexBasis: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  sentences: { gap: spacing[2] },
-  sentence: {
-    gap: spacing[1],
-    paddingLeft: spacing[3],
-    borderLeftWidth: borderWidth.regular,
-    borderLeftColor: status.danger.edge,
-  },
   sources: { gap: spacing[2], marginTop: spacing[2] },
   cited: {
     gap: spacing[2],

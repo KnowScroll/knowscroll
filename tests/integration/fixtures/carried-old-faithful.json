@@ -1,0 +1,2645 @@
+{
+  "schemaVersion": "carried-story.v1",
+  "recipe": { "key": "gen-old-faithful-0000000000000001", "version": "scroll-production-v4.v1" },
+  "finished": {
+    "told": {
+      "plan": {
+        "follow": "Old Faithful",
+        "wants": "to build enough pressure to send hot water and steam up through its vent",
+        "stake": "without the pressure release, its repeating eruption cycle would stop",
+        "beats": [
+          {
+            "link": "open",
+            "what": "Surface water gradually seeps down through the ground beneath Yellowstone toward hot rock.",
+            "see": "A cutaway mountain showing water moving down through cracks beneath Old Faithful.",
+            "cites": ["e32", "e24"]
+          },
+          {
+            "link": "so",
+            "what": "The water reaches the heated rock and gathers in a reservoir connected to a narrow underground channel.",
+            "see": "Old Faithful's cone above a deep underground pool joined to a narrow vent.",
+            "cites": ["e29", "e30"]
+          },
+          {
+            "link": "but",
+            "what": "The channel is too constricted for the water to rise freely, so pressure builds inside the geyser.",
+            "see": "A narrow underground passage holding back a column of water.",
+            "cites": ["e32", "e30"]
+          },
+          {
+            "link": "so",
+            "what": "Cooler water at the top presses down on the hotter water below like a lid, trapping the deeper water as superheated liquid.",
+            "see": "A cutaway geyser with a cool layer pressing on darker, hotter water.",
+            "cites": ["e33"]
+          },
+          {
+            "link": "so",
+            "what": "Boiling begins near the bottom, and steam bubbles rise through the hot water toward the constricted top.",
+            "see": "Small bubbles rising through a dark underground column of water.",
+            "cites": ["e34"]
+          },
+          {
+            "link": "but",
+            "what": "When the bubbles burst at the top, some water splashes out, reducing the weight and pressure of the column.",
+            "see": "Bubbles bursting at a narrow vent while a little water spills over it.",
+            "cites": ["e34"]
+          },
+          {
+            "link": "so",
+            "what": "The sudden pressure drop makes the superheated water flash into steam, throwing a tall eruption through the vent.",
+            "see": "A boiling column of water and steam rising high above Old Faithful.",
+            "cites": ["e34", "e36"]
+          },
+          {
+            "link": "but",
+            "what": "The remaining water cools below boiling, so the eruption finally ends.",
+            "see": "Old Faithful's tall water column shrinking to a low, steaming vent.",
+            "cites": ["e35"]
+          },
+          {
+            "link": "so",
+            "what": "Heated groundwater begins seeping back into the reservoir, and the cycle starts again.",
+            "see": "Water moving down through Old Faithful's underground plumbing toward the reservoir.",
+            "cites": ["e35"]
+          }
+        ],
+        "inside": {
+          "beat": 6,
+          "steps": [
+            { "text": "surface water seeps down through cracks toward hot rock", "cites": ["e32", "e24"] },
+            { "text": "a narrow channel traps steam while cooler water presses down", "cites": ["e33", "e32"] },
+            {
+              "text": "bubbles burst at the top, and the lighter column lets superheated water flash to steam",
+              "cites": ["e34"]
+            }
+          ]
+        },
+        "thread": {
+          "object": "Old Faithful's water",
+          "opens": "It seeps down through cracks toward hot rock.",
+          "closes": "It sinks back underground after the eruption.",
+          "cites": ["e32", "e35"]
+        },
+        "lastLine": "After the last drops fall, Old Faithful's water sinks.",
+        "quote": null
+      },
+      "story": {
+        "title": "The Water Beneath Old Faithful",
+        "dek": "Beneath Old Faithful’s cone, water works its way down toward hot rock, where pressure begins to build.",
+        "paragraphs": [
+          {
+            "text": "At Yellowstone National Park, Old Faithful sends hot water and steam above its cone in a steady jet.",
+            "strong": ["steady jet"],
+            "cites": ["e36"],
+            "see": "Hot water and steam rise above Old Faithful’s cone at Yellowstone National Park."
+          },
+          {
+            "text": "Water on the ground works its way down through the earth. It keeps going until it reaches rock heated by magma.",
+            "strong": ["heated by magma"],
+            "cites": ["e32", "e24"],
+            "see": "A cutaway shows water moving down toward heated rock beneath Old Faithful."
+          },
+          {
+            "text": "That water fills a pool deep underground. A narrow channel leads from the pool to the vent above.",
+            "strong": ["narrow channel"],
+            "cites": ["e30", "e29"],
+            "see": "An underground reservoir connects to a narrow channel beneath Old Faithful’s cone."
+          },
+          {
+            "text": "A tight spot pinches the channel above the full pool. Hot rock warms the water, but it does not boil.",
+            "strong": ["tight spot", "does not boil"],
+            "cites": ["e30", "e33"],
+            "see": "A tight underground passage narrows around Old Faithful’s heated reservoir."
+          },
+          {
+            "text": "A pale cool layer rests across the top of the deeper water beneath the tight waist. Beneath it, the water grows hotter but stays liquid.",
+            "strong": ["pale cool layer", "stays liquid"],
+            "cites": ["e33"],
+            "see": "Cool water lies above hotter water in Old Faithful’s narrow underground column."
+          },
+          {
+            "text": "At the bottom, the water reaches the point where it begins to boil. Steam bubbles rise through the hot water to the top.",
+            "strong": ["begins to boil"],
+            "cites": ["e34"],
+            "see": "Small bubbles rise through hot water inside Old Faithful’s underground column."
+          },
+          {
+            "text": "At the top, the bubbles burst and some water splashes over the vent. The column weighs less, so the pressure on the water below falls.",
+            "strong": ["pressure on the water below falls"],
+            "cites": ["e34"],
+            "see": "Bubbles burst at a narrow vent while some water splashes over it."
+          },
+          {
+            "text": "With the pressure released, the hot water changes suddenly into steam. The hot water and froth boil violently through the column.",
+            "strong": ["changes suddenly into steam"],
+            "cites": ["e34"],
+            "see": "A boiling column of hot water and froth fills Old Faithful’s underground passage."
+          },
+          {
+            "text": "The water left inside cools below boiling. Then Old Faithful stops.",
+            "strong": ["cools below boiling"],
+            "cites": ["e35"],
+            "see": "Old Faithful’s cone sits above a vent with no water shooting from it."
+          },
+          {
+            "text": "Heated water seeps back into the underground pool. The cycle starts over, with Old Faithful’s water sinking beneath the ground again.",
+            "strong": ["water sinking beneath the ground"],
+            "cites": ["e35", "e32"],
+            "see": "A cutaway shows heated water moving back into Old Faithful’s underground reservoir."
+          }
+        ],
+        "questions": [
+          "How does surface water reach Old Faithful’s underground reservoir?",
+          "What lowers the pressure inside the geyser and starts the eruption?",
+          "What happens to the water after an eruption ends?"
+        ]
+      }
+    },
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "water",
+      "colour": "yellow",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "mountains",
+          "light": "day",
+          "weather": "clear",
+          "moon": "crescent",
+          "things": {
+            "cone": { "is": "mountain", "look": "volcano" },
+            "water": { "is": "water-jet", "look": "geyser", "state": "spouting" }
+          },
+          "beats": [{ "shot": "alone", "main": "water", "p": "p1", "label": { "on": "water", "text": "Old Faithful" } }]
+        },
+        {
+          "kind": "sketch",
+          "sheet": "flesh",
+          "words": "a cutaway through Old Faithful's cone and the ground beneath it, with a wide pool at the bottom, a narrow channel rising to the vent, and hot rock below the pool",
+          "thread": true,
+          "beats": [
+            {
+              "p": "p2",
+              "shows": "The ground is cut open from the side beneath Old Faithful's cone. At the bottom is a wide pool below cracked rock, with a narrow vertical channel rising from it to the vent; hot rock lies under the pool. Small drops of water move down through the cracks toward the hot rock."
+            },
+            {
+              "p": "p3",
+              "shows": "The wide pool at the bottom is now full of water. The narrow channel leads directly from the full pool up through the rock to the vent in the cone."
+            },
+            {
+              "p": "p4",
+              "shows": "A tight waist narrows the channel just above the full pool. Heat marks show in the rock below the pool, and the water there grows warm without boiling."
+            },
+            {
+              "p": "p5",
+              "shows": "A pale cool layer lies across the top of the deeper water beneath the tight waist. Below it the water is hotter but still liquid, held down by the cool layer above."
+            },
+            {
+              "p": "p6",
+              "shows": "At the bottom of the pool the hot water begins to boil. Small bubbles form and rise through the deeper water, then crowd into the narrow channel toward the vent."
+            },
+            {
+              "p": "p7",
+              "shows": "The bubbles reach the narrow vent at the top and burst there. Some water splashes over the vent and falls outside, while the hot water below is left with less weight on it."
+            },
+            {
+              "p": "p8",
+              "shows": "The narrow channel is now packed with boiling water and white froth from the pool to the vent. The froth and bubbles surge upward and burst at the opening."
+            }
+          ],
+          "drawing": {
+            "marks": [
+              {
+                "ink": "fill",
+                "tone": "sand",
+                "courses": [
+                  [
+                    [
+                      32, 206, 124, 194, 224, 204, 332, 192, 396, 206, 440, 198, 488, 206, 632, 194, 792, 204, 792, 680,
+                      32, 680, 32, 206
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  [
+                    [
+                      32, 206, 124, 194, 224, 204, 332, 192, 396, 206, 440, 198, 488, 206, 632, 194, 792, 204, 792, 680,
+                      32, 680, 32, 206
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "sand",
+                "courses": [[[370, 210, 528, 80, 514, 120, 578, 120, 564, 80, 730, 210, 370, 210]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [[[370, 210, 528, 80, 514, 120, 578, 120, 564, 80, 730, 210, 370, 210]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[32, 274, 108, 258, 186, 278, 260, 266, 302, 290, 302, 316, 218, 302, 140, 322, 32, 306, 32, 274]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[32, 274, 108, 258, 186, 278, 260, 266, 302, 290, 302, 316, 218, 302, 140, 322, 32, 306, 32, 274]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[578, 252, 660, 236, 730, 258, 792, 248, 792, 298, 730, 290, 658, 314, 578, 290, 578, 252]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[578, 252, 660, 236, 730, 258, 792, 248, 792, 298, 730, 290, 658, 314, 578, 290, 578, 252]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[32, 356, 96, 340, 182, 362, 264, 348, 304, 374, 304, 398, 210, 386, 114, 408, 32, 390, 32, 356]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[32, 356, 96, 340, 182, 362, 264, 348, 304, 374, 304, 398, 210, 386, 114, 408, 32, 390, 32, 356]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[578, 340, 658, 328, 722, 352, 792, 336, 792, 386, 714, 376, 644, 398, 578, 378, 578, 340]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[578, 340, 658, 328, 722, 352, 792, 336, 792, 386, 714, 376, 644, 398, 578, 378, 578, 340]],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "sand",
+                "courses": [[[408, 198, 480, 126, 462, 172, 436, 202, 408, 198]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "fill",
+                "tone": "sand",
+                "courses": [[[652, 200, 588, 128, 608, 176, 620, 202, 652, 200]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "fill",
+                "tone": "rust",
+                "courses": [
+                  [
+                    [
+                      32, 614, 108, 602, 188, 616, 264, 602, 356, 614, 450, 600, 540, 614, 638, 602, 730, 616, 792, 606,
+                      792, 680, 32, 680, 32, 614
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  [
+                    [
+                      32, 614, 108, 602, 188, 616, 264, 602, 356, 614, 450, 600, 540, 614, 638, 602, 730, 616, 792, 606,
+                      792, 680, 32, 680, 32, 614
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  [
+                    [64, 632, 116, 620, 148, 642, 206, 626],
+                    [284, 634, 332, 616, 380, 640, 436, 624],
+                    [570, 632, 620, 616, 666, 638, 750, 622]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  [
+                    [
+                      124, 484, 212, 472, 314, 480, 420, 470, 518, 478, 652, 472, 636, 600, 524, 610, 404, 602, 282,
+                      612, 156, 602, 124, 484
+                    ]
+                  ],
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  [
+                    [
+                      124, 484, 212, 472, 314, 480, 420, 470, 518, 478, 652, 472, 636, 600, 524, 610, 404, 602, 282,
+                      612, 156, 602, 124, 484
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  [
+                    [
+                      124, 484, 212, 472, 314, 480, 420, 470, 518, 478, 652, 472, 636, 600, 524, 610, 404, 602, 282,
+                      612, 156, 602, 124, 484
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  [
+                    [
+                      494, 484, 494, 432, 504, 412, 504, 374, 494, 374, 494, 124, 586, 124, 586, 374, 576, 374, 576,
+                      412, 586, 432, 586, 484, 494, 484
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [
+                    [
+                      494, 484, 494, 432, 504, 412, 504, 374, 494, 374, 494, 124, 586, 124, 586, 374, 576, 374, 576,
+                      412, 586, 432, 586, 484, 494, 484
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  [
+                    [
+                      514, 484, 514, 434, 524, 416, 524, 404, 528, 404, 528, 376, 516, 376, 516, 124, 564, 124, 564,
+                      376, 552, 376, 552, 404, 556, 404, 556, 416, 566, 434, 566, 484, 514, 484
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [
+                    [
+                      514, 484, 514, 434, 524, 416, 524, 404, 528, 404, 528, 376, 516, 376, 516, 124, 564, 124, 564,
+                      376, 552, 376, 552, 404, 556, 404, 556, 416, 566, 434, 566, 484, 514, 484
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  [
+                    [
+                      516, 484, 516, 434, 526, 416, 526, 404, 530, 404, 530, 376, 518, 376, 518, 126, 562, 126, 562,
+                      376, 550, 376, 550, 404, 554, 404, 554, 416, 564, 434, 564, 484, 516, 484
+                    ]
+                  ],
+                  null,
+                  null,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  null,
+                  [
+                    [
+                      516, 484, 516, 434, 526, 416, 526, 404, 530, 404, 530, 376, 518, 376, 518, 126, 562, 126, 562,
+                      376, 550, 376, 550, 404, 554, 404, 554, 416, 564, 434, 564, 484, 516, 484
+                    ]
+                  ],
+                  null,
+                  null,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [[[154, 210, 166, 264, 152, 314, 168, 362, 158, 420, 166, 470]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [[[254, 208, 238, 264, 256, 314, 242, 368, 252, 420, 244, 468]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [null, null, [[190, 590, 190, 560]], 2, 2, 2, 2]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [null, null, [[248, 602, 264, 570]], 2, 2, 2, 2]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [null, null, [[388, 592, 388, 564]], 2, 2, 2, 2]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [null, null, [[436, 598, 422, 572]], 2, 2, 2, 2]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [null, null, [[596, 594, 610, 566]], 2, 2, 2, 2]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [null, null, [[648, 592, 640, 562]], 2, 2, 2, 2]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      228, 564, 227, 571, 223, 577, 215, 583, 208, 584, 201, 583, 193, 577, 189, 571, 188, 564, 189,
+                      557, 195, 549, 201, 545, 208, 544, 215, 545, 223, 551, 227, 557, 228, 564
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      228, 564, 227, 571, 223, 577, 215, 583, 208, 584, 201, 583, 193, 577, 189, 571, 188, 564, 189,
+                      557, 195, 549, 201, 545, 208, 544, 215, 545, 223, 551, 227, 557, 228, 564
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      322, 544, 321, 551, 317, 557, 309, 563, 302, 564, 295, 563, 287, 557, 283, 551, 282, 544, 285,
+                      534, 289, 529, 295, 525, 302, 524, 309, 525, 317, 531, 321, 537, 322, 544
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      322, 544, 321, 551, 317, 557, 309, 563, 302, 564, 295, 563, 287, 557, 283, 551, 282, 544, 285,
+                      534, 289, 529, 295, 525, 302, 524, 309, 525, 317, 531, 321, 537, 322, 544
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      428, 548, 427, 555, 423, 561, 415, 567, 408, 568, 401, 567, 393, 561, 389, 555, 388, 548, 391,
+                      538, 395, 533, 401, 529, 408, 528, 415, 529, 423, 535, 427, 541, 428, 548
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      428, 548, 427, 555, 423, 561, 415, 567, 408, 568, 401, 567, 393, 561, 389, 555, 388, 548, 391,
+                      538, 395, 533, 401, 529, 408, 528, 415, 529, 423, 535, 427, 541, 428, 548
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      508, 504, 507, 511, 503, 517, 495, 523, 488, 524, 481, 523, 473, 517, 469, 511, 468, 504, 469,
+                      497, 473, 491, 478, 487, 488, 484, 495, 485, 501, 489, 505, 494, 508, 504
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      508, 504, 507, 511, 503, 517, 495, 523, 488, 524, 481, 523, 473, 517, 469, 511, 468, 504, 469,
+                      497, 473, 491, 478, 487, 488, 484, 495, 485, 501, 489, 505, 494, 508, 504
+                    ]
+                  ],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 432, 557, 438, 552, 446, 546, 449, 540, 450, 534, 449, 528, 446, 523, 438, 522, 432, 523,
+                      426, 528, 418, 534, 415, 540, 414, 546, 415, 552, 418, 557, 426, 558, 432
+                    ]
+                  ],
+                  [
+                    [
+                      560, 390, 559, 397, 553, 405, 547, 409, 540, 410, 533, 409, 527, 405, 521, 397, 520, 390, 521,
+                      383, 527, 375, 533, 371, 540, 370, 547, 371, 553, 375, 559, 383, 560, 390
+                    ]
+                  ],
+                  [
+                    [
+                      560, 440, 559, 447, 553, 455, 547, 459, 540, 460, 533, 459, 527, 455, 521, 447, 520, 440, 521,
+                      433, 527, 425, 533, 421, 540, 420, 547, 421, 553, 425, 559, 433, 560, 440
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 432, 557, 438, 552, 446, 546, 449, 540, 450, 534, 449, 528, 446, 523, 438, 522, 432, 523,
+                      426, 528, 418, 534, 415, 540, 414, 546, 415, 552, 418, 557, 426, 558, 432
+                    ]
+                  ],
+                  [
+                    [
+                      560, 390, 559, 397, 553, 405, 547, 409, 540, 410, 533, 409, 527, 405, 521, 397, 520, 390, 521,
+                      383, 527, 375, 533, 371, 540, 370, 547, 371, 553, 375, 559, 383, 560, 390
+                    ]
+                  ],
+                  [
+                    [
+                      560, 440, 559, 447, 553, 455, 547, 459, 540, 460, 533, 459, 527, 455, 521, 447, 520, 440, 521,
+                      433, 527, 425, 533, 421, 540, 420, 547, 421, 553, 425, 559, 433, 560, 440
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 346, 557, 352, 552, 360, 546, 363, 540, 364, 534, 363, 528, 360, 523, 352, 522, 346, 523,
+                      340, 528, 332, 534, 329, 540, 328, 546, 329, 552, 332, 557, 340, 558, 346
+                    ]
+                  ],
+                  null,
+                  [
+                    [
+                      560, 374, 559, 381, 553, 389, 547, 393, 540, 394, 533, 393, 527, 389, 521, 381, 520, 374, 521,
+                      367, 527, 359, 533, 355, 540, 354, 547, 355, 553, 359, 559, 367, 560, 374
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 346, 557, 352, 552, 360, 546, 363, 540, 364, 534, 363, 528, 360, 523, 352, 522, 346, 523,
+                      340, 528, 332, 534, 329, 540, 328, 546, 329, 552, 332, 557, 340, 558, 346
+                    ]
+                  ],
+                  null,
+                  [
+                    [
+                      560, 374, 559, 381, 553, 389, 547, 393, 540, 394, 533, 393, 527, 389, 521, 381, 520, 374, 521,
+                      367, 527, 359, 533, 355, 540, 354, 547, 355, 553, 359, 559, 367, 560, 374
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 256, 557, 262, 552, 270, 546, 273, 540, 274, 534, 273, 528, 270, 523, 262, 522, 256, 523,
+                      250, 528, 242, 534, 239, 540, 238, 546, 239, 552, 242, 557, 250, 558, 256
+                    ]
+                  ],
+                  [
+                    [
+                      560, 286, 559, 293, 553, 301, 547, 305, 540, 306, 533, 305, 527, 301, 521, 293, 520, 286, 521,
+                      279, 527, 271, 533, 267, 540, 266, 547, 267, 553, 271, 559, 279, 560, 286
+                    ]
+                  ],
+                  [
+                    [
+                      560, 306, 559, 313, 553, 321, 547, 325, 540, 326, 533, 325, 527, 321, 521, 313, 520, 306, 521,
+                      299, 527, 291, 533, 287, 540, 286, 547, 287, 553, 291, 559, 299, 560, 306
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 256, 557, 262, 552, 270, 546, 273, 540, 274, 534, 273, 528, 270, 523, 262, 522, 256, 523,
+                      250, 528, 242, 534, 239, 540, 238, 546, 239, 552, 242, 557, 250, 558, 256
+                    ]
+                  ],
+                  [
+                    [
+                      560, 286, 559, 293, 553, 301, 547, 305, 540, 306, 533, 305, 527, 301, 521, 293, 520, 286, 521,
+                      279, 527, 271, 533, 267, 540, 266, 547, 267, 553, 271, 559, 279, 560, 286
+                    ]
+                  ],
+                  [
+                    [
+                      560, 306, 559, 313, 553, 321, 547, 325, 540, 326, 533, 325, 527, 321, 521, 313, 520, 306, 521,
+                      299, 527, 291, 533, 287, 540, 286, 547, 287, 553, 291, 559, 299, 560, 306
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 176, 557, 182, 552, 190, 546, 193, 540, 194, 534, 193, 528, 190, 523, 182, 522, 176, 523,
+                      170, 528, 162, 534, 159, 540, 158, 546, 159, 552, 162, 557, 170, 558, 176
+                    ]
+                  ],
+                  [
+                    [
+                      560, 198, 559, 205, 553, 213, 547, 217, 540, 218, 533, 217, 527, 213, 521, 205, 520, 198, 521,
+                      191, 527, 183, 533, 179, 540, 178, 547, 179, 553, 183, 559, 191, 560, 198
+                    ]
+                  ],
+                  [
+                    [
+                      560, 238, 559, 245, 553, 253, 547, 257, 540, 258, 533, 257, 527, 253, 521, 245, 520, 238, 521,
+                      231, 527, 223, 533, 219, 540, 218, 547, 219, 553, 223, 559, 231, 560, 238
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      558, 176, 557, 182, 552, 190, 546, 193, 540, 194, 534, 193, 528, 190, 523, 182, 522, 176, 523,
+                      170, 528, 162, 534, 159, 540, 158, 546, 159, 552, 162, 557, 170, 558, 176
+                    ]
+                  ],
+                  [
+                    [
+                      560, 198, 559, 205, 553, 213, 547, 217, 540, 218, 533, 217, 527, 213, 521, 205, 520, 198, 521,
+                      191, 527, 183, 533, 179, 540, 178, 547, 179, 553, 183, 559, 191, 560, 198
+                    ]
+                  ],
+                  [
+                    [
+                      560, 238, 559, 245, 553, 253, 547, 257, 540, 258, 533, 257, 527, 253, 521, 245, 520, 238, 521,
+                      231, 527, 223, 533, 219, 540, 218, 547, 219, 553, 223, 559, 231, 560, 238
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      560, 174, 559, 181, 553, 189, 547, 193, 540, 194, 533, 193, 527, 189, 521, 181, 520, 174, 521,
+                      167, 527, 159, 533, 155, 540, 154, 547, 155, 553, 159, 559, 167, 560, 174
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [[510, 116, 492, 90, 520, 96, 540, 68, 552, 98, 584, 84, 574, 120, 510, 116]],
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [[510, 116, 492, 90, 520, 96, 540, 68, 552, 98, 584, 84, 574, 120, 510, 116]],
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      629, 123, 633, 133, 632, 149, 627, 158, 620, 163, 611, 165, 602, 164, 597, 161, 589, 155, 583,
+                      145, 579, 135, 580, 119, 585, 110, 592, 105, 601, 103, 605, 103, 615, 107, 623, 113, 629, 123
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      629, 123, 633, 133, 632, 149, 627, 158, 620, 163, 611, 165, 602, 164, 597, 161, 589, 155, 583,
+                      145, 579, 135, 580, 119, 585, 110, 592, 105, 601, 103, 605, 103, 610, 104, 615, 107, 623, 113,
+                      629, 123
+                    ]
+                  ],
+                  [
+                    [
+                      560, 174, 559, 181, 553, 189, 547, 193, 540, 194, 533, 193, 527, 189, 525, 187, 521, 181, 520,
+                      174, 521, 167, 527, 159, 533, 155, 540, 154, 547, 155, 550, 157, 553, 159, 555, 161, 559, 167,
+                      560, 174
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      560, 130, 559, 137, 553, 145, 547, 149, 540, 150, 533, 149, 527, 145, 521, 137, 520, 130, 521,
+                      123, 527, 115, 533, 111, 540, 110, 547, 111, 553, 115, 559, 123, 560, 130
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      560, 130, 559, 137, 553, 145, 547, 149, 540, 150, 533, 149, 527, 145, 521, 137, 520, 130, 521,
+                      123, 527, 115, 533, 111, 540, 110, 547, 111, 553, 115, 559, 123, 560, 130
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      546, 404, 545, 410, 540, 418, 534, 421, 528, 422, 522, 421, 516, 418, 511, 410, 510, 404, 511,
+                      398, 516, 390, 522, 387, 528, 386, 534, 387, 540, 390, 545, 398, 546, 404
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      546, 404, 545, 410, 540, 418, 534, 421, 528, 422, 522, 421, 516, 418, 511, 410, 510, 404, 511,
+                      398, 516, 390, 522, 387, 528, 386, 534, 387, 540, 390, 545, 398, 546, 404
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      570, 332, 569, 338, 564, 346, 558, 349, 552, 350, 546, 349, 540, 346, 535, 338, 534, 332, 535,
+                      326, 540, 318, 546, 315, 552, 314, 558, 315, 564, 318, 569, 326, 570, 332
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      570, 332, 569, 338, 564, 346, 558, 349, 552, 350, 546, 349, 540, 346, 535, 338, 534, 332, 535,
+                      326, 540, 318, 546, 315, 552, 314, 558, 315, 564, 318, 569, 326, 570, 332
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      662, 158, 665, 167, 665, 177, 662, 185, 654, 193, 646, 195, 638, 193, 627, 185, 622, 178, 619,
+                      169, 619, 159, 624, 148, 630, 143, 638, 141, 646, 143, 657, 151, 662, 158
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      662, 158, 665, 167, 665, 177, 662, 185, 654, 193, 646, 195, 638, 193, 627, 185, 622, 178, 619,
+                      169, 619, 159, 624, 148, 630, 143, 638, 141, 646, 143, 657, 151, 662, 158
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      698, 195, 701, 208, 700, 216, 696, 222, 691, 227, 684, 228, 677, 227, 670, 223, 662, 213, 659,
+                      200, 660, 192, 664, 186, 669, 181, 676, 180, 683, 181, 690, 185, 698, 195
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      698, 195, 701, 208, 700, 216, 696, 222, 691, 227, 684, 228, 677, 227, 670, 223, 662, 213, 659,
+                      200, 660, 192, 664, 186, 669, 181, 676, 180, 683, 181, 690, 185, 698, 195
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      630, 216, 633, 227, 632, 234, 629, 240, 624, 244, 614, 245, 608, 243, 602, 238, 598, 232, 595,
+                      221, 596, 214, 599, 208, 604, 204, 610, 202, 620, 205, 626, 210, 630, 216
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      630, 216, 633, 227, 632, 234, 629, 240, 624, 244, 614, 245, 608, 243, 602, 238, 598, 232, 595,
+                      221, 596, 214, 599, 208, 604, 204, 610, 202, 620, 205, 626, 210, 630, 216
+                    ]
+                  ],
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  [[228, 610, 248, 610, 248, 576, 260, 576, 238, 554, 216, 576, 228, 576, 228, 610]],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  [[144, 478, 264, 470, 380, 478, 514, 472, 514, 502, 392, 508, 264, 502, 150, 508, 144, 478]],
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  [[144, 478, 264, 470, 380, 478, 514, 472, 514, 502, 392, 508, 264, 502, 150, 508, 144, 478]],
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [null, null, null, [[566, 474, 652, 470, 638, 504, 566, 506, 566, 474]], null, null, null]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [null, null, null, [[566, 474, 652, 470, 638, 504, 566, 506, 566, 474]], null, null, null]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  [[286, 500, 318, 500, 318, 532, 336, 532, 302, 562, 268, 532, 286, 532, 286, 500]],
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  [[424, 500, 456, 500, 456, 532, 474, 532, 440, 562, 406, 532, 424, 532, 424, 500]],
+                  [[438, 596, 458, 596, 458, 562, 470, 562, 448, 540, 426, 562, 438, 562, 438, 596]],
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "rust",
+                "width": 4,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  [
+                    [210, 542, 224, 516],
+                    [376, 558, 376, 528],
+                    [606, 538, 620, 514]
+                  ],
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  null,
+                  null,
+                  [[464, 384, 476, 384, 476, 366, 506, 398, 476, 430, 476, 412, 464, 412, 464, 384]],
+                  null,
+                  null,
+                  [[524, 450, 556, 450, 556, 448, 574, 448, 540, 478, 506, 448, 524, 448, 524, 450]],
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  null,
+                  null,
+                  [[616, 384, 604, 384, 604, 366, 574, 398, 604, 430, 604, 412, 616, 412, 616, 384]],
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  null,
+                  null,
+                  [[524, 402, 556, 402, 556, 448, 574, 448, 540, 478, 506, 448, 524, 448, 524, 402]],
+                  null,
+                  null,
+                  null,
+                  [[530, 568, 550, 568, 550, 474, 562, 474, 540, 452, 518, 474, 530, 474, 530, 568]]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [[530, 426, 550, 426, 550, 340, 562, 340, 540, 318, 518, 340, 530, 340, 530, 426]]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      516, 122, 509, 116, 504, 109, 502, 103, 503, 90, 505, 84, 515, 75, 528, 70, 520, 59, 519, 54, 520,
+                      47, 525, 42, 529, 42, 540, 44, 545, 42, 556, 41, 566, 44, 570, 47, 574, 55, 574, 66, 586, 73, 589,
+                      77, 589, 89, 587, 95, 578, 107, 564, 120, 516, 122
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      516, 122, 509, 116, 504, 109, 502, 103, 503, 90, 505, 84, 515, 75, 528, 70, 520, 59, 519, 54, 520,
+                      47, 525, 42, 529, 42, 540, 44, 545, 42, 556, 41, 566, 44, 570, 47, 574, 55, 574, 66, 586, 73, 589,
+                      77, 589, 89, 587, 95, 578, 107, 564, 120, 516, 122
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "dark",
+                "width": 3,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [534, 104, 540, 96, 544, 83, 542, 68, 538, 58],
+                    [554, 106, 559, 98, 564, 87, 564, 80, 560, 70]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      517, 104, 519, 112, 519, 119, 517, 126, 511, 132, 506, 133, 500, 131, 494, 126, 487, 116, 485,
+                      108, 485, 101, 488, 91, 493, 88, 498, 87, 504, 89, 513, 97, 517, 104
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      517, 104, 519, 112, 519, 119, 517, 126, 511, 132, 506, 133, 500, 131, 494, 126, 487, 116, 485,
+                      108, 485, 101, 488, 91, 493, 88, 498, 87, 504, 89, 513, 97, 517, 104
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      605, 87, 607, 96, 607, 105, 604, 115, 599, 119, 592, 120, 585, 118, 576, 109, 571, 101, 569, 92,
+                      569, 83, 572, 73, 577, 69, 584, 68, 591, 70, 600, 79, 605, 87
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      605, 87, 607, 96, 607, 105, 604, 115, 599, 119, 592, 120, 585, 118, 576, 109, 571, 101, 569, 92,
+                      569, 83, 572, 73, 577, 69, 584, 68, 591, 70, 600, 79, 605, 87
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      623, 135, 625, 145, 625, 151, 622, 156, 618, 159, 613, 160, 605, 157, 597, 145, 595, 135, 595,
+                      129, 598, 124, 602, 121, 609, 121, 615, 123, 623, 135
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  [
+                    [
+                      623, 135, 625, 145, 625, 151, 622, 156, 618, 159, 613, 160, 605, 157, 597, 145, 595, 135, 595,
+                      129, 598, 124, 602, 121, 609, 121, 615, 123, 623, 135
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [
+                  [[348, 204, 362, 256, 342, 308, 356, 354, 338, 414, 350, 470, 336, 520, 346, 568, 338, 608]],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      158, 264, 166, 276, 170, 293, 170, 298, 166, 308, 158, 316, 150, 308, 146, 298, 146, 293, 150,
+                      276, 158, 264
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      158, 264, 166, 276, 170, 293, 170, 298, 166, 308, 158, 316, 150, 308, 146, 298, 146, 293, 150,
+                      276, 158, 264
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      246, 320, 254, 332, 258, 349, 258, 354, 254, 364, 246, 372, 238, 364, 236, 359, 234, 349, 238,
+                      332, 246, 320
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      246, 320, 254, 332, 258, 349, 258, 354, 254, 364, 246, 372, 238, 364, 236, 359, 234, 349, 238,
+                      332, 246, 320
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      350, 248, 358, 260, 362, 277, 362, 282, 358, 292, 350, 300, 346, 296, 340, 287, 338, 277, 340,
+                      266, 350, 248
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      350, 248, 358, 260, 362, 277, 362, 282, 358, 292, 350, 300, 346, 296, 340, 287, 338, 277, 340,
+                      266, 350, 248
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      338, 416, 346, 428, 350, 445, 348, 455, 346, 460, 338, 468, 330, 460, 328, 455, 326, 445, 328,
+                      434, 338, 416
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      338, 416, 346, 428, 350, 445, 348, 455, 346, 460, 338, 468, 330, 460, 328, 455, 326, 445, 328,
+                      434, 338, 416
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      344, 528, 352, 540, 356, 557, 356, 562, 352, 572, 344, 580, 336, 572, 334, 567, 332, 557, 334,
+                      546, 344, 528
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      344, 528, 352, 540, 356, 557, 356, 562, 352, 572, 344, 580, 336, 572, 334, 567, 332, 557, 334,
+                      546, 344, 528
+                    ]
+                  ],
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  [
+                    [
+                      574, 116, 572, 121, 566, 125, 552, 129, 540, 130, 528, 129, 514, 125, 508, 121, 506, 116, 508,
+                      111, 514, 107, 528, 103, 540, 102, 557, 104, 566, 107, 572, 111, 574, 116
+                    ]
+                  ],
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              { "ink": "line", "tone": "ink", "width": 2.5, "courses": [[[676, 90, 572, 114]], 0, 0, 0, 0, 0, 0] },
+              { "ink": "fill", "tone": "pale", "courses": [[[652, 36, 748, 36, 748, 90, 652, 90]], 0, 0, 0, 0, 0, 0] },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [[[44, 408, 226, 408, 226, 462, 44, 462]], 0, 0, 0, 0, 0, 0]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [[[224, 436, 248, 460, 278, 484]], 0, 0, 0, 0, 0, 0]
+              }
+            ],
+            "names": [
+              [{ "text": "vent", "at": [700, 56] }],
+              [{ "text": "vent", "at": [700, 56] }],
+              [{ "text": "vent", "at": [700, 56] }],
+              [{ "text": "vent", "at": [700, 56] }],
+              [{ "text": "vent", "at": [700, 56] }],
+              [{ "text": "vent", "at": [700, 56] }],
+              [{ "text": "vent", "at": [700, 56] }]
+            ]
+          }
+        },
+        {
+          "kind": "scene",
+          "place": "mountains",
+          "light": "day",
+          "weather": "clear",
+          "moon": "crescent",
+          "things": {
+            "cone": { "is": "mountain", "look": "volcano" },
+            "water": { "is": "water-jet", "look": "geyser", "state": "quiet" }
+          },
+          "beats": [{ "shot": "beside", "main": "cone", "small": "water", "p": "p9" }]
+        },
+        {
+          "kind": "sketch",
+          "sheet": "flesh",
+          "words": "a cutaway through Old Faithful's cone and its underground pool, with a narrow channel rising to the vent",
+          "thread": true,
+          "beats": [
+            {
+              "p": "p10",
+              "shows": "The same ground cutaway is shown from the side, with the cone and vent at the top, the narrow channel, and the wide pool below. The cooled water that remained in the channel has moved down through the cracks and channel into the underground pool, where it gathers again to begin the cycle."
+            }
+          ],
+          "drawing": {
+            "marks": [
+              {
+                "ink": "fill",
+                "tone": "sand",
+                "courses": [
+                  [
+                    [
+                      32, 206, 124, 194, 224, 204, 332, 192, 396, 206, 440, 198, 488, 206, 632, 194, 792, 204, 792, 680,
+                      32, 680, 32, 206
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  [
+                    [
+                      32, 206, 124, 194, 224, 204, 332, 192, 396, 206, 440, 198, 488, 206, 632, 194, 792, 204, 792, 680,
+                      32, 680, 32, 206
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "sand",
+                "courses": [[[370, 210, 528, 80, 514, 120, 578, 120, 564, 80, 730, 210, 370, 210]]]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [[[370, 210, 528, 80, 514, 120, 578, 120, 564, 80, 730, 210, 370, 210]]]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[32, 274, 108, 258, 186, 278, 260, 266, 302, 290, 302, 316, 218, 302, 140, 322, 32, 306, 32, 274]]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[32, 274, 108, 258, 186, 278, 260, 266, 302, 290, 302, 316, 218, 302, 140, 322, 32, 306, 32, 274]]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[578, 252, 660, 236, 730, 258, 792, 248, 792, 298, 730, 290, 658, 314, 578, 290, 578, 252]]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[578, 252, 660, 236, 730, 258, 792, 248, 792, 298, 730, 290, 658, 314, 578, 290, 578, 252]]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[32, 356, 96, 340, 182, 362, 264, 348, 304, 374, 304, 398, 210, 386, 114, 408, 32, 390, 32, 356]]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[32, 356, 96, 340, 182, 362, 264, 348, 304, 374, 304, 398, 210, 386, 114, 408, 32, 390, 32, 356]]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "dark",
+                "courses": [
+                  [[578, 340, 658, 328, 722, 352, 792, 336, 792, 386, 714, 376, 644, 398, 578, 378, 578, 340]]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [[578, 340, 658, 328, 722, 352, 792, 336, 792, 386, 714, 376, 644, 398, 578, 378, 578, 340]]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "rust",
+                "courses": [
+                  [
+                    [
+                      32, 614, 108, 602, 188, 616, 264, 602, 356, 614, 450, 600, 540, 614, 638, 602, 730, 616, 792, 606,
+                      792, 680, 32, 680, 32, 614
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  [
+                    [
+                      32, 614, 108, 602, 188, 616, 264, 602, 356, 614, 450, 600, 540, 614, 638, 602, 730, 616, 792, 606,
+                      792, 680, 32, 680, 32, 614
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 3,
+                "courses": [
+                  [
+                    [64, 632, 116, 620, 148, 642, 206, 626],
+                    [284, 634, 332, 616, 380, 640, 436, 624],
+                    [570, 632, 620, 616, 666, 638, 750, 622]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      124, 484, 212, 472, 314, 480, 420, 470, 518, 478, 652, 472, 636, 600, 524, 610, 404, 602, 282,
+                      612, 156, 602, 124, 484
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 4,
+                "courses": [
+                  [
+                    [
+                      124, 484, 212, 472, 314, 480, 420, 470, 518, 478, 652, 472, 636, 600, 524, 610, 404, 602, 282,
+                      612, 156, 602, 124, 484
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  [
+                    [
+                      494, 484, 494, 432, 504, 412, 504, 374, 494, 374, 494, 124, 586, 124, 586, 374, 576, 374, 576,
+                      412, 586, 432, 586, 484, 494, 484
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [
+                    [
+                      494, 484, 494, 432, 504, 412, 504, 374, 494, 374, 494, 124, 586, 124, 586, 374, 576, 374, 576,
+                      412, 586, 432, 586, 484, 494, 484
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "pale",
+                "courses": [
+                  [
+                    [
+                      514, 484, 514, 434, 524, 416, 524, 404, 528, 404, 528, 376, 516, 376, 516, 124, 564, 124, 564,
+                      376, 552, 376, 552, 404, 556, 404, 556, 416, 566, 434, 566, 484, 514, 484
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [
+                  [
+                    [
+                      514, 484, 514, 434, 524, 416, 524, 404, 528, 404, 528, 376, 516, 376, 516, 124, 564, 124, 564,
+                      376, 552, 376, 552, 404, 556, 404, 556, 416, 566, 434, 566, 484, 514, 484
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [[[518, 422, 528, 408, 552, 408, 562, 422, 562, 488, 518, 488, 518, 422]]]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2,
+                "courses": [[[518, 422, 528, 408, 552, 408, 562, 422, 562, 488, 518, 488, 518, 422]]]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [[[526, 414, 554, 414, 554, 448, 574, 448, 540, 478, 506, 448, 526, 448, 526, 414]]]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [[[154, 210, 166, 264, 152, 314, 168, 362, 158, 420, 166, 476]]]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 5,
+                "courses": [[[254, 208, 238, 264, 256, 314, 242, 368, 252, 420, 244, 476]]]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      160, 324, 170, 343, 172, 355, 172, 360, 168, 369, 160, 378, 152, 369, 148, 360, 148, 355, 150,
+                      343, 160, 324
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      160, 324, 170, 343, 172, 355, 172, 360, 168, 369, 160, 378, 152, 369, 148, 360, 148, 355, 150,
+                      343, 160, 324
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "thread",
+                "courses": [
+                  [
+                    [
+                      248, 272, 256, 285, 260, 303, 260, 308, 256, 317, 248, 326, 244, 322, 238, 313, 236, 303, 238,
+                      291, 248, 272
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "line",
+                "tone": "ink",
+                "width": 2.5,
+                "courses": [
+                  [
+                    [
+                      248, 272, 256, 285, 260, 303, 260, 308, 256, 317, 248, 326, 244, 322, 238, 313, 236, 303, 238,
+                      291, 248, 272
+                    ]
+                  ]
+                ]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [[[146, 390, 174, 390, 174, 430, 194, 430, 160, 460, 126, 430, 146, 430, 146, 390]]]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [[[234, 420, 262, 420, 262, 442, 282, 442, 248, 472, 214, 442, 234, 442, 234, 420]]]
+              },
+              {
+                "ink": "fill",
+                "tone": "ink",
+                "courses": [
+                  [
+                    [
+                      574, 116, 572, 121, 566, 125, 552, 129, 540, 130, 528, 129, 514, 125, 508, 121, 506, 116, 508,
+                      111, 514, 107, 528, 103, 540, 102, 557, 104, 566, 107, 572, 111, 574, 116
+                    ]
+                  ]
+                ]
+              },
+              { "ink": "fill", "tone": "pale", "courses": [[[652, 224, 808, 224, 808, 278, 652, 278]]] },
+              { "ink": "line", "tone": "ink", "width": 2.5, "courses": [[[652, 260, 604, 298, 564, 338]]] },
+              { "ink": "fill", "tone": "pale", "courses": [[[44, 408, 140, 408, 140, 462, 44, 462]]] },
+              { "ink": "line", "tone": "ink", "width": 2.5, "courses": [[[138, 440, 166, 458, 188, 488]]] }
+            ],
+            "names": [
+              [
+                { "text": "channel", "at": [730, 244] },
+                { "text": "pool", "at": [92, 428] }
+              ]
+            ]
+          }
+        }
+      ],
+      "drawings": []
+    },
+    "verdicts": {
+      "p1": { "verdict": "good", "why": "", "do": "" },
+      "p9": { "verdict": "good", "why": "", "do": "" },
+      "p2": { "verdict": "good", "why": "", "do": "" },
+      "p3": { "verdict": "good", "why": "", "do": "" },
+      "p4": { "verdict": "good", "why": "", "do": "" },
+      "p5": { "verdict": "good", "why": "", "do": "" },
+      "p6": { "verdict": "good", "why": "", "do": "" },
+      "p7": { "verdict": "good", "why": "", "do": "" },
+      "p8": { "verdict": "good", "why": "", "do": "" },
+      "p10": { "verdict": "good", "why": "", "do": "" }
+    }
+  },
+  "pages": [
+    {
+      "id": "page-2f6394dfbf6acdc0a8cd1a33",
+      "policyVersion": "public-research.v1",
+      "url": "https://en.wikipedia.org/wiki/Old_Faithful",
+      "retrievedAt": "2026-12-28T21:03:26.812Z",
+      "sha256": "2f6394dfbf6acdc0a8cd1a33e9537ef74a1a55fd6974ffc7bddeb2c7cd8bc869",
+      "title": "Old Faithful - Wikipedia",
+      "passages": [
+        {
+          "id": "p-7a0659d4191c066690f46c3f",
+          "text": "Old Faithful is a cone geyser in Yellowstone National Park in Wyoming , United States. It was named in 1870 during the Washburn–Langford–Doane Expedition and was the first geyser in the park to be named. It is a highly predictable geothermal feature, erupting on average every 92 minutes, with the period between eruptions ranging from as short as 35 minutes to as long as 120 minutes. The geyser and the nearby Old Faithful Inn are part of the Old Faithful Historic District ."
+        },
+        {
+          "id": "p-ea63c7e9f64a7f3c30917db4",
+          "text": "In the afternoon of September 18, 1870, the members of the Washburn-Langford-Doane Expedition traveled down the Firehole River from the Kepler Cascades and entered the Upper Geyser Basin . The first geyser that they saw was Old Faithful. Nathaniel P. Langford wrote in his 1871 Scribner's account of the expedition:"
+        },
+        {
+          "id": "p-2c1edbbcc162fd171c7e08e6",
+          "text": "It spouted at regular intervals nine times during our stay, the columns of boiling water being thrown from ninety to one hundred and twenty-five feet at each discharge, which lasted from fifteen to twenty minutes. We gave it the name of \"Old Faithful.\""
+        },
+        {
+          "id": "p-52501cc5e80c4ef200508502",
+          "text": "In the early days of the park, Old Faithful was often used as a laundry. As detailed in an 1883 Yellowstone guidebook:"
+        },
+        {
+          "id": "p-a47bb80ad80786928d8fd331",
+          "text": "Old Faithful is sometimes degraded by being made a laundry. Garments placed in the crater during quiescence are ejected thoroughly washed when the eruption takes place. Gen. Sheridan 's men, in 1882, found that linen and cotton fabrics were uninjured by the action of the water, but woolen clothes were torn to shreds."
+        },
+        {
+          "id": "p-9c9d3581e9ad861b0d3307c9",
+          "text": "More than 1,000,000 eruptions have been recorded. Harry Woodward first described a mathematical relationship between the duration and intervals of the eruptions in 1938. Old Faithful is not the tallest or largest geyser in the park; those titles belong to the less predictable Steamboat Geyser . The reliability of Old Faithful can be attributed to the fact that it is not connected to any other thermal features of the Upper Geyser Basin ."
+        },
+        {
+          "id": "p-f41fd4cb9802107e361a0a8c",
+          "text": "Eruptions can shoot 3,700 to 8,400 US gallons (14,000 to 32,000 L) of boiling water to a height of 106 to 185 feet (32 to 56 m) lasting from 1½ to 5 minutes. The average height of an eruption is 145 feet (44 m) . Intervals between eruptions have ranged from 34 to 125 minutes, averaging 66½ minutes in 1939, slowly increasing to an average of 90 minutes apart since 2000, which may be the result of earthquakes affecting subterranean water levels. The disruptions have made earlier mathematical relationships inaccurate, but have actually made Old Faithful more predictable in terms of its next eruption. After the Borah Peak earthquake in central Idaho in October 1983, the eruption intervals of Old Faithful were noticeably lengthened."
+        },
+        {
+          "id": "p-28cb8e4762289db1a0b6b119",
+          "text": "The time between eruptions has a bimodal distribution , with the mean interval being either 65 or 91 minutes, and is dependent on the length of the prior eruption. Within a margin of error of ±10 minutes, Old Faithful will erupt either 65 minutes after an eruption lasting less than 2½ minutes, or 91 minutes after an eruption lasting more than 2½ minutes."
+        },
+        {
+          "id": "p-8fbf2a2df6d045018d93fd6f",
+          "text": "Between 1983 and 1994, four probes containing temperature and pressure measurement devices and video equipment were lowered into Old Faithful. The probes were lowered as deep as 72 feet (22 m) . Temperature measurements of the water at this depth were 244 °F (118 °C) , the same as was measured in 1942. The video probes were lowered to a maximum depth of 42 feet (13 m) to observe the conduit formation and the processes that took place in the conduit. Some of the processes observed include fog formation from the interaction of cool air from above mixing with heated air from below, the recharge processes of water entering into the conduit and expanding from below, and entry of superheated steam measuring as hot as 265 °F (129 °C) into the conduit. In 2025, measurements of water discharge were carried out; it was determined that the average volume erupted is 27.9 ± 9.4 m 3 . These measurements also allowed the calculation of heat flow of 2.2 to 2.4 MW, and an average annual discharge of chloride (63 tons), fluoride (3.9 tons), and arsenic (241 kg)."
+        },
+        {
+          "id": "p-d0cc739b5609c9c0be6e0f4d",
+          "text": "From the 1878 U.S. Geological and Geographic Survey of the Territories"
+        },
+        {
+          "id": "p-1e155ce4fada9345d774bbe4",
+          "text": "</span>1881 \",\"txt\":\"Painting by Albert Bierstadt, 1881\"}]]}'> Painting by Albert Bierstadt , c. 1881"
+        },
+        {
+          "id": "p-c67b58b0e73877f6579d9786",
+          "text": "Spectators gathering to watch the geyser at Yellowstone National Park, 2019"
+        },
+        {
+          "id": "p-d7830bd7596cfaca06553975",
+          "text": "On rare occasions, the Beehive Geyser (seen in the distance) will synchronize eruptions with the larger nearby Old Faithful."
+        },
+        {
+          "id": "p-4b3265ee88c2c283e1c2532a",
+          "text": "Strokkur , another naturally occurring geyser known for erupting frequently and predictably."
+        },
+        {
+          "id": "p-8ead4f61b302ca628fdf6636",
+          "text": "Waimangu Geyser , the largest geyser in the world, until it became extinct in 1908"
+        },
+        {
+          "id": "p-31d77c57235d319b4e9f7d81",
+          "text": "\"Old Faithful Live-streaming Webcam\" . Webcams – Yellowstone National Park . U.S. National Park Service."
+        },
+        {
+          "id": "p-2aa62b8fd7b4a4a535ca7bef",
+          "text": "\"A day in the life of Old Faithful Geyser, as timelapse video\" . YouTube.com. September 27, 2007. Archived from the original on December 11, 2021."
+        },
+        {
+          "id": "p-00f3b1e92e1d4d86f83910fb",
+          "text": "\"Old Faithful\" . NASA Earth Observatory . November 30, 2008."
+        },
+        {
+          "id": "p-d335f100727bd8f8eaef7aa6",
+          "text": "\"Full eruption of Old Faithful Geyser\" . YouTube.com. June 19, 2020. Archived from the original on December 11, 2021."
+        }
+      ]
+    },
+    {
+      "id": "page-d862cab3c61e0065fb8ed046",
+      "policyVersion": "public-research.v1",
+      "url": "https://en.wikipedia.org/wiki/Geyser",
+      "retrievedAt": "2026-12-28T21:03:27.626Z",
+      "sha256": "d862cab3c61e0065fb8ed046e3e3d2efeeea2ac568f2985b8b385faf4839fcb6",
+      "title": "Geyser - Wikipedia",
+      "passages": [
+        {
+          "id": "p-af594c2d35d77d6bb681acd9",
+          "text": "A geyser ( / ˈ ɡ aɪ z ər / , UK : / ˈ ɡ iː z ər / ) is a spring with an intermittent water discharge ejected turbulently and accompanied by steam. The formation of geysers is fairly rare and is caused by particular hydrogeological conditions that exist only in a few places on Earth."
+        },
+        {
+          "id": "p-3b13feb7e8ac06fedfb3527c",
+          "text": "Generally, geyser field sites are located near active volcanic areas, and the geyser effect is due to the proximity of magma . Surface water works its way down to an average depth of around 2,000 metres (6,600 ft) where it contacts hot rocks. The pressurized water boils, and this causes the geyser effect of hot water and steam spraying out of the geyser's surface vent."
+        },
+        {
+          "id": "p-1f6ec8267f1bb96d5153d0ed",
+          "text": "A geyser's eruptive activity may change or cease due to ongoing deposition of minerals within their plumbing, exchange of functions with nearby hot springs , earthquake influences, and human intervention. Like many other natural phenomena, geysers are not unique to Earth. Jet-like eruptions, often called cryogeysers, have been observed on several of the moons of the outer Solar System. Due to the low ambient pressures, these eruptions consist of vapour without liquid; they are made more easily visible by particles of dust and ice carried aloft by the gas. Water vapour jets have been observed near the south pole of Saturn 's moon Enceladus , while nitrogen eruptions have been observed on Neptune 's moon Triton . There are also signs of carbon dioxide eruptions from the southern polar ice cap of Mars ."
+        },
+        {
+          "id": "p-60bc841f464bf8dcbcbc934e",
+          "text": "In the case of Enceladus, the plumes are believed to be driven by internal energy. In the cases of the venting on Mars and Triton, the activity may result from solar heating via a solid-state greenhouse effect . In all three cases, there is no evidence of the subsurface hydrological system which differentiates terrestrial geysers from other sorts of venting, such as fumaroles ."
+        },
+        {
+          "id": "p-4d0cd8c0e33e75fc23714497",
+          "text": "The term 'geyser' in English dates back to the late 18th century and comes from Geysir ( Icelandic pronunciation: [ ˈceiːsɪr̥ ] ⓘ ), the name of a specific geyser in Iceland , meaning \"Gusher\" in Icelandic ."
+        },
+        {
+          "id": "p-5bcc6b444ab36de77c0732b6",
+          "text": "Geysers are nonpermanent geological features. Geysers are generally associated with areas of recent magmatism . As the water boils, the resulting pressure forces a superheated column of steam and water to the surface through the geyser's internal plumbing. The formation of geysers specifically requires the combination of three geologic conditions that are usually found in volcanic terrain: heat, water, and a subsurface hydraulic system with the right geometry."
+        },
+        {
+          "id": "p-61bb243fd24df99f5eb99d35",
+          "text": "The heat needed for geyser formation comes from magma that needs to be close to the surface of the Earth. For the heated water to form a geyser, a plumbing system (made of fractures , fissures , porous spaces, and sometimes cavities) is required. This includes a reservoir to hold the water while it is being heated."
+        },
+        {
+          "id": "p-9995b2f8264eca584c73bfe6",
+          "text": "Geysers tend to be coated with geyserite , or siliceous sinter . The water in geysers comes in contact with hot silica -containing rocks, such as rhyolite . The heated water dissolves the silica. As it gets closer to the surface, the water cools and the silica drops out of solution, leaving a deposit of amorphous opal . Gradually the opal anneals into quartz , forming geyserite. Geyserite often covers the microbial mats that grow in geysers. As the mats grow and the silica is deposited, the mats can form up to 50% of the volume of the geyserite."
+        },
+        {
+          "id": "p-ae2bc23b2f45ba12066fa4ec",
+          "text": "Geyser activity, like all hot spring activity, is caused by surface water gradually seeping down through the ground until it meets geothermally heated rock. In non-eruptive hot springs, the heated water then rises back toward the surface by convection through porous and fractured rocks, while in geysers, the water instead is explosively forced upwards by the high steam pressure created when water boils below. Geysers also differ from non-eruptive hot springs in their subterranean structure: geysers have constrictions in their plumbing that create pressure build-up."
+        },
+        {
+          "id": "p-653ff6d9aded10c5328897ec",
+          "text": "As the geyser fills, the water at the top of the column cools off, but because of the narrowness of the channel, convective cooling of the water in the reservoir is impossible. The cooler water above presses down on the hotter water beneath, not unlike the lid of a pressure cooker , allowing the water in the reservoir to become superheated , i.e. to remain liquid at temperatures well above the standard-pressure boiling point."
+        },
+        {
+          "id": "p-bc0ee346b5c4177f6182bc83",
+          "text": "Ultimately, the temperatures near the bottom of the geyser rise to a point where boiling begins, forcing steam bubbles to rise to the top of the column. As they burst through the geyser's vent, some water overflows or splashes out, reducing the weight of the column and thus the pressure on the water below. With this release of pressure, the superheated water flashes into steam, boiling violently throughout the column. The resulting froth of expanding steam and hot water then sprays out of the geyser vent."
+        },
+        {
+          "id": "p-c7ec314d9e4d7725088c75e4",
+          "text": "Eventually the water remaining in the geyser cools back to below the boiling point and the eruption ends; heated groundwater begins seeping back into the reservoir, and the whole cycle begins again. The duration of eruptions and the time between successive eruptions vary greatly from geyser to geyser; Strokkur in Iceland erupts for a few seconds every few minutes, while Grand Geyser in the United States erupts for up to 10 minutes every 8–12 hours."
+        },
+        {
+          "id": "p-f412e348b7a52b36413652f0",
+          "text": "There are two types of geysers: fountain geysers which erupt from pools of water, typically in a series of intense, even violent, bursts; and cone geysers which erupt from cones or mounds of siliceous sinter (including geyserite ), usually in steady jets that last anywhere from a few seconds to several minutes. Old Faithful , perhaps the best-known geyser at Yellowstone National Park, is an example of a cone geyser. Grand Geyser , the tallest predictable geyser on Earth (although Geysir in Iceland is taller, it is not predictable), also at Yellowstone National Park, is an example of a fountain geyser."
+        },
+        {
+          "id": "p-49a6f3cc9022ecfe35065fe3",
+          "text": "There are many volcanic areas in the world that have hot springs , mud pots and fumaroles , but very few have erupting geysers. The main reason for their rarity is that multiple intense transient forces must occur simultaneously for a geyser to exist. For example, even when other necessary conditions exist, if the rock structure is loose, eruptions will erode the channels and rapidly destroy any nascent geysers."
+        },
+        {
+          "id": "p-03613ee8f30b869be60d2299",
+          "text": "Geysers are fragile, and if conditions change, they may go dormant or extinct. Many have been destroyed simply by people throwing debris into them, while others have ceased to erupt due to dewatering by geothermal power plants. However, the Geysir in Iceland has had periods of activity and dormancy. During its long dormant periods, eruptions were sometimes artificially induced—often on special occasions—by the addition of surfactant soaps to the water."
+        },
+        {
+          "id": "p-83a24dce1ae89846b0e4e69a",
+          "text": "Some geysers have specific colours because, despite the harsh conditions, life is often found in them (and also in other hot habitats ) in the form of thermophilic prokaryotes . The only known eukaryotic organisms that can survive temperatures between 50- 60 °C (140 °F ) are fungi ."
+        },
+        {
+          "id": "p-733c7d7e36b5e2b5701b4710",
+          "text": "In the 1960s, when the research of the biology of geysers first appeared, scientists were generally convinced that no life can survive above around 73 °C maximum (163 °F) —the upper limit for the survival of cyanobacteria , as the structure of key cellular proteins and deoxyribonucleic acid (DNA) would be destroyed. The optimal temperature for thermophilic bacteria was placed even lower, around 55 °C average (131 °F) ."
+        },
+        {
+          "id": "p-27234daf67e78b0590f7133a",
+          "text": "However, the observations proved that they can exist at high temperatures and that some bacteria even prefer temperatures higher than the boiling point of water. Dozens of such bacteria are known. Thermophiles prefer temperatures from 50 to 70 °C (122 to 158 °F) , while hyperthermophiles grow better at temperatures as high as 80 to 110 °C (176 to 230 °F) . As they have heat-stable enzymes that retain their activity even at high temperatures, they have been used as a source of thermostable tools , which are important in medicine and biotechnology , for example in manufacturing antibiotics , plastics , detergents (by the use of heat-stable enzymes lipases , pullulanases and proteases ), and fermentation products (for example ethanol is produced). Among these, the first discovered and the most important for biotechnology is Thermus aquaticus ."
+        },
+        {
+          "id": "p-ef2a14b8b815c7ae20dff229",
+          "text": "Geysers are quite rare, requiring a combination of water , heat , and fortuitous plumbing . The combination exists in few places on Earth."
+        },
+        {
+          "id": "p-da1f89c31ff4bc8da6bf49ea",
+          "text": "Yellowstone is the largest geyser locale, containing thousands of hot springs, and approximately 300 to 500 geysers. It is home to half of the world's total number of geysers in its nine geyser basins. It is located mostly in Wyoming , US, with small portions in Montana and Idaho . Yellowstone includes the world's tallest active geyser ( Steamboat Geyser in Norris Geyser Basin )."
+        },
+        {
+          "id": "p-84b7e99d0d81dfa24c050590",
+          "text": "The Valley of Geysers ( Russian : Долина гейзеров ), located in the Kamchatka Peninsula of Russia , is the second-largest concentration of geysers in the world. The area was discovered and explored by Tatyana Ustinova in 1941. There are about 200 geysers in the area, along with many hot-water springs and perpetual spouters. The area was formed by vigorous volcanic activity. The peculiar way of eruptions is an important feature of these geysers. Most of the geysers erupt at angles, and only very few have the geyser cones that exist at many other of the world's geyser fields. On 3 June 2007, a massive mudflow influenced two-thirds of the valley. It was then reported that a thermal lake was forming above the valley. Four of the eight thermal areas in the valley were covered by the landslide or by the lake. Velikan Geyser , one of the field's largest, was not buried in the slide: the slide shortened its period of eruption from 379 minutes before the slide to 339 minutes after (through 2010)."
+        },
+        {
+          "id": "p-77e7a3c3082f28c7018f86ef",
+          "text": "The name \"El Tatio\" comes from the Quechua word for oven . El Tatio is located in the high valleys of the Andes in Chile , surrounded by many active volcanoes, at around 4,200 metres (13,800 ft) above mean sea level. The valley is home to approximately 80 geysers at present. It became the largest geyser field in the Southern Hemisphere after the destruction of many of the New Zealand geysers, and is the third largest geyser field in the world. The salient feature of these geysers is that the height of their eruptions is very low, the tallest being only six metres (20 ft) high, but with steam columns that can be over 20 metres (66 ft) high. The average geyser eruption height at El Tatio is about 750 millimetres (30 in) ."
+        },
+        {
+          "id": "p-2b74059c7f2a056e2d01ad5e",
+          "text": "The Taupō Volcanic Zone is located on New Zealand's North Island . It is 350 kilometres (217 mi) long by 50 km wide (31 mi) and lies over a subduction zone in the Earth's crust. Mount Ruapehu marks its southwestern end, while the submarine Whakatāne seamount ( 85 km or 53 mi beyond Whakaari / White Island ) is considered its northeastern limit. Many geysers in this zone were destroyed due to geothermal developments and a hydroelectric reservoir: only one geyser basin at Whakarewarewa remains."
+        },
+        {
+          "id": "p-13781579219cdac4a9819c0b",
+          "text": "In the beginning of the 20th century, the largest geyser ever known, the Waimangu Geyser , existed in this zone. It began erupting in 1900 and erupted periodically for four years until a landslide changed the local water table . Eruptions of Waimangu would typically reach 160 metres (520 ft) and some superbursts are known to have reached 500 metres (1,600 ft) . Recent scientific work indicates that the Earth's crust below the zone may be as little as five kilometres (3 mi) thick. Beneath this lies a film of magma 50 kilometres (30 mi) wide and 160 kilometres (100 mi) long."
+        },
+        {
+          "id": "p-f4342c6655b51a66f60dd0e9",
+          "text": "Due to the high rate of volcanic activity in Iceland, it is home to some of the most famous geysers in the world. There are around 20–29 active geysers in the country, as well as numerous formerly active geysers. Icelandic geysers are distributed in the zone stretching from south-west to north-east, along the boundary between the Eurasian Plate and the North American Plate . Most of the Icelandic geysers are comparatively short-lived. It is also characteristic that many geysers here are reactivated or newly created after earthquakes, becoming dormant or extinct after some years or some decades."
+        },
+        {
+          "id": "p-d84e67c8327b06dc081435cc",
+          "text": "Two most prominent geysers of Iceland are located in Haukadalur . The Great Geysir , which first erupted in the 14th century, gave rise to the word geyser . By 1896, Geysir was almost dormant before an earthquake that year caused eruptions to begin again, occurring several times a day; but in 1916, eruptions all but ceased. Throughout much of the 20th century, eruptions did happen from time to time, usually following earthquakes. Some man-made improvements were made to the spring and eruptions were forced with soap on special occasions. Earthquakes in June 2000 subsequently reawakened the giant for a time, but it is not currently erupting regularly. The nearby Strokkur geyser erupts every 5–8 minutes to a height of some 30 metres (100 ft) ."
+        },
+        {
+          "id": "p-856a9999d8bf1c825e207f34",
+          "text": "There used to be two large geyser fields in Nevada — Beowawe and Steamboat Springs —but they were destroyed by the installation of nearby geothermal power plants. At the plants, geothermal drilling reduced the available heat and lowered the local water table to the point that geyser activity could no longer be sustained."
+        },
+        {
+          "id": "p-7ef06f54659bb5259085505d",
+          "text": "Many of New Zealand's geysers have been destroyed by humans in the last century. Several New Zealand geysers have also become dormant or extinct by natural means. The main remaining field is Whakarewarewa at Rotorua . Two-thirds of the geysers at Orakei Korako were flooded by the construction of the hydroelectric Ohakuri dam in 1961. The Wairakei field was lost to a geothermal power plant in 1958. The Rotomahana field was destroyed by the 1886 eruption of Mount Tarawera ."
+        },
+        {
+          "id": "p-095bbfb85a02210cc7fea2c6",
+          "text": "There are various other types of geysers which are different in nature compared to the normal steam-driven geysers. These geysers differ not only in their style of eruption but also in the cause that makes them erupt."
+        },
+        {
+          "id": "p-6886c39f0b0beacbad3e39dc",
+          "text": "In a number of places where there is geothermal activity , wells have been drilled and fitted with impermeable casements that allow them to erupt like geysers. The vents of such geysers are artificial, but are tapped into natural hydrothermal systems. These so-called artificial geysers , technically known as erupting geothermal wells , are not true geysers. Little Old Faithful Geyser, in Calistoga, California , is an example. The geyser erupts from the casing of a well drilled in the late 19th century, which opened up a dead geyser."
+        },
+        {
+          "id": "p-5c766c71701543fa7f25aa33",
+          "text": "In the case of the Big Mine Run Geyser in Ashland, Pennsylvania , the heat powering the geyser (which erupts from an abandoned mine vent) comes not from geothermal power, but from the long-simmering Centralia mine fire ."
+        },
+        {
+          "id": "p-f24007bdf13c99c15c670f0c",
+          "text": "This is a natural hot spring that spouts water constantly without stopping for recharge. Some of these are incorrectly called geysers, but because they are not periodic in nature they are not considered true geysers."
+        },
+        {
+          "id": "p-3bff8bf6b1cb337e0b6d8f87",
+          "text": "Geysers are used for various activities such as electricity generation, heating and geotourism . Many geothermal reserves are found all around the world. The geyser fields in Iceland are some of the most commercially viable geyser locations in the world. Since the 1920s hot water directed from the geysers has been used to heat greenhouses and to grow food that otherwise could not have been cultivated in Iceland's inhospitable climate. Steam and hot water from the geysers has also been used for heating homes since 1943 in Iceland. In 1979 the U.S. Department of Energy (DOE) actively promoted development of geothermal energy in the \"Geysers-Calistoga Known Geothermal Resource Area\" (KGRA) near Calistoga, California through a variety of research programs and the Geothermal Loan Guarantee Program. The department is obligated by law to assess the potential environmental impacts of geothermal development."
+        },
+        {
+          "id": "p-7c5f5bcff145085f21e6dff1",
+          "text": "There are many bodies in the Solar System where eruptions which superficially resemble terrestrial geysers have been observed or are believed to occur. Despite being commonly referred to as geysers, they are driven by fundamentally different processes, consist of a wide range of volatiles , and can occur on vastly disparate scales; from the modestly sized Martian carbon dioxide jets to the immense plumes of Enceladus . Generally, there are two broad categories of feature commonly referred to as geysers: sublimation plumes, and cryovolcanic plumes (also referred to as cryogeysers)."
+        },
+        {
+          "id": "p-70c1a3bdfdc3fda1c76a3731",
+          "text": "Sublimation plumes are jets of sublimated volatiles and dust from shallow sources under icy surfaces. Known examples include the CO 2 jets on Mars , and the nitrogen eruptions on Neptune 's moon Triton ."
+        },
+        {
+          "id": "p-b49c15e9329299c608c08950",
+          "text": "On Mars carbon dioxide jets are believed to occur in the southern polar region of Mars during spring, as a layer of dry ice accumulated over winter is warmed by the sun. Although these jets have not yet been directly observed, they leave evidence visible from orbit in the form of dark spots and lighter fans atop the dry ice. These features consist primarily of sand and dust blown out by the outbursts, as well as spider-like patterns of channels created below the ice by the rapid flow of CO 2 gas. There are a plethora of theories to explain the eruptions, including heating from sunlight, chemical reactions, or even biological activity."
+        },
+        {
+          "id": "p-50bfc5ffc184d3c726177fd0",
+          "text": "Triton was found to have active eruptions of nitrogen and dust by Voyager 2 when it flew past the moon in 1989. These plumes were up to 8 km high, where winds would blow them up to 150 km downwind, creating long, dark streaks across the otherwise bright south polar ice cap. There are various theories as to what drives the activity on Triton, such as solar heating through transparent ice, cryovolcanism, or basal heating of nitrogen ice sheets."
+        },
+        {
+          "id": "p-953f5027721f3f2dc62fe773",
+          "text": "Cryovolcanic plumes or cryogeysers generally refer to large-scale eruptions of predominantly water vapour from active cryovolcanic features on certain icy moons . Such plumes occur on Saturn 's moon Enceladus and Jupiter 's moon Europa ."
+        },
+        {
+          "id": "p-ca19a124685d7c9caa1bbca5",
+          "text": "Plumes of water vapour, together with ice particles and smaller amounts of other components (such as carbon dioxide , nitrogen , ammonia , hydrocarbons and silicates ), have been observed erupting from vents associated with the \" tiger stripes \" in the south polar region of Enceladus by the Cassini orbiter. These plumes are the source of the material in Saturn's E ring . The mechanism which causes these eruptions are generated remains uncertain, as well as to what extent they are physically linked to Enceladus' subsurface ocean , but they are believed to be powered at least in part by tidal heating . Cassini flew through these plumes several times, allowing direct analysis of water from inside another solar system body for the first time."
+        },
+        {
+          "id": "p-4a0c54cf05dcd6c0928c05ec",
+          "text": "In December 2013, the Hubble Space Telescope detected water vapour plumes potentially 200 km high above the south polar region of Europa . Re-examination of Galileo data also suggested that it may have flown through a plume during a flyby in 1997. Water was also detected by the Keck Observatory in 2016, announced in a 2019 Nature article speculating the cause to be a cryovolcanic eruption. It is thought that Europa's lineae might be venting this water vapour into space in a similar manner to the \"tiger stripes\" of Enceladus."
+        },
+        { "id": "p-e763733693be8b5564ad62b8", "text": "Cold-water geyser – Natural explosive eruption of cold water" },
+        {
+          "id": "p-20908a71766d671e98d29fab",
+          "text": "Hot spring – Spring produced by the emergence of geothermally heated groundwater"
+        },
+        {
+          "id": "p-a5dde6d6e763b8e4c336abdd",
+          "text": "Hydrothermal explosion – Explosion of superheated ground water converting to steam"
+        },
+        {
+          "id": "p-7ee3fd845d4e5815b2763419",
+          "text": "Ice volcano – Wave-driven mound of ice formed on terrestrial lakes"
+        },
+        {
+          "id": "p-455342358dc201f8344c86cb",
+          "text": "Allen, ET; Day, AL (1935). Hot Springs of the Yellowstone National Park . Washington, D.C.: Carnegie Institution of Washington. Publ. 466."
+        },
+        {
+          "id": "p-857a9d2742be8849682bc432",
+          "text": "Barth, TFW (1950). Volcanic Geology: Hot Springs and Geysers of Iceland . Washington, D.C.: Carnegie Institution of Washington . Publ. 587."
+        },
+        {
+          "id": "p-9bd10cc72dacba390fd6ae49",
+          "text": "Downs, Sandra (2000). Earth's Fiery Fury . Brookfield, Connecticut: Twenty-First Century Books."
+        },
+        {
+          "id": "p-7dbd740f1101d68af3c46eff",
+          "text": "Gallant, RA (1997). Geysers: When Earth Roars . New York: Scholastic Library Publishing."
+        },
+        {
+          "id": "p-bfed7e92c9d1f46a0e6ca3d8",
+          "text": "Glennon, JA (4 June 2007). \"About Geysers\" . University of California, Santa Barbara. Archived from the original on 2 September 2007 . Retrieved 8 June 2007 ."
+        },
+        {
+          "id": "p-86c3e51e86a8d17ef50d68be",
+          "text": "Gupta, HK (1980). Geothermal Resources: An Energy Alternative . Amsterdam: Elsevier Scientific Publishing. p. 186."
+        },
+        {
+          "id": "p-2b845dc4e97b9936e5f7169b",
+          "text": "Kelly, WD; Wood, CL (1993). Tidal interaction: A possible explanation for geysers and other fluid phenomena in the Neptune-Triton system . Twenty-Fourth Lunar and Planetary Science Conference. Vol. 2. Lunar and Planetary Inst. pp. 789– 790."
+        },
+        {
+          "id": "p-9c8948b4db738b88bb6bc6ea",
+          "text": "LeConte, Joseph (February 1878). \"Geysers and How They are Explained\" . Popular Science Monthly . Vol. 12."
+        },
+        {
+          "id": "p-8ce07ff8091cc151dc31e31e",
+          "text": "Rinehart, J. S. (1972). \"18.6-Year Earth Tide Regulates Geyser Activity\". Science . 177 (4046): 346– 347. Bibcode : 1972Sci...177..346R . doi : 10.1126/science.177.4046.346 . PMID 17813197 . S2CID 33025115 ."
+        },
+        {
+          "id": "p-8705c6b9df190b7da267fecb",
+          "text": "Rinehart, John S. (1972). \"Fluctuations in geyser activity caused by variations in Earth tidal forces, barometric pressure, and tectonic stresses\". Journal of Geophysical Research . 77 (2): 342– 350. Bibcode : 1972JGR....77..342R . doi : 10.1029/JB077i002p00342 ."
+        },
+        {
+          "id": "p-59d68a22c4c39be18a4715ac",
+          "text": "Rinehart, John S. (1980). Geysers and Geothermal Energy . doi : 10.1007/978-1-4612-6084-4 . ISBN 978-1-4612-6086-8 ."
+        },
+        {
+          "id": "p-b8446a6f866c62b084d454df",
+          "text": "Ryback; Muffler, LJP, eds. (1981). Geothermal Systems: Principles and Case Histories . New York: John Wiley & Sons. p. 26."
+        },
+        {
+          "id": "p-2787273b5ce28cccb2a5251c",
+          "text": "Schiraldi, Chiara; De Rosa, Mario (2002). \"The production of biocatalysts and biomolecules from extremophiles\". Trends in Biotechnology . 20 (12): 515– 521. doi : 10.1016/S0167-7799(02)02073-5 . PMID 12443873 ."
+        },
+        {
+          "id": "p-607dcaf7f9041d171ec305f0",
+          "text": "Schreier, Carl (2003). Yellowstone's geysers, hot springs and fumaroles (Field guide) (2nd ed.). Homestead Pub. ISBN 0-943972-09-4 ."
+        },
+        {
+          "id": "p-94773d1d4e942b0dc1443045",
+          "text": "Silver, P. G.; Valette-Silver, N. J. (1992). \"Detection of Hydrothermal Precursors to Large Northern California Earthquakes\". Science . 257 (5075): 1363– 1368. Bibcode : 1992Sci...257.1363S . doi : 10.1126/science.257.5075.1363 . PMID 17738277 . S2CID 3718672 ."
+        },
+        {
+          "id": "p-54d96191cbc191b794f584e8",
+          "text": "White, D. E. (1967). \"Some principles of geyser activity, mainly from Steamboat Springs, Nevada\" . American Journal of Science . 265 (8): 641– 684. Bibcode : 1967AmJS..265..641W . doi : 10.2475/ajs.265.8.641 ."
+        },
+        {
+          "id": "p-ffdeee18cd1cee12085ee179",
+          "text": "Geysers , The UnMuseum Archived 25 January 2009 at the Wayback Machine"
+        },
+        {
+          "id": "p-0dd8c90a9e78d33c0e735cd6",
+          "text": "The Geology of the Icelandic geysers by Dr. Helgi Torfason, geologist"
+        },
+        {
+          "id": "p-f65fc22913abc8be3b4bea5c",
+          "text": "\"Geysers\" . Encyclopædia Britannica . Vol. 10 (9th ed.). 1879. pp. 556– 558."
+        },
+        {
+          "id": "p-95b17ff6bdf0272f82a9ff59",
+          "text": "All Wikipedia articles written in British English with Oxford spelling"
+        }
+      ]
+    }
+  ],
+  "made": {
+    "runId": "pages-4_old-faithful_minimax-1",
+    "steps": [
+      { "version": "story-plan.v8", "model": "MiniMax-M3.1-Flash", "attemptId": "pages-4_old-faithful_minimax-1_plan" },
+      {
+        "version": "story-writer.v11",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_mended-refitted"
+      },
+      {
+        "version": "story-editor.v8",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_edit"
+      },
+      {
+        "version": "story-expert-read.v1",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_expert-one-facts-refitted"
+      },
+      {
+        "version": "story-fact-check.v7",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_facts-refitted"
+      },
+      {
+        "version": "stage-writer.v9",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_pictures-mended-again"
+      },
+      {
+        "version": "sketch-writer.v3",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_sketch-first-p11"
+      },
+      {
+        "version": "sketch-check.v3",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_right-sketch-refitted-1"
+      },
+      {
+        "version": "picture-check.v6",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_right-refitted-strict"
+      },
+      {
+        "version": "words-to-pictures.v1",
+        "model": "MiniMax-M3.1-Flash",
+        "attemptId": "pages-4_old-faithful_minimax-1_refit-mended-again"
+      }
+    ]
+  },
+  "share": "/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAJ2BLADASIAAhEBAxEB/8QAHQABAAAHAQEAAAAAAAAAAAAAAAECAwQGBwgFCf/EAGIQAAEDAwEDBggEEAgMBgIBBQEAAgMEBREGBxIhCBMxQVGRFCIyUmFxgaE3QrHBFRgjU1ZicnR1gpKztNHT4TM2c4SipLLwFhckQ2Nkg5OUwsPSNDVEVKPxJVUm4idFleP/xAAaAQEBAQEBAQEAAAAAAAAAAAAAAQIEBQMG/8QANhEBAQACAQQBAgQEBgEDBQAAAAECEQMEEiExMiJBBVFhcROBkfAUM6GxwdEGFRbhI0JSU5L/2gAMAwEAAhEDEQA/AObERF81EREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREHXewf4KbH/OP0iRZ+sA2D/BTY/wCcfpEiz9eVyfO/u7MfUERFhoREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREHAqIi9hwiIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiDrvYP8ABTY/5x+kSLP1gGwf4KbH/OP0iRZ+vK5Pnf3dmPqCIiw0IiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiDgVERew4RERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERB13sH+Cmx/wA4/SJFn6wDYP8ABTY/5x+kSLP15XJ87+7sx9QREWGhERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQcCoiL2HCIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiIOu9g/wU2P+cfpEiz9YBsH+Cmx/wA4/SJFn68rk+d/d2Y+oIiLDQiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiIOBURF7DhEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREHXewf4KbH/OP0iRZ+sA2D/BTY/5x+kSLP15XJ87+7sx9QREWGhERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQcCoiL2HCIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiIOu9g/wU2P+cfpEiz9YBsH+Cmx/zj9IkWfryuT5393Zj6giIsNCIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIg4FREXsOEREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQdd7B/gpsf84/SJFn6wDYP8FNj/nH6RIs/Xlcnzv7uzH1BERYaEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERBwKiIvYcIiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIg672D/BTY/wCcfpEiz9YBsH+Cmx/zj9IkWfryuT5393Zj6giIsNCIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAilc9rMbzg3JwMnpKmQERQJDQXOIAHEk9SCKLwarX2kqKXmqjU1mikzgsdWR5B9IzwXpW68228RmS23GjrmN6XU0zZAPa0lWyxNrxERRRERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREHAqIi9hwiIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiDrvYP8FNj/nH6RIs/WAbB/gpsf8AOP0iRZ+vK5Pnf3dmPqCIiw0IiICIiAiYJ6lHdPYUEETB7CmD2ICJkqO8UEEUd49qb7u1BBFHfd2qG8e0oCIiAiIgIiICIiAiIgKjWVAo6SepLHPEMbpN1oyXYGcBVlAgEYIyCg5gobW/aa2bUmpK2qnnqJXiGGOTEdOwHAa0ccY/vknK2JsPv1yZcb5pGuqpq6C17klLPKS5zI3fEJ9HDHt6uiyumw7UFsuNQ7RmoaaittS8yGkq2k8wT0hh3XZHZ0HtJxlZxs22dQaBoKjfq319zrniSrq3jG+RnDQOwZPpOT6AO/m5eLLjmOPty8fHnM7bfC61/r+17PbN9EK/M00hLKelY4B87vmA6z1ekkA6QrWas2nSeHamuU9vtjzvQ22nO6A3qyD1+l2T6gpa+rO0nadcrrUuEtrtL+YpYzxa4NJDT6iQ559YCzFffpemkndl7fDqOe77cWLRbNNMxsDXUUkpx5T5359xAVtUbNaSmlFXYq+ttVbHxjkjlJAPr8od6zJF23DG/Zyzkyn3SaC2wXO13aHS2vA0TSODKa6DAbJno3+gYPRvcPSOkrdD3tjY573NaxoJc5xwAO0rn3WWnI9R2aWAMb4VEC+neekO7M9h6P8A6XhVusNeal0tbNFTW6qo4uENTXvY/M8Y8kOJHAADjxy7A7SD5vP0f1fQ7+HqZcfqZ9q3b8BcH2jRFtF5q2ndNU8EwDt3QMFw+2yB6wsYmvG1y6/VZ9SUtAHcRDExrdz0Zaw/2ivSsdhodP0LaSiiDRgb7z5Uh7SV6K6uPpMMZ5jnz6rK3w8CHW+1rTR56Woob/Tt4ujdEC4D8UMcT3rY+zzbFZtdvNBJG613dvlUc7s7+Oncdw3sdmAfR1rF1ius9KC4xfRa2b1Pd6QiWOWLxXSFvEDI+Nw4H0LHN0eGU3j4a4uqyl1k6RRYRsn183XWko62qextwpDzFaOgb4HB/oDhx9eR1Kpq/a1pnRlaLfWS1NXXlocaWii5x7QRkE8QBkccZyvK7Mu7t15eh3TW2Zosb0btBsGuoZX2epeZYMc9TzM3JY89GR2ekZCyRZssuqsu/QiIooiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIg4FREXsOEREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQdebB8f4qLHkn/wBR1f6xIs/w3tPcsA2D5OyixjP/ALjr/wBYkWf7h9HevK5Pnf3dmPqGG+c7u/eni9p7k3HejvTdI/8AtYU4elQ4IiKIiICZPaiIGT2lR3ndpUEQR3im96B3KCII732rU3vtWqCIiO8PNao748xqlBwo7/ob3II7/wBq3uUN89je5R5w9jfyQm+exv5IQSk57O5EJyiKIiICIiAiIgju+kd6jufbN71onWuu9T6s1ZcdPaauRtFttUnM1FXG0iWSUZDgDnOAQQAMdGSegLyqTWOsdmtdTVlxvk9/scsrY6ltUC+WIE+U0kk5xnHHB6COhdM6TO49z4XnxmXa6L3Ptm96s7s6SK11j4v4RsDy3B6904VeKVk0TJY3BzHtDmkdYPQpiA4FrgCDwIPWuZ9nMWySNo07UvHlOq3A+xjcD3+9ZusI0tC7SGsb7pCqDo9yoc+m3vjtHQfxmbrvYVm6/RcVlxljxuWWZXYiybRujJdTSumme6Ghiduve3ynnzW/rWxotB6cij5sWyN3aXPcSfblfPk6jHC6bw4Ms5tpNFsPV+zmKmppK+zBwbGC6SmJLvFHSWk8fYf3LBbbbaq7VkdJRxGWZ/QB1DtJ6gt4cuOc7oxnx5Y3VWyLZNFslh5lprblIZSOIhYA0H1np7gvL1Dszq7ZTOqrfOa2Ngy+MtxI0do7VmdRx2621eDOTemFKWR4jY57uDWgk+pTIQCMEZBX2fFq7SmjqfVfht2q3zU9FPUvdFSxOxniTxPYM471f6I+hul7zerbWyx0s4lAhfUODd+LjjBPowf/AKVno6+1tlddKOhtFwu1rp6l27NSxF5iySBnAxhwbnpHQVlti0NddqOpqGsvFgqbXp+iyZTVNMctV0HcHQ7B7RwAzxyQuXLkwwnd93XMM8r2/ZebOXtu22QV1mcJaSmt7mV08XGNxOQ0EjgTnc/JPYt+LzrDp2zaXovArNbYKGnzvFsY8o9pPST6SvS3h5o715PNyfxMu538eHZj2oIo5Hmj3qHsXyfQREQEREBERAREQEREBERAREQEROCAijhvne5MN873IIIo4HaoICJlR3j6O5A8XsPemW9h703z6O5N93b7kQy3sPemR2Jvu7U33dqDgRERew4hERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERB15sHH/wDaix8R/wCo/SJFn+79sFgOwZjjsosZDSR/lHV/rEiz0gjpBC8rk+ddmPqJtz7Zvem59u1S5woh5Hm9wWFR3R5zVDA84KPOO+1/JCc477X8kIJcDtUcN849yFxPZ3BQQTYZ5x/JTDPOd3fvUqIJsR9ru5Q8Xtd3KCIocdSIiCIcR2dyiJD2N/JCgN3rJ7lECPtd3IiPO9rG9yGQH4jfeogwjqcfZ+9R34fNPcqKZc3zB3lMjzR71V5yLqZ7ggkZ5g7ggpgj62D3qYfyPyqcHPQGD2BTtY49bPyQmjalg/WPlTH+gPvVcRnzvcE5s+ee4K6Tahu/6B3eU3P9C7vVfmft3e5QNOD8d/epo28bUOobTpW2yXK81EdHSs4b8jjlx81o6XH0DisU05tu0Tqe5NttLWSU9RId2IVTDG2U9gPRk9QOCVi/KHhdBddIzV2TY21EgnLhlglw3d3+roDsegOWB7QKq2VlmhhopYJ7i6aMUbaZwdJvbw8nd49Hvwu3h6bHPDutc/Jz3HOYyPR1JDUbMdc3l11pZ22e81LqumrGMLmNc4ucWH0jJGOngD0Febc7g/aVPT6X0xDLVuqJGOqKkxOEcEYPlOyMgdefYMkrpintklXaqeG6RQTSmJnPse0OaX4G9wPDpykdtt9ipJZIoqKgpY2l8jmNbExrQMknAAAA60nWZTDs0Xp8bl3MP2ia0i2a6Ug8EibUV8m5SUFO4E77gAMnHHAHeSB1rVLqHXF3d4fc9b3Olq3HfENI9zIoj2Ya4A93erHartOotX6ltc1qpJprVYanffWbpxLvOZk4xwHicM8TnqWXUtVBXU7KimlZNDIMtew5BC6Ok4Me3eU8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6yqIEEdIIUEREEREBERAREQTtic7oLPa8D51UEE3UGH2tKoIirjm6hv+bb+S0qHOVDfi7vqYB8yoIgreEzA8ZHfIoirf8Yb3rc79aogZ6wFMGN+uMHf+pBUNQ09NPGfWXfrUpkjP+ZA+5cfnUObb9ej7nfqUpaB0PafVlAJZ1NcPWf3KVERBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAUQcdncoIgnEhHU38kIZCelrfyQFIiCJIPxQoIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiCPBRy3sPepUQTZZ5rvyv3ISzqa7v/cpUQROOpQREBERAREQEREBERAREQRBx1A+tTibH+bjPrCpogq8/wD6KL8lQMuf82weoKmiKiTnqAUEREEREBERAUQCezvUEQTiNx62/lBDGR1t/KCkRBEjHZ3qCIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiIP//Z"
+}

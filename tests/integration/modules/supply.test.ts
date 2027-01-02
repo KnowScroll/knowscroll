@@ -5,7 +5,6 @@ import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identit
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import type { CreateContentRequest } from '@knowscroll/contracts';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { eraseUniverse } from '@knowscroll/backend/infrastructure/erasure';
@@ -25,7 +24,8 @@ import {
   experienceEvidenceReadProviders,
   checkRequestSource,
 } from '@knowscroll/backend/modules/experience/nest-providers';
-import { produceScrollQueue, SCROLL_PRODUCTION_VERSION } from '@knowscroll/backend/modules/content';
+import { produceScrollQueue } from '@knowscroll/backend/modules/content';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { READ_EXPLORATION_SNAPSHOT } from '@knowscroll/backend/modules/personal-context';
 import {
   CREATE_CONTENT_REQUEST,
@@ -47,18 +47,20 @@ import {
 import { buildFromProviders } from '../support/providers.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
-import { markLibraryV1 } from '../support/scroll-v2.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { lendRecipesToCreate } from '../support/commissioned-story.js';
+import { storeStory } from '../support/story.js';
+import { bothFormats } from '../support/capabilities.js';
 
 /** CI fixtures only: actual PostgreSQL/pg-boss/admission/receipts, no provider or live content. */
 describe('Supply private demand foundation (real PostgreSQL, authored CI content)', () => {
   // Create commissions only v1 recipes (D-138): this file tests private demand on the v1 library.
-  const restoreLibrary = markLibraryV1();
+  const restoreLibrary = lendRecipesToCreate();
   afterAll(restoreLibrary);
   let database: TestDatabase<Database>, content: Awaited<ReturnType<typeof scrollUseCases>>;
   let create: CreateRequest, read: ReadRequest, cancel: CancelRequest, resolve: ResolveRequest, ports: SupplyPorts;
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
-  const capabilities = { ...FULL_V1_CAPABILITIES, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+  const capabilities = bothFormats;
   beforeAll(async () => {
     database = await createTestDatabase<Database>('supply');
     content = await scrollUseCases(database);
@@ -73,11 +75,9 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       [
         CONFIG,
         {
+          makesStories: true,
           supplyCreateDailyCap: 50,
           supplyPlannerCreateDailyCap: 5,
-          supplyAskDailyCap: 20,
-          supplyAskPersonDailyCap: 5,
-          madeToOrderEnabled: true,
         },
       ],
       [FENCE_PERSONAL_RECORDING, fencePersonalRecording],
@@ -149,16 +149,10 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
     ).rows;
   }
   async function admit(topicId = 'earth.greenhouse-effect') {
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.draft.title = 'Authored CI Supply fixture';
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-supply-${randomUUID()}`;
-    const r = await content.importScroll(source);
-    if (r.kind !== 'imported') throw new Error('CI fixture admission refused');
+    const r = await storeStory(database.db, {
+      unit: `ci-supply-${randomUUID()}`,
+      parts: { title: 'Authored CI Supply fixture' },
+    });
     await database.db
       .insertInto('content.encounter_topics')
       .values({ asset_id: r.assetId, asset_revision: r.revision, topic_id: topicId, role: 'primary', weight: 1 })
@@ -241,7 +235,7 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       .values({
         id: randomUUID(),
         topic: 'tides',
-        policy_version: SCROLL_PRODUCTION_VERSION,
+        policy_version: STORY_PRODUCTION_VERSION,
         target_revision: 1,
         scope_generation: 1,
         state: 'rejected',
@@ -620,13 +614,7 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       kind: 'entered',
       value: asset,
     });
-    const corrected = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    corrected.assetId = asset.assetId;
-    corrected.publication.explanationUnitId = (
+    const unit = (
       await database.db
         .selectFrom('content.asset_revisions')
         .select('explanation_unit_id')
@@ -634,8 +622,10 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
         .where('revision', '=', asset.assetRevision)
         .executeTakeFirstOrThrow()
     ).explanation_unit_id;
-    corrected.draft.title = 'Authored CI corrected Supply fixture';
-    expect(await content.importScroll(corrected)).toMatchObject({ kind: 'imported', revision: 2 });
+    await storeStory(database.db, {
+      replaces: { assetId: asset.assetId, revision: 1, unit },
+      parts: { title: 'Authored CI corrected Supply fixture' },
+    });
     const oldCurrent = await withScope()(p.authority, (s) => lockCurrentEncounters(s, { refs: [asset], capabilities }));
     expect(oldCurrent).toMatchObject({ kind: 'entered', value: [{ ref: asset, availabilityRevision: 4 }] });
     if (oldCurrent.kind === 'entered') expect(oldCurrent.value[0]?.encounter).toBeUndefined();

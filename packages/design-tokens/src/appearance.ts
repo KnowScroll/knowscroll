@@ -61,7 +61,7 @@ export interface AppearancePalette {
   readonly preparingB: string;
   /** The focus ring drawn on the ground (WCAG 1.4.11: 3:1 against paper and paper-2). */
   readonly focus: string;
-  /** The Hypothetical status (What-if cards, a picked choice): ground, text and dashed edge. */
+  /** The Hypothetical status (a region of a map that is only supposed): ground, text and dashed edge. */
   readonly hypotheticalGround: string;
   readonly hypotheticalText: string;
   readonly hypotheticalEdge: string;

@@ -2,9 +2,8 @@ import type { ReportedUsage } from '../../domain/budgets.js';
 import type { ModelReply, QuotaObservation, StopReason } from '../../application/ports.js';
 
 /**
- * Pure parsing of Anthropic Messages replies, shared by the MiniMax route (Anthropic-compatible) and the Anthropic
- * API itself (providers-and-secrets.md). `judgeQuota` and the `base_resp` reading are MiniMax's own and are inert for
- * a reply that has none of them. Nothing here logs or keeps raw provider text beyond the answer the harness validates.
+ * Pure parsing of Anthropic Messages replies, of MiniMax's Anthropic-compatible route
+ * (providers-and-secrets.md). Nothing here logs or keeps raw provider text beyond the answer the harness validates.
  */
 
 /** Largest token count accepted from a provider (anything larger is treated as not reported). */

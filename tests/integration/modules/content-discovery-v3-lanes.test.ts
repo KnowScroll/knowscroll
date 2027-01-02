@@ -16,11 +16,11 @@ import { continueLane } from '../../../packages/backend/src/modules/content/adap
 import { DISCOVERY_LANE_QUOTAS } from '../../../packages/backend/src/modules/content/domain/discovery-lanes.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { textCapabilities } from '../support/scroll.js';
+import { bothFormats } from '../support/capabilities.js';
 
 /** The catalogue release the lanes read (the one the test database was seeded with: release 1, the library plan). */
 const catalogue = planSnapshot();
-const capabilities = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const capabilities = bothFormats;
 
 /** The topics of the fixture library, how many assets each has, and the catalogue system each belongs to. */
 const SHAPE: readonly { readonly topic: string; readonly count: number; readonly system: string }[] = [

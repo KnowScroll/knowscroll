@@ -18,7 +18,7 @@ import {
   waitForHttp,
   type ReleaseProcess,
 } from '../support/processes.js';
-import { textCapabilities } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
 
 /** Actual installed backend parsers, operator, API/range boundary and durable evidence, through
  * deployed release trees. Evidence: CI fixtures + generated video + real PostgreSQL, no provider. */
@@ -118,7 +118,7 @@ describe('Reel journey in the installed release trees', () => {
       commandId: randomUUID(),
       target: { kind: 'reel', assetId },
       origin: { kind: 'direct' },
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     });
     expect(opened.status).toBeUndefined();
     if (opened.status !== undefined) throw new Error('Direct Reel fixture returned a Composer outcome');

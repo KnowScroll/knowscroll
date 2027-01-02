@@ -23,6 +23,8 @@ import {
   waitForHttp,
   type ReleaseProcess,
 } from '../support/processes.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 const policyPath = '/v1/privacy/recording';
 const batchPath = '/v1/observations/recording-batch';
@@ -132,12 +134,7 @@ describe('recording policy and v2 intake through the installed graph', () => {
       commandId: randomUUID(),
       target: { kind: 'scroll', assetId },
       origin: { kind: 'direct' },
-      capabilities: {
-        documentSchemas: ['scroll-document.v1'],
-        blocks: Object.fromEntries(
-          ['fallback', 'paragraph', 'subheading', 'list', 'quote', 'callout', 'disclosure'].map((t) => [t, [1]]),
-        ),
-      },
+      capabilities: scrollCapabilities,
     };
     const opened = await post('/v1/experience/open', inputOpen, headers(p));
     expect(opened.status).toBe(200);
@@ -207,27 +204,7 @@ describe('recording policy and v2 intake through the installed graph', () => {
       { onIdleClientError: () => undefined },
     );
     origin = `http://127.0.0.1:${await freePort()}`;
-    const imported = JSON.parse(
-      await operator([
-        'content',
-        'import-editorial',
-        '--file',
-        join(
-          releaseDirectory(),
-          'api',
-          'node_modules',
-          '@knowscroll',
-          'backend',
-          'dist',
-          'modules',
-          'content',
-          'starter',
-          'why-the-sky-is-blue.editorial-scroll.json',
-        ),
-      ]),
-    ) as { outcome: string; assetId: string };
-    expect(imported.outcome).toBe('created');
-    assetId = imported.assetId;
+    assetId = (await storeStory(handle.db)).assetId;
     const shared = {
       NODE_ENV: 'test',
       KS_WORLD: 'ci',

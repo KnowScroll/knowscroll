@@ -17,7 +17,6 @@ export { FIND_PAGES_WORST_SECONDS } from '../domain/library/page-search.js';
  */
 export {
   produceScrollQueue,
-  produceAnswerQueue,
   produceScrollJob,
   produceScrollSingletonKey,
   ProduceScrollJobSchema,
@@ -28,38 +27,13 @@ export {
  * is composed in the worker from `nest-providers`.
  */
 export { growTopicsQueue, GrowTopicsPayloadSchema, type GrowTopicsPayload } from '../production/topic-growth-events.js';
-export type {
-  RunScrollProduction,
-  ScrollProductionJobOutcome,
-  ScrollProductionSettings,
-  ProduceScroll,
-} from '../production/job.js';
-/**
- * The support check of a library Scroll (D-415): one check job for a held revision, and the sweep that hands over every held revision
- * that has no result. IDs only; the worker consumes both and sends the check after the delivery that held a revision.
- */
-export {
-  checkLibrarySupportQueue,
-  checkLibrarySupportJob,
-  sweepLibrarySupportQueue,
-  type CheckLibrarySupportJob,
-} from '../production/library-support-events.js';
-export { checkerVersionOfRecipe } from '../production/library-support-kinds.js';
+export type { RunScrollProduction, ScrollProductionJobOutcome, ProduceScroll } from '../production/job.js';
 /**
  * The release step of the release policy (#674, D-418): a sweep every ten minutes that releases a held library Scroll the policy allows. IDs
  * only; the worker consumes it, and it is off until the owner switches the policy on.
  */
 export { sweepReleasePolicyQueue } from '../production/release-policy-events.js';
 export { libraryRecipes, planLibraryProduction, planRegeneration } from '../domain/library/serving.js';
-/** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-477). */
-export {
-  estimateRegeneration,
-  SONNET_PRICES,
-  type EstimateLimits,
-  type PriceTable,
-  type RecipeFacts,
-  type RegenerationEstimate,
-} from '../domain/regeneration-estimate.js';
 export type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -83,6 +57,16 @@ export type ChooseScrollRecipe = (
   options?: ChooseRecipeOptions,
 ) => Promise<ScrollRecipeChoice>;
 export const CHOOSE_SCROLL_RECIPE = Symbol('content.chooseScrollRecipe');
+/**
+ * Sends the production job of one take of a recipe outside any transaction. The queue keeps one job per recipe, version and take
+ * while one is queued or running, so asking twice reaches one job (`already_queued`); once it finished or failed, asking again
+ * resumes the same business run.
+ */
+export type EnqueueScrollProduction = (
+  recipe: string,
+  take: number,
+  priority?: number,
+) => Promise<'queued' | 'already_queued'>;
 /**
  * Where one recipe's production stands (`stopped` for a key the plan does not hold) and the take a
  * send for it should name.
@@ -114,17 +98,13 @@ export {
   parseProductionRecipe,
   parseScrollTopic,
   MAX_TAKE_NUMBER,
-  REQUEST_BOUND_PER_TOPIC,
-  REQUEST_BOUND_V2_PER_TOPIC,
-  REQUEST_BOUND_V3_PER_TOPIC,
-  requestBoundOf,
-  SCROLL_PRODUCTION_VERSION,
-  WRITER_ARMS,
-  WRITER_ROLE_IDS,
+  STORY_PRODUCTION_VERSION,
+  STORY_REQUEST_BOUND,
 } from '../production/topics.js';
-export type { ScrollTopic, WriterArm } from '../production/topics.js';
+export type { ScrollTopic } from '../production/topics.js';
 /** Every recipe production can run: a code recipe or a stored one (`gen-…`, D-412). */
 export type { ProductionRecipeKey } from '../domain/library/serving.js';
 /** The statuses a stored recipe moves through, for the operator's list. */
 export { RECIPE_STATUSES, type RecipeStatus } from '../domain/library/generated.js';
 export type { ProduceScrollResult } from '../production/types.js';
+export type { LookRequest } from '../production/story/index.js';

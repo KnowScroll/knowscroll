@@ -8,9 +8,12 @@ import { borderWidth, content, layout, radius, spacing } from '@knowscroll/desig
 import { Banner, Button, IconButton, Skeleton, StateBlock, Tag, Text } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
+import { useTalkListLook } from '../conversations/talk-list-look';
+import { useStatusIcons } from '../shell/status-icons';
 import { BandTag } from './identity/band-tag';
 import { RoomBand } from './identity/room-band';
 import { RoomEmblem } from './identity/room-emblem';
+import { iconsOnBand } from './identity/room-ground';
 import { MemberRoom } from './member-room';
 import { isRoomId, type CurrentChannel } from './room-links';
 import { Guidelines, WhoIsHere } from './room-parts';
@@ -37,6 +40,7 @@ function RoomHeader({
   readonly onBack: () => void;
   readonly children?: ReactNode;
 }) {
+  useStatusIcons(iconsOnBand(identity));
   return (
     <RoomBand identity={identity} style={styles.header} testID="room-header">
       {(tone) => (
@@ -168,6 +172,9 @@ function RoomPage({ scope, channel }: { readonly scope: AccountScope; readonly c
   const router = useRouter();
   const { controller, state } = useContext(RoomWorkspaceContext)!;
   const view = state.view;
+  const { icons } = useTalkListLook();
+  // A room that is there has its band at the top, which sets them by its own colour.
+  useStatusIcons(view === undefined ? icons : undefined);
   useDocumentTitle(view?.room.name ?? 'Room');
   const back = () => (router.canGoBack() ? router.back() : router.replace('/conversations'));
   if (state.phase === 'loading')

@@ -1,81 +1,79 @@
-import { useCallback, type ComponentRef, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import type { AccountScope } from '@knowscroll/client-core';
-import { content, spacing } from '@knowscroll/design-tokens';
-import type { ScrollLocalPosition, ScrollPositionHandle } from '@knowscroll/ui';
-import { ActivatedScrollView } from '../scroll/activated-scroll-view';
-import { EncounterStrip } from './encounter-actions';
-import type { EncounterEntry } from './encounter-history';
+import { spacing, story } from '@knowscroll/design-tokens';
+import { Button, useDisplay, type ReaderHandle } from '@knowscroll/ui';
+import { coverBeside } from '../explore/offer-cover';
+import { ScrollReaderSurface } from '../scroll/scroll-reader-surface';
+import { stopToAsk } from '../scroll/scroll-session';
+import { useTabBarAway } from '../shell/tab-bar-away';
+import { continuationIntent } from './continuation-intent';
+import { readerContinuations } from './continuation-moves';
+import { retainTextVersion, type EncounterEntry } from './encounter-history';
 import { useEncounterMetrics } from './encounter-metrics';
 import { EncounterNotices } from './encounter-notices';
 import { encounterOrigin } from './encounter-origin';
-import { EncounterOriginChip } from './encounter-origin-chip';
 import type { EncounterSession, EncounterState } from './encounter-session';
-import { EncounterTopBar } from './encounter-top-bar';
-import { ScrollEnd } from './scroll-end';
-import { isScrollV2Entry, ScrollV2Encounter } from './encounter-scroll-v2';
-import type { OpenedScroll } from '../scroll/scroll-session';
-
-type ScrollEntry = Extract<EncounterEntry, { kind: 'scroll' }>;
-type ArticleEntry = ScrollEntry & { readonly scroll: OpenedScroll };
-
-function isArticleEntry(entry: ScrollEntry): entry is ArticleEntry {
-  return !isScrollV2Entry(entry);
-}
-
-/** Past this many pixels into the first block the opening's action row has scrolled away. */
-const OPENING_OFFSET = 160;
+import { EncounterFormatSwitch } from './encounter-top-bar';
+import { arrivalToSay, markArrivalSaid } from './part-arrival';
 
 /**
- * A Scroll as drawn in E02: Back and the format switch above the article, the same action set as
- * the Reel under the opening and floating once the article is underway, and the end of the
- * article as a boundary. Vertical reading never navigates (blueprint §18).
+ * A Scroll in the Explore encounter (V3 A1, G1 to G3). Reading never navigates; the Part moves and Next are the same navigation a
+ * Reel's edge tabs make, through the same session, so a continuation is only ever one the server admitted (the displayed link travels
+ * with the move).
  */
-function ArticleEncounter({
+export function ScrollEncounter({
   scope,
   entry,
   state,
   session,
   foreground,
   back,
-  hint,
 }: {
   readonly scope: AccountScope;
-  readonly entry: ArticleEntry;
+  readonly entry: Extract<EncounterEntry, { kind: 'scroll' }>;
   readonly state: EncounterState;
   readonly session: EncounterSession;
   readonly foreground: boolean;
   readonly back: () => void;
-  readonly hint: ReactNode;
 }) {
+  const router = useRouter();
+  const { breakpoint } = useDisplay();
+  const narrow = breakpoint === 'compact' || breakpoint === 'phone';
   const metrics = useEncounterMetrics();
-  const scrollPosition = useRef<ScrollPositionHandle>(null);
+  // A Scroll is read on the whole phone. Back is on its own row.
+  useTabBarAway(foreground);
+  const reader = useRef<ReaderHandle>(null);
   const playable = foreground && !state.overlay && state.phase === 'active';
   const origin = encounterOrigin(state.trail, entry, session.regionOriginOf(entry));
-  const [underway, setUnderway] = useState(false);
-  const endCard = useRef<ComponentRef<typeof View>>(null);
-  const { height: windowHeight } = useWindowDimensions();
-  const firstBlockId = entry.scroll.document.sections[0]?.blocks[0]?.id;
-  const lastBlockId = entry.scroll.document.sections.at(-1)?.blocks.at(-1)?.id;
-  const onPositionChange = useCallback(
-    (position: ScrollLocalPosition) => {
-      // Underway: past the opening, which holds its own action row.
-      const pastOpening = position.blockId !== firstBlockId || position.offsetWithinBlock > OPENING_OFFSET;
-      // The end card holds another row, so the floating one gives way as soon as any of it is on screen.
-      endCard.current?.measureInWindow((_x, top, _width, height) => {
-        const endVisible = height > 0 && top < windowHeight - metrics.bottom;
-        setUnderway(pastOpening && !endVisible);
-      });
-      if (endCard.current === null) setUnderway(pastOpening && position.blockId !== lastBlockId);
-    },
-    [firstBlockId, lastBlockId, windowHeight, metrics.bottom],
+  const moves = readerContinuations(entry.context.continuations, (state, direction) =>
+    session.navigate(continuationIntent(state, direction)),
   );
+  const series = entry.context.series;
+  const after = session.coverAfter(entry);
+  const offerAfter = after?.hand.offers[after.index];
+  const reel = entry.context.variants.find((variant) => variant.kind === 'reel');
+  const switchToReel = () =>
+    reel?.status === 'ready' ? session.navigate({ mode: 'variant', to: 'reel' }) : session.openRequest('reel');
+  // "Part 2 · your place in Part 1 is kept" is for the step forward, once: not for a Back or an Undo that returns here.
+  const [arrival] = useState(() => arrivalToSay(state.trail, entry));
+  useEffect(() => {
+    markArrivalSaid(entry);
+  }, [entry]);
   useLayoutEffect(() => {
     if (!playable) return;
     session.bindSurface(entry, {
       capture: () => {
-        const value = scrollPosition.current?.capture();
-        return value ? { kind: 'scroll', value } : undefined;
+        const place = reader.current?.capture();
+        if (place?.kind !== 'paragraph') return place;
+        const value = {
+          assetId: entry.offer.assetId,
+          revision: entry.offer.assetRevision,
+          blockId: place.stopId,
+          offsetWithinBlock: 0,
+        };
+        return { kind: 'scroll', value };
       },
       pause: () => undefined,
     });
@@ -84,71 +82,97 @@ function ArticleEncounter({
   }, [entry, session, playable]);
   return (
     <View style={styles.page}>
-      <View style={[styles.top, { paddingTop: metrics.top, paddingHorizontal: metrics.side }]}>
-        <EncounterTopBar entry={entry} session={session} surface="paper" back={back} />
-        {origin === undefined ? null : (
-          <View style={styles.origin}>
-            <EncounterOriginChip origin={origin} onBack={back} />
+      <ScrollReaderSurface
+        scroll={entry.scroll}
+        observer={entry.recorder.observer}
+        paused={!playable}
+        fromCover={entry.fromCover !== undefined && !entry.restored && !entry.started}
+        initialStopId={entry.position?.kind === 'scroll' ? entry.position.value.blockId : undefined}
+        startsWithTextVersion={entry.textVersion}
+        onTextVersion={(on) => retainTextVersion(entry, on)}
+        handleRef={reader}
+        arrival={arrival}
+        partLabel={series === undefined ? undefined : `Part ${String(series.part)} of ${String(series.total)}`}
+        moves={{
+          universe: () => router.navigate('/universe'),
+          save: {
+            saved: entry.context.actions.saved,
+            busy: state.actionPending === true,
+            onPress: () => {
+              if (state.actionPending || state.actionFailed) return;
+              session.act(entry.context.actions.saved ? 'unsave' : 'save');
+            },
+          },
+          // Like the whole Scroll (D-429): private, no count, "more like this" to the feed, as on a Reel.
+          like: {
+            liked: entry.context.actions.liked,
+            busy: state.actionPending === true,
+            onPress: () => {
+              if (state.actionPending || state.actionFailed) return;
+              session.act(entry.context.actions.liked ? 'unlike' : 'like');
+            },
+          },
+          shareScroll: () => session.openShare(),
+          nextTopic: () => session.navigate({ mode: 'vertical', direction: 'next' }),
+          nextCover: after &&
+            offerAfter && {
+              title: offerAfter.metadata.title,
+              picture: offerAfter.cover.picture,
+              beside: coverBeside({ ...after, scope, session }),
+              onPress: () => session.goToCoverAfter(entry),
+            },
+          ...moves,
+          ask: () => {
+            const stopId = stopToAsk(entry.scroll, reader.current?.capture());
+            if (stopId === undefined) session.openRequest();
+            else session.openRequest('ask', { stopId });
+          },
+          // "Make it a full Scroll" under a Quick answer opens Ask from here at the paragraph, with the selected words as
+          // the first draft of the question the person may change (D-244, D-253).
+          makeScroll: (stopId: string, passage: string, question?: string) => {
+            session.openRequest('ask', { stopId });
+            session.requests.edit({
+              about: true,
+              text: (question ?? `Tell me more about “${passage}”`).slice(0, 280),
+            });
+          },
+          formatSwitch: <EncounterFormatSwitch entry={entry} session={session} showIcons={!narrow} terse={narrow} />,
+          format: switchToReel,
+          back,
+          backLabel: origin && `${origin.from}. ${origin.backLabel}`,
+        }}
+        moreBody={(close, shareScroll) => (
+          <View style={styles.more}>
+            <Button
+              label="Share this Scroll"
+              icon="share"
+              onPress={() => {
+                close();
+                shareScroll();
+              }}
+            />
+            <Button
+              label="Your path and more options"
+              onPress={() => {
+                close();
+                session.setOverlay(true);
+              }}
+            />
           </View>
         )}
-      </View>
-      <View style={styles.article}>
-        <ActivatedScrollView
-          scope={scope}
-          scroll={entry.scroll}
-          observer={entry.recorder.observer}
-          positionRef={scrollPosition}
-          initialPosition={entry.position?.kind === 'scroll' ? entry.position.value : undefined}
-          onPositionChange={onPositionChange}
-          paused={!playable}
-          topInset={spacing[3]}
-          bottomInset={metrics.bottom + spacing[6]}
-          readingBottomInset={metrics.bottom}
-          afterHeader={<EncounterStrip entry={entry} state={state} session={session} align="start" />}
-          endSlot={<ScrollEnd entry={entry} state={state} session={session} innerRef={endCard} />}
-        />
-        <View style={[styles.notices, { left: metrics.side, right: metrics.side }]} pointerEvents="box-none">
-          <EncounterNotices entry={entry} state={state} session={session} />
-        </View>
-        {underway ? (
-          <View
-            testID="encounter-floating-actions"
-            style={[styles.floating, { right: metrics.side, bottom: metrics.bottom + spacing[2] }]}
-            pointerEvents="box-none"
-          >
-            <EncounterStrip entry={entry} state={state} session={session} />
-          </View>
-        ) : null}
-        {hint === null ? null : <View style={[styles.hint, { bottom: metrics.bottom + spacing[2] }]}>{hint}</View>}
+      />
+      <View
+        style={[styles.notices, { top: metrics.top + spacing[12], left: metrics.side, right: metrics.side }]}
+        pointerEvents="box-none"
+      >
+        <EncounterNotices entry={entry} state={state} session={session} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, minHeight: 0, backgroundColor: content.paper },
-  top: { paddingBottom: spacing[2], backgroundColor: content.paper, gap: spacing[2] },
-  origin: { alignItems: 'flex-start' },
-  article: { flex: 1, minHeight: 0 },
-  notices: { position: 'absolute', top: spacing[2], gap: spacing[2] },
-  floating: { position: 'absolute' },
-  hint: { position: 'absolute', left: spacing[4], right: spacing[4] },
+  page: { flex: 1, minHeight: 0, backgroundColor: story.colour.ground },
+  more: { gap: spacing[3], alignItems: 'flex-start' },
+  notices: { position: 'absolute' },
 });
-
-/** A Scroll in the encounter: a v2 document is read as Folio's essay, a v1 document in the article. */
-export function ScrollEncounter({
-  scope,
-  entry,
-  ...rest
-}: {
-  readonly scope: AccountScope;
-  readonly entry: ScrollEntry;
-  readonly state: EncounterState;
-  readonly session: EncounterSession;
-  readonly foreground: boolean;
-  readonly back: () => void;
-  readonly hint: ReactNode;
-}) {
-  if (isScrollV2Entry(entry)) return <ScrollV2Encounter {...rest} entry={entry} />;
-  return isArticleEntry(entry) ? <ArticleEncounter {...rest} scope={scope} entry={entry} /> : null;
-}

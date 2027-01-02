@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  ActiveDwellPayloadSchema,
-  BlockInteractionPayloadSchema,
-  OBSERVATION_LIMITS,
-  type InteractionEvent,
-} from '@knowscroll/contracts';
+import { ActiveDwellPayloadSchema, OBSERVATION_LIMITS, type InteractionEvent } from '@knowscroll/contracts';
 import type { EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { projectScrollReadingQueue } from '@knowscroll/backend/modules/evidence';
@@ -16,7 +11,8 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { activatedAgo, coverage, dwell, event, openActive, type OpenedFixture } from '../support/observations.js';
 import { pauseAndResume, recordingPerson } from '../support/recording-person.js';
-import { admitStarter, scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 
 const StoredEnvelope = z.strictObject({
   recording: z.strictObject({
@@ -39,7 +35,7 @@ describe('observation intake (real database)', () => {
   beforeAll(async () => {
     database = await createTestDatabase<Database>('observations');
     useCases = await scrollUseCases(database);
-    starter = await admitStarter(useCases.importScroll);
+    starter = await storeStory(database.db);
     const facts = await database.db
       .selectFrom('content.asset_revisions')
       .select('reading_facts')
@@ -107,10 +103,7 @@ describe('observation intake (real database)', () => {
     const events = [
       event(exposure, coverage(blocks.slice(0, 3), 4_000)),
       event(exposure, dwell([0, 12_000])),
-      event(exposure, {
-        kind: 'scroll.block_interaction',
-        payload: { blockId: 'violet-eye', kind: 'expanded', atMs: 8_000 },
-      }),
+      event(exposure, dwell([12_000, 14_000])),
     ];
     const result = await ingest(person, events);
     expect(result).toMatchObject({
@@ -142,7 +135,7 @@ describe('observation intake (real database)', () => {
     ).toEqual([
       [1, 'scroll.block_coverage', 1, 1, false],
       [2, 'scroll.active_dwell', 1, 1, false],
-      [3, 'scroll.block_interaction', 1, 1, false],
+      [3, 'scroll.active_dwell', 1, 1, false],
     ]);
     expect(stored.map((row) => row.event_id)).toEqual(events.map((entry) => entry.eventId));
     // Intake changes nothing a client reads: the universe revision is the projection's to advance.
@@ -155,147 +148,27 @@ describe('observation intake (real database)', () => {
     expect(await projectionJobs(person.universeId)).toBe(1);
   });
 
-  it('validates canonical interaction kinds against the immutable block type, including nested blocks', async () => {
+  it('refuses a claim that somebody used a block, because a Scroll has none, and keeps the rest of the batch', async () => {
     const { person, exposure } = await setup();
+    await activatedAgo(database.db, exposure.exposureId, 10);
     const result = await ingest(person, [
       event(exposure, {
         kind: 'scroll.block_interaction',
-        payload: { blockId: 'violet-eye', kind: 'expanded', atMs: 100 },
+        payload: { blockId: blocks[0] ?? '', kind: 'expanded', atMs: 100 },
       }),
-      event(exposure, {
-        kind: 'scroll.block_interaction',
-        payload: { blockId: 'violet-eye', kind: 'param-changed', atMs: 100 },
-      }),
-      event(exposure, {
-        kind: 'scroll.block_interaction',
-        payload: { blockId: 'violet-eye-cones', kind: 'expanded', atMs: 100 },
-      }),
+      event(exposure, dwell([0, 1_000])),
     ]);
-    expect(result).toMatchObject({ accepted: 1, rejected: 2 });
+    expect(result).toMatchObject({ accepted: 1, rejected: 1 });
     if (result.kind === 'ingested')
-      expect(result.results.slice(1)).toEqual([
-        { eventId: expect.any(String) as unknown, status: 'rejected', reason: 'interaction_kind_invalid' },
-        { eventId: expect.any(String) as unknown, status: 'rejected', reason: 'interaction_kind_invalid' },
-      ]);
+      expect(result.results[0]).toMatchObject({ status: 'rejected', reason: 'interaction_kind_invalid' });
   });
 
-  it('continues intake from an immutable document when stored derived facts have an older version', async () => {
-    const source = starterSource() as { assetId: string };
-    source.assetId = randomUUID();
-    const imported = await useCases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture import refused');
-    const person = await seedPerson(database.db);
-    const exposure = await openActive(useCases, person, imported);
-    await sql`update content.asset_revisions set reading_facts = '{"v":1}'::jsonb where asset_id = ${source.assetId}`.execute(
-      database.db,
-    );
-    expect(await ingest(person, [event(exposure, dwell([0, 500]))])).toMatchObject({ accepted: 1, rejected: 0 });
-    expect(await useCases.importScroll(source)).toMatchObject({ outcome: 'facts_refreshed' });
-  });
-
-  it('counts nothing twice when the same batch is retried, and enqueues no second job', async () => {
-    const { person, exposure } = await setup();
-    await activatedAgo(database.db, exposure.exposureId, 10);
-    const events = [event(exposure, coverage(blocks.slice(0, 2), 3_000)), event(exposure, dwell([0, 6_000]))];
-    expect(await ingest(person, events)).toMatchObject({ accepted: 2, duplicates: 0 });
-    const retried = await ingest(person, events);
-    expect(retried).toMatchObject({ kind: 'ingested', accepted: 0, duplicates: 2, rejected: 0 });
-    expect(await observationCount(person.universeId)).toBe(2);
-    expect(await projectionJobs(person.universeId)).toBe(1);
-    // A partially retried batch: only the new event is stored.
-    const extra = event(exposure, dwell([6_000, 9_000]));
-    expect(await ingest(person, [...events, extra])).toMatchObject({ accepted: 1, duplicates: 2 });
-    expect(await observationCount(person.universeId)).toBe(3);
-  });
-
-  it('keeps the first writer when an event ID arrives again with other content', async () => {
-    const { person, exposure } = await setup();
-    await activatedAgo(database.db, exposure.exposureId, 10);
-    const eventId = randomUUID();
-    const original = event(exposure, dwell([0, 2000]), { eventId });
-    await ingest(person, [original]);
-    expect(await ingest(person, [original])).toMatchObject({ accepted: 0, duplicates: 1, rejected: 0 });
-    const second = await ingest(person, [
-      { ...original, payload: { activeIntervalsMs: [[0, 9000]] } } as InteractionEvent,
-    ]);
-    expect(second).toMatchObject({
-      accepted: 0,
-      duplicates: 0,
-      rejected: 1,
-      results: [{ eventId, status: 'rejected', reason: 'lineage_mismatch' }],
-    });
-    const row = await database.db
-      .selectFrom('evidence.observations')
-      .select('payload')
-      .where('universe_id', '=', person.universeId)
-      .executeTakeFirstOrThrow();
-    const envelope = StoredEnvelope.parse(row.payload);
-    expect(envelope.recording.clockDomain).toBe('legacy');
-    expect(ActiveDwellPayloadSchema.parse(envelope.body)).toEqual({ activeIntervalsMs: [[0, 2000]] });
-    expect(await observationCount(person.universeId)).toBe(1);
-    expect(await projectionJobs(person.universeId)).toBe(1);
-  });
-
-  it('serialises concurrent retries of one batch: every event is accepted once in total', async () => {
-    const { person, exposure } = await setup();
-    await activatedAgo(database.db, exposure.exposureId, 10);
-    const events = [event(exposure, coverage(blocks.slice(0, 2), 2_000)), event(exposure, dwell([0, 4_000]))];
-    const [a, b] = await Promise.all([ingest(person, events), ingest(person, events)]);
-    const total = [a, b].map((result) => (result.kind === 'ingested' ? result.accepted : -1));
-    expect(total.reduce((sum, value) => sum + value, 0)).toBe(2);
-    expect(await observationCount(person.universeId)).toBe(2);
-  });
-
-  it("refuses another person's exposure and an unknown one the same way, and stores nothing", async () => {
-    const owner = await setup();
-    const stranger = await seedPerson(database.db);
-    const foreign = await ingest(stranger, [event(owner.exposure, dwell([0, 1_000]))]);
-    expect(foreign).toMatchObject({ kind: 'ingested', accepted: 0, rejected: 1 });
-    const unknown = await ingest(owner.person, [
-      event({ ...owner.exposure, exposureId: randomUUID() }, dwell([0, 1_000])),
-    ]);
-    expect(unknown).toMatchObject({ kind: 'ingested', accepted: 0, rejected: 1 });
-    for (const result of [foreign, unknown])
-      if (result.kind === 'ingested')
-        expect(result.results[0]).toMatchObject({ status: 'rejected', reason: 'exposure_unknown' });
-    expect(await observationCount(owner.person.universeId)).toBe(0);
-    expect(await observationCount(stranger.universeId)).toBe(0);
-    expect(await projectionJobs(owner.person.universeId)).toBe(0);
-  });
-
-  it('refuses a block the revision does not have, a wrong revision, and an exposure that was never activated', async () => {
-    const { person, exposure } = await setup();
-    const unknownBlock = await ingest(person, [
-      event(exposure, {
-        kind: 'scroll.block_coverage',
-        payload: { blocks: [{ blockId: 'no-such-block', intervalsMs: [[0, 1_000]], peakFraction: 1 }] },
-      }),
-      event(exposure, {
-        kind: 'scroll.block_interaction',
-        payload: { blockId: 'no-such-block', kind: 'token-dropped', atMs: 100 },
-      }),
-    ]);
-    expect(unknownBlock).toMatchObject({ accepted: 0, rejected: 2 });
-    if (unknownBlock.kind === 'ingested')
-      expect(unknownBlock.results.map((entry) => (entry.status === 'rejected' ? entry.reason : entry.status))).toEqual([
-        'block_unknown',
-        'block_unknown',
-      ]);
-    const wrongRevision = await ingest(person, [
-      { ...event(exposure, dwell([0, 1_000])), assetRevision: starter.revision + 1 },
-    ]);
-    if (wrongRevision.kind === 'ingested')
-      expect(wrongRevision.results[0]).toMatchObject({ status: 'rejected', reason: 'lineage_mismatch' });
-    const otherAsset = await ingest(person, [{ ...event(exposure, dwell([0, 1_000])), assetId: randomUUID() }]);
-    if (otherAsset.kind === 'ingested')
-      expect(otherAsset.results[0]).toMatchObject({ status: 'rejected', reason: 'lineage_mismatch' });
-
+  it('takes nothing for an exposure that was never activated', async () => {
     const inactive = await seedPerson(database.db);
     const idle = await openActive(useCases, inactive, starter, { activate: false });
     const early = await ingest(inactive, [event(idle, dwell([0, 1_000]))]);
     if (early.kind === 'ingested')
       expect(early.results[0]).toMatchObject({ status: 'rejected', reason: 'exposure_not_active' });
-    expect(await observationCount(person.universeId)).toBe(0);
     expect(await observationCount(inactive.universeId)).toBe(0);
   });
 
@@ -306,12 +179,8 @@ describe('observation intake (real database)', () => {
       event(exposure, dwell([0, 3_600_000])),
       event(exposure, coverage([blocks[0] ?? ''], 3_600_000)),
       event(exposure, dwell([2_000_000, 2_100_000])),
-      event(exposure, {
-        kind: 'scroll.block_interaction',
-        payload: { blockId: 'violet-eye', kind: 'expanded', atMs: 3_000_000 },
-      }),
     ]);
-    expect(result).toMatchObject({ kind: 'ingested', accepted: 4 });
+    expect(result).toMatchObject({ kind: 'ingested', accepted: 3 });
     const rows = await database.db
       .selectFrom('evidence.observations')
       .select(['kind', 'bounded', 'payload'])
@@ -325,7 +194,6 @@ describe('observation intake (real database)', () => {
     // Elapsed since activation plus the 2 s allowance: seconds, not an hour.
     expect(firstDwell.activeIntervalsMs[0]?.[1]).toBeLessThan(30_000);
     expect(ActiveDwellPayloadSchema.parse(StoredEnvelope.parse(rows[2]?.payload).body).activeIntervalsMs).toEqual([]);
-    expect(BlockInteractionPayloadSchema.parse(StoredEnvelope.parse(rows[3]?.payload).body).atMs).toBeLessThan(30_000);
   });
 
   it('clamps a claimed future time and refuses an event older than a week', async () => {

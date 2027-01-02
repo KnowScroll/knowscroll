@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { AuthoringEvidence } from '@knowscroll/scroll-model/producer';
 import { RESEARCH_POLICY, researchUrl, type ResearchPage } from '../../../infrastructure/research/public-pages.js';
 
 /**
@@ -27,6 +26,8 @@ export class EvidenceRefusal extends Error {
 export const MIN_EVIDENCE_PASSAGES = 4;
 /** More passages than this are not offered; the earliest in page order stay. */
 export const MAX_EVIDENCE_PASSAGES = 64;
+/** What the search for a story may read: it needs the odd detail deep in a page more than it needs a short request. */
+export const STORY_EVIDENCE_PASSAGES = 240;
 const MIN_CHARS = 40;
 // The canonical claim statement is at most 600 characters.
 const MAX_CHARS = 600;
@@ -36,8 +37,10 @@ const digest = (text: string): string => createHash('sha256').update(text).diges
 /**
  * Cuts a paragraph into passages of 40 to 600 characters at sentence ends. A paragraph that fits
  * is one passage. A long one is split only where a sentence ends (an abbreviation or initial does
- * not end one), keeping a short last sentence with its neighbour. Text that cannot be split this
- * way is left out rather than clipped.
+ * not end one), keeping a short last sentence with its neighbour. Its last sentence may end without
+ * a full stop, as in "Einstein wrote to him:", where the quotation is the next paragraph: left out,
+ * nobody would know whose words those are. Text that cannot be split this way is left out rather
+ * than clipped.
  */
 function passagesOf(text: string): readonly { readonly start: number; readonly end: number }[] {
   if (text.length <= MAX_CHARS) return text.length >= MIN_CHARS ? [{ start: 0, end: text.length }] : [];
@@ -59,7 +62,8 @@ function passagesOf(text: string): readonly { readonly start: number; readonly e
     start = end;
     while (/\s/u.test(text[start] ?? '') && start < text.length) start++;
   }
-  if (start !== text.length || sentences.length > 128) return [];
+  if (start < text.length) sentences.push({ start, end: text.length });
+  if (sentences.length > 128) return [];
   // Group whole sentences into passages. `next[i]` is where the group starting at sentence i ends;
   // looking ahead keeps a short closing caveat with its neighbour instead of dropping it.
   const next = new Map<number, number>([[sentences.length, sentences.length]]);
@@ -114,7 +118,10 @@ function verifyFrozenResearch(pages: readonly ResearchPage[]): void {
  * what the first attempt saw. Throws `EvidenceRefusal` when the stored research no longer matches
  * its identities (`research_integrity`) or fewer than four passages exist (`evidence_insufficient`).
  */
-export function evidencePassages(pages: readonly ResearchPage[]): readonly EvidencePassage[] {
+export function evidencePassages(
+  pages: readonly ResearchPage[],
+  most: number = MAX_EVIDENCE_PASSAGES,
+): readonly EvidencePassage[] {
   verifyFrozenResearch(pages);
   const passages: EvidencePassage[] = [];
   for (const page of pages) {
@@ -127,12 +134,12 @@ export function evidencePassages(pages: readonly ResearchPage[]): readonly Evide
     }
   }
   if (passages.length < MIN_EVIDENCE_PASSAGES) throw new EvidenceRefusal('evidence_insufficient');
-  return passages.slice(0, MAX_EVIDENCE_PASSAGES);
+  return passages.slice(0, most);
 }
 
 /**
  * How many evidence passages one frozen page gives the writer: the count a recipe's page pool is made of. A recipe's pool is the
- * sum over its pages, as `evidencePassages` offers them, which the source checker keeps between 6 and 63. Unlike
+ * sum over its pages, as `evidencePassages` offers them, of which the source checker wants at least 6. Unlike
  * `evidencePassages` it never throws and does not verify the page: the caller holds frozen research the job already verified.
  */
 export function evidencePassageCount(page: { readonly passages: readonly { readonly text: string }[] }): number {
@@ -142,13 +149,4 @@ export function evidencePassageCount(page: { readonly passages: readonly { reado
 /** The context text the writer reads: one line per passage, `[e7] text`. */
 export function evidenceText(passages: readonly EvidencePassage[]): string {
   return passages.map((passage) => `[${passage.handle}] ${passage.text}`).join('\n');
-}
-
-/** What the authoring compiler needs to resolve cited handles and check figures against sources. */
-export function authoringEvidence(passages: readonly EvidencePassage[]): AuthoringEvidence {
-  return {
-    claimIdOf: new Map(passages.map((passage) => [passage.handle, passage.claimId])),
-    quoteOf: new Map(passages.map((passage) => [passage.claimId, passage.text])),
-    minDistinctCitations: MIN_EVIDENCE_PASSAGES,
-  };
 }

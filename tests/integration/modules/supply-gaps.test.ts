@@ -44,18 +44,18 @@ import { extractResearch } from '../../../packages/backend/src/infrastructure/re
 import { recordFoundPage } from '../../../packages/backend/src/modules/content/adapters/research-pages.js';
 import { PAGE_SEARCH_POLICY } from '../../../packages/backend/src/modules/content/domain/library/page-search.js';
 import { gapKeyOf } from '../../../packages/backend/src/modules/supply/adapters/postgres-gaps.js';
-import { SCROLL_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, gate, silent, signal } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { seedPerson } from '../support/fixtures.js';
-import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
+import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
 import { plannedIntent, realSupply } from '../support/planned-demand.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { orrinResearchFor, v2Capabilities } from '../support/scroll-v2.js';
-import { orrinV3, storedFormatsOf, V3_FORMATS } from '../support/scroll-v3.js';
+import { fixtureStoryWorker } from '../support/story-worker.js';
 import { releaseOneSnapshot } from '../support/release-one.js';
+import { scrollCapabilities } from '../support/capabilities.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
 const CONCEPTS = releaseOneSnapshot().all();
@@ -97,8 +97,6 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
     title,
     facetId,
     brief,
-    shape: 'mechanism' as const,
-    sections: ['What the two bulges are', 'Why they follow the moon round'],
     pages: [PAGE_A, PAGE_B],
   });
 
@@ -106,7 +104,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
   async function holdPages() {
     await sql`insert into content.scroll_production_runs
       (id, topic, policy_version, take, target_revision, scope_generation, state, writer_run_id, research, completed_at)
-      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
+      values (${randomUUID()}, 'tides', ${STORY_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
         ${JSON.stringify([researchPage(PAGE_A, 12), researchPage(PAGE_B, 6), researchPage(PAGE_C, 5)])}::jsonb, now())`.execute(
       db(),
     );
@@ -388,7 +386,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           format: 'scroll',
         },
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
       });
       if (asked.kind !== 'ok') throw new Error('CI ask refused');
       expect(await on.read(asker.authority, { requestId: asked.value.requestId })).toMatchObject({
@@ -402,7 +400,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
         topicIds: [PLANET],
         format: 'scroll',
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
         alreadyMet: [],
         intent: plannedIntent(),
       };
@@ -585,7 +583,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
         topicIds: [PLANET],
         format: 'scroll',
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
         alreadyMet: [],
         intent: plannedIntent(),
       };
@@ -603,7 +601,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           format: 'scroll' as const,
         },
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
       };
       // The Composer's decision (the real recorder of the loop, through the real persist port) is stored, and nothing is recorded.
       expect(await persistWith(person, supply.gapSignals)).toMatchObject({ kind: 'entered', value: 'stored' });
@@ -788,20 +786,17 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
       for (const key of after.recipes) expect(await jobsFor(key)).toBe(1);
     });
 
-    // #781: a stored recipe is a document v3 recipe, so the fake model answers the production writer in the document v3 reply shape (`orrinV3`).
     it('produces a recipe through the real job and keeps its Scroll held: nothing is served until an operator releases it', async () => {
       const [gap] = (await gaps()).filter((row) => row.status === 'commissioned' && row.planet === PLANET);
       const key = gap!.recipes[0] as `gen-${string}`;
       const asset = (
         await db().selectFrom('content.recipes').select('asset_id').where('key', '=', key).executeTakeFirstOrThrow()
       ).asset_id;
-      const production = fixtureProduction(db(), () => answerWith(orrinV3()), orrinResearchFor);
+      const production = fixtureStoryWorker(database);
       expect(await production.produce(key, false, signal(), true, 1)).toMatchObject({
         outcome: 'published',
         held: true,
       });
-      // The stored recipe is a document v3 recipe: the job wrote a `scroll-document.v3` with its `scroll-provenance.v3` (#781).
-      expect(await storedFormatsOf(db(), asset, 1)).toEqual(V3_FORMATS);
       expect(
         await db().selectFrom('content.assets').select('status').where('id', '=', asset).executeTakeFirst(),
       ).toEqual({ status: 'held' });
@@ -1061,7 +1056,6 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
     const oneDraft = (tag: string) =>
       answerWith({ drafts: [draft(`How the moon Orrin raises two bulges in its seas, ${tag}`, FACET_A, BRIEFS[0])] });
 
-    // #781: a stored recipe is a document v3 recipe, so the fake model answers the production writer in the document v3 reply shape (`orrinV3`).
     it('does not strand a gap whose take an operator rejected: the stored recipe is commissioned again with no model call, each round is counted, and the bound rejects the gap', async () => {
       const gap = await openTidesGap();
       const first = loop({ day: 9, script: () => oneDraft('rejected take') });
@@ -1070,14 +1064,12 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
       const asset = (
         await db().selectFrom('content.recipes').select('asset_id').where('key', '=', key).executeTakeFirstOrThrow()
       ).asset_id;
-      const production = fixtureProduction(db(), () => answerWith(orrinV3()), orrinResearchFor);
+      const production = fixtureStoryWorker(database);
       const reject = async (take: number) => {
         expect(await production.produce(key, false, signal(), true, take)).toMatchObject({
           outcome: 'published',
           held: true,
         });
-        // Each take is a document v3 (`scroll-document.v3`) written by the stored recipe's own plan (#781).
-        expect(await storedFormatsOf(db(), asset, take)).toEqual(V3_FORMATS);
         expect(
           await makeReviewGate(db()).reject({
             assetId: asset,

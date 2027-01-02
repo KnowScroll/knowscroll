@@ -124,8 +124,9 @@ export const UNSUPPORTED_HINTS: Readonly<Record<UnsupportedKind, string>> = {
     'A passage you cite says something narrower or different. Say only what it states, without the extra claim.',
 };
 
-/** Abbreviations whose full stop does not end a sentence; a segment that ends in one is joined to the next. */
-const ABBREVIATION_END = /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e|approx|Fig|Figs|Eq)\.$/u;
+/** Abbreviations whose full stop does not end a sentence, and the initials of a name ("E. V. Haughwout"); a segment that ends in one is joined to the next. */
+const ABBREVIATION_END =
+  /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e|approx|Fig|Figs|Eq|\p{Lu}(?:\.\s?\p{Lu})*)\.$/u;
 
 /**
  * The sentences of one text, in order. Sentence ends come from the platform's segmenter; a segment that stops at an
@@ -302,19 +303,6 @@ export interface CheckerRules {
   readonly shortNoClaim: boolean;
   /** A sentence of at most {@link SHORT_SENTENCE_KEY_WORDS} key words needs one shared key word from a quote of two (D-306). */
   readonly oneKeyWordAbout: boolean;
-  /**
-   * A quote must come from a passage the sentence's own block cites, not from any passage the answer cites (D-305). The library check
-   * asks for it (D-415): a Scroll's stops rest on their own passages, so a sentence supported only by another stop's passage is not supported
-   * where the reader reads it. Absent means false, which is the ask check's rule.
-   */
-  readonly ownPassagesOnly?: boolean;
-  /**
-   * A figure-free sentence that shares no key word with the passages it cites may be marked as stating no fact (the `unshared` ground).
-   * Absent means true, which is the ask check's rule: an answer of 8 to 12 sentences can spare a transition. A library Scroll cannot: a
-   * sentence that shares no word with its passages could say anything, and "no fact" would be the way past the check, so the library turns
-   * it off (D-415) and such a verdict is set aside (`no_claim_without_ground`).
-   */
-  readonly noClaimUnshared?: boolean;
 }
 
 /** The rules of ask-support-check.v4, which a Quick answer and a resident's answer keep. */
@@ -463,7 +451,6 @@ export function noClaimGround(
   if (namesTheGap(sentence.text)) return 'gap';
   if (sentence.label === true) return wordsOf(sentence.text).length <= MAX_LABEL_WORDS ? 'label' : undefined;
   if (rules.shortNoClaim && wordsOf(sentence.text).length <= MAX_SHORT_NO_CLAIM_WORDS) return 'short';
-  if (rules.noClaimUnshared === false) return undefined;
   const cited = new Set(citedTexts.flatMap((text) => [...contentStems(text)]));
   return [...contentStems(sentence.text)].some((stem) => cited.has(stem)) ? undefined : 'unshared';
 }
@@ -486,8 +473,7 @@ function ruleBrokenBy(
       return noClaimGround(sentence, citedTexts, rules) === undefined ? 'no_claim_without_ground' : undefined;
     case 'supported':
       if (!hasEnoughWords(verdict.quote)) return 'quote_too_short';
-      if (!(rules.ownPassagesOnly === true ? citedTexts : answerTexts).some((text) => quoteIsIn(verdict.quote, text)))
-        return 'quote_not_in_cited_passages';
+      if (!answerTexts.some((text) => quoteIsIn(verdict.quote, text))) return 'quote_not_in_cited_passages';
       return isAboutSentence(verdict.quote, sentence.text, rules) ? undefined : 'quote_not_about_sentence';
   }
 }
@@ -549,13 +535,7 @@ export function judgeVerdicts(
 /** The most sentences one request to the checker carries. A long answer is checked in batches, so no reply is cut short. */
 export const ASK_SUPPORT_BATCH_SENTENCES = 10;
 
-/** The most batches one draft may need. An answer with more sentences than this holds is not checked (D-267). */
-export const ASK_SUPPORT_MAX_BATCHES = 4;
-
-/**
- * The sentences split into runs of at most `size` ({@link ASK_SUPPORT_BATCH_SENTENCES} by default), in order. An empty answer has none.
- * The library's support check uses the same size and its own, longer, limit of batches (D-415).
- */
+/** The sentences split into runs of at most `size` ({@link ASK_SUPPORT_BATCH_SENTENCES} by default), in order. An empty answer has none. */
 export function batchesOf<Sentence extends SentenceUnderCheck>(
   sentences: readonly Sentence[],
   size: number = ASK_SUPPORT_BATCH_SENTENCES,

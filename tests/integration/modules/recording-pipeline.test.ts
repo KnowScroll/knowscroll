@@ -46,9 +46,10 @@ import {
 } from '@knowscroll/backend/modules/evidence';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
-import { admitStarter, scrollUseCases } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
 import { gate } from '../support/fixture-model.js';
+import { storeStory } from '../support/story.js';
 
 /** Actions-only disposable PG. These fixtures prove intake/qualification fences; full positive
  * Evidence→PC→Roles material change remains pending its separately allocated real owner. */
@@ -59,7 +60,7 @@ describe('recording Evidence intake and queued provenance', () => {
   beforeAll(async () => {
     database = await createTestDatabase<Database>('recording_pipeline');
     useCases = await scrollUseCases(database);
-    starter = await admitStarter(useCases.importScroll);
+    starter = await storeStory(database.db);
   });
   afterAll(async () => {
     await useCases.close();

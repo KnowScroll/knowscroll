@@ -3,29 +3,21 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createMigratedDatabase } from '../support/release-database.js';
 import { signal } from '../support/fixture-model.js';
-import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
-import { orrinResearchFor } from '../support/scroll-v2.js';
+import { enableProductionScope } from '../support/generated-scroll.js';
 import { releaseDirectory } from '../support/processes.js';
-import { orrinV3 } from '../support/scroll-v3.js';
+import { fixtureStoryWorker } from '../support/story-worker.js';
 
 /**
  * The review gate's commands from the built worker tree (D-138), as an operator runs them on a server:
- * list what is held, read it, decide, and what each command refuses. The held Scroll is the labelled
- * Orrin fixture produced through the real production job; no provider is called. The recipe is a document v3 recipe, as every recipe of
- * the library is since #790: the fixture's reply is written for the spike's plan, so the test sets that plan on the recipe for its own
- * process (the release process the commands run in keeps the library's plan).
+ * list what is held, read it, decide, and what each command refuses. The held Scroll is a labelled CI story made through the real production
+ * job; no provider is called.
  */
 describe('the review gate commands from the built release', () => {
   let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
-  const recipe = TOPICS['seasons-elsewhere'];
-  const planned = RECIPES['seasons-elsewhere'] as { scrollV3?: ScrollV3Plan };
-  const libraryPlan = planned.scrollV3;
+  const recipe = RECIPES['seasons-elsewhere'];
   const operatorName = 'ci-reviewer';
   let firstStopText = '';
 
@@ -36,23 +28,16 @@ describe('the review gate commands from the built release', () => {
       { onIdleClientError: () => undefined },
     );
     await enableProductionScope(handle.db);
-    planned.scrollV3 = spikePlanV3('seasons');
-    const produced = await fixtureProduction(handle.db, () => answerWith(orrinV3()), orrinResearchFor).produce(
-      'seasons-elsewhere',
-      false,
-      signal(),
-    );
+    const produced = await fixtureStoryWorker(handle).produce('seasons-elsewhere', false, signal());
     expect(produced).toMatchObject({ outcome: 'published', held: true, assetId: recipe.assetId, revision: 1 });
     const stored = await handle.db
       .selectFrom('content.asset_revisions')
       .select('document')
       .where('asset_id', '=', recipe.assetId)
       .executeTakeFirstOrThrow();
-    firstStopText = (stored.document as { sections: { beats: { text: string }[] }[] }).sections[0]!.beats[0]!.text;
+    firstStopText = (stored.document as { paragraphs: { text: string }[] }).paragraphs[0]!.text;
   });
   afterAll(async () => {
-    if (libraryPlan === undefined) delete planned.scrollV3;
-    else planned.scrollV3 = libraryPlan;
     await handle.close();
     await database.drop();
   });
@@ -185,17 +170,12 @@ describe('the review gate commands from the built release', () => {
     });
   });
 
-  it('shows what the answer check said in the list (passed, with no calls to check in a document v3) and the counts of the essay in its text', async () => {
-    const audit = await operator(['review-list', '--all']);
-    expect(lastLine(audit.stdout)).toMatchObject({
-      revisions: [{ answerCheck: { outcome: 'passed', calls: 0 } }],
-    });
+  it('says in the text what a stranger could not make out in a picture', async () => {
     const shown = await operator(['review-show', '--asset', recipe.assetId, '--revision', '1']);
-    // A document v3 has no calls, so its text carries no answer-check line: it opens with the counts of the essay and its pictures.
-    expect(shown.stdout).toMatch(/\d+ beats · \d+ pictures/u);
+    expect(shown.stdout).toContain('PICTURE CHECK: weak. Nobody is writing.');
   });
 
-  it('shows the regeneration state of a served recipe in production-status, and the answer check of its take', async () => {
+  it('shows the regeneration state of a served recipe in production-status', async () => {
     const status = await operator(['production-status', '--only', 'seasons-elsewhere']);
     expect(status.code).toBe(0);
     expect(lastLine(status.stdout)).toMatchObject({
@@ -207,7 +187,6 @@ describe('the review gate commands from the built release', () => {
           takes: 1,
           takesLeft: 2,
           regeneration: 'available',
-          check: { outcome: 'passed', calls: 0 },
         },
       ],
     });
@@ -219,7 +198,7 @@ describe('the review gate commands from the built release', () => {
     expect(lastLine(dry.stdout)).toMatchObject({
       command: 'content regenerate',
       dryRun: true,
-      requestBoundPerTake: 16,
+      requestBoundPerTake: 150,
       wouldQueue: [{ recipe: 'seasons-elsewhere', take: 2 }],
       skipped: [{ recipe: 'exoplanet-kinds', reason: 'not_published' }],
     });

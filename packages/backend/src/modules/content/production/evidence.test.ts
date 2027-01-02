@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractResearch } from '../../../infrastructure/research/public-pages.js';
-import {
-  authoringEvidence,
-  EvidenceRefusal,
-  evidencePassages,
-  evidenceText,
-  MAX_EVIDENCE_PASSAGES,
-} from './evidence.js';
+import { EvidenceRefusal, evidencePassages, evidenceText, MAX_EVIDENCE_PASSAGES } from './evidence.js';
 
 // Authored CI evidence only. No source fetch, provider call or generated product content.
 const sentence = (n: number) =>
@@ -34,13 +28,9 @@ describe('evidence passages', () => {
     expect(evidencePassages([structuredClone(page)])).toEqual(passages);
   });
 
-  it('reads as one line per passage and maps handles back to claim IDs and source text', () => {
+  it('reads as one line per passage', () => {
     const passages = evidencePassages([pageOf(paragraphs)]);
     expect(evidenceText(passages).split('\n')[2]).toBe(`[e3] ${passages[2]?.text}`);
-    const evidence = authoringEvidence(passages);
-    expect(evidence.claimIdOf.get('e4')).toBe(passages[3]?.claimId);
-    expect(evidence.quoteOf.get(passages[3]?.claimId ?? '')).toBe(passages[3]?.text);
-    expect(evidence.minDistinctCitations).toBe(4);
   });
 
   it('splits a long paragraph only at sentence ends, keeping every word and a short closing caveat', () => {
@@ -55,6 +45,20 @@ describe('evidence passages', () => {
       expect(part.text.length).toBeGreaterThanOrEqual(40);
       expect(part.text.length).toBeLessThanOrEqual(600);
     }
+  });
+
+  it('keeps the line that says who speaks before a quotation, though it ends without a full stop', () => {
+    const long = `${Array.from({ length: 7 }, (_, n) => sentence(n)).join(' ')} That winter the harbour master wrote to her:`;
+    expect(long.length).toBeGreaterThan(600);
+    const passages = evidencePassages([
+      pageOf([
+        long,
+        '“I have read your letter with the greatest interest, and I shall answer it in the spring.”',
+        ...paragraphs,
+      ]),
+    ]);
+    const quotation = passages.findIndex(({ text }) => text.startsWith('“I have read'));
+    expect(passages[quotation - 1]?.text).toMatch(/That winter the harbour master wrote to her:$/u);
   });
 
   it('leaves out a paragraph it cannot split at sentence ends instead of clipping it or refusing the page', () => {

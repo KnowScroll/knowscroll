@@ -1,4 +1,3 @@
-import type { AnswerCheckSummary } from '../answer-check.js';
 import type { GeneratedRecipeKey } from './generated.js';
 import { RECIPE_KEYS, RECIPES, type RecipeKey } from './index.js';
 
@@ -53,7 +52,7 @@ export type ScrollProductionState =
   | 'running'
   /** Its Scroll is admitted. */
   | 'published'
-  /** A v2 Scroll was produced and waits for an operator to read and release it; no take can start (D-138). */
+  /** A Scroll was produced and waits for an operator to read and release it; no take can start (D-138). */
   | 'held'
   /** Every take so far was rejected and another may start. */
   | 'retryable'
@@ -111,15 +110,13 @@ export function takeToSend(standing: ScrollProductionState, latestTake: number):
 }
 
 /**
- * Where a recipe stands as far as making another take of its published Scroll goes (D-197). Only a v2
- * library recipe whose Scroll is served can be regenerated: the new take is stored held, the served
+ * Where a recipe stands as far as making another take of its published Scroll goes (D-197). Only a
+ * recipe whose Scroll is served can be regenerated: the new take is stored held, the served
  * Scroll stays served until an operator releases the new one, and a recipe has at most three takes per
  * production version, which is what stops a loop of paid production.
  */
 export type RegenerationState =
-  /** The plan does not mark the recipe v2: it publishes without a read, so it is never regenerated. */
-  | 'not_v2'
-  /** No v2 Scroll is served yet; `produce-library` makes the first one. */
+  /** No Scroll of the recipe is served yet; `produce-library` makes the first one. */
   | 'not_published'
   /** Another take may start. */
   | 'available'
@@ -137,12 +134,10 @@ export type RegenerationState =
  * `heldRevision` says a revision of the asset waits for a decision, whichever version made it. Pure.
  */
 export function regenerationStanding(facts: {
-  readonly v2: boolean;
   readonly admitted: boolean;
   readonly jobs: readonly ProductionJobState[];
   readonly heldRevision: boolean;
 }): RegenerationState {
-  if (!facts.v2) return 'not_v2';
   if (!facts.admitted) return 'not_published';
   const latest = facts.jobs.at(-1);
   if (latest === 'research' || latest === 'writer') return 'running';
@@ -189,11 +184,9 @@ export interface LibraryRecipeStatus {
   /** Paid model attempts recorded on its jobs, across takes. */
   readonly attempts: number;
   /** Whether another take of its served Scroll may be made, and why not (D-197). */
-  readonly regeneration?: RegenerationState;
-  /** Takes still unused at the current production version; present for a v2 library recipe. */
-  readonly takesLeft?: number;
-  /** What the answer check said about the latest take; absent when no check ran for it. */
-  readonly check?: AnswerCheckSummary;
+  readonly regeneration: RegenerationState;
+  /** Takes still unused at the current production version. */
+  readonly takesLeft: number;
   /**
    * Why no take can start, when the recipe was stopped by a decision and not by its takes: `recipe_retired` (an operator retired it) or
    * `topic_retired` (its topic was turned down: retired in the catalogue or rejected by the owner, D-482).
@@ -289,7 +282,7 @@ export interface RegenerationPlan {
 }
 
 /**
- * What `content regenerate` sends: the next take of every recipe whose served v2 Scroll may be made
+ * What `content regenerate` sends: the next take of every recipe whose served Scroll may be made
  * again, and the running take of one that is under way. Every other recipe is skipped with the reason.
  * It never starts a first production (that is `produce-library`'s) and never a take past the third. Pure.
  */
@@ -297,17 +290,13 @@ export function planRegeneration(standing: readonly LibraryRecipeStatus[]): Rege
   const queue: ProductionSend[] = [];
   const skipped: { recipe: ProductionRecipeKey; reason: RegenerationSkip }[] = [];
   for (const row of standing) {
-    const state = row.regeneration ?? 'not_v2';
+    const state = row.regeneration;
     const take = regenerationTake(state, row.latestTake);
     if (take !== undefined) queue.push({ recipe: row.recipe, take });
     else if (state !== 'available' && state !== 'running') skipped.push({ recipe: row.recipe, reason: state });
   }
   return { queue, skipped };
 }
-
-/** Whether a recipe's Scroll is interactive: a stored recipe never is (it is a plain, explanation-first Scroll). */
-const isInteractive = (key: ProductionRecipeKey): boolean =>
-  Object.hasOwn(RECIPES, key) && RECIPES[key as RecipeKey].interactive;
 
 export interface LibraryProductionPlan {
   /** Jobs to send, in the order to send them. A take above 1 retries a rejected recipe. */
@@ -323,13 +312,9 @@ export interface LibraryProductionPlan {
  * What an operator's library run sends jobs for. A recipe with an admitted Scroll needs none, and a
  * recipe that cannot be taken again is skipped with the reason. A `running` recipe is sent again on
  * purpose: its job is resumed, which recovers a run a crash or a spent budget left unfinished (a job
- * that is still queued or active is not duplicated). A rejected recipe gets its next take. Interactive
- * recipes go first on request, because they are the ones most likely to need attention.
+ * that is still queued or active is not duplicated). A rejected recipe gets its next take.
  */
-export function planLibraryProduction(
-  standing: readonly LibraryRecipeStatus[],
-  options: { readonly interactiveFirst: boolean },
-): LibraryProductionPlan {
+export function planLibraryProduction(standing: readonly LibraryRecipeStatus[]): LibraryProductionPlan {
   const skipped = standing.flatMap((row) =>
     row.state === 'published' || row.state === 'held' || row.state === 'stopped'
       ? [{ recipe: row.recipe, reason: row.state } as const]
@@ -339,6 +324,5 @@ export function planLibraryProduction(
     const take = takeToSend(row.state, row.latestTake);
     return take === undefined ? [] : [{ recipe: row.recipe, take }];
   });
-  if (options.interactiveFirst) queue.sort((a, b) => Number(isInteractive(b.recipe)) - Number(isInteractive(a.recipe)));
   return { queue, skipped };
 }

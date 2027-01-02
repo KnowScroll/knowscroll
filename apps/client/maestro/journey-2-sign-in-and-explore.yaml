@@ -50,30 +50,26 @@ tags:
 # A Scroll is offered as a cover: nothing is opened until the person taps Read.
 - extendedWaitUntil:
     visible:
-      id: essay-cover-read
+      id: story-cover-read
     timeout: 90000
-- assertVisible: Why the sky is blue
+- assertVisible: The Million-Dollar Grid
 - takeScreenshot: journey-2-03-cover
 - tapOn:
-    id: essay-cover-read
+    id: story-cover-read
 - extendedWaitUntil:
     notVisible:
-      id: essay-cover-read
+      id: story-cover-read
     timeout: 90000
-- assertVisible: Why the sky is blue
+- assertVisible: The Million-Dollar Grid
 - takeScreenshot: journey-2-03-scroll
-# Save puts the Scroll in Keep; Keep this place (in the More sheet, once the Scroll is saved) then
-# holds where the person is in it. Keep reads its list when it opens.
+# Save puts the Scroll in Keep, with the paragraph the person is at. A Scroll is read on the whole
+# phone, so the tab bar is back once the reader is left. Keep reads its list when it opens.
 - tapOn: Save
-- tapOn: More options
-- extendedWaitUntil:
-    visible: Keep this place
-    timeout: 30000
-- tapOn: Keep this place
+- pressKey: back
 - tapOn:
     id: destination-saved
 - extendedWaitUntil:
-    visible: Why the sky is blue
+    visible: The Million-Dollar Grid
     timeout: 60000
 - assertNotVisible: Nothing kept yet
 - takeScreenshot: journey-2-04-keep

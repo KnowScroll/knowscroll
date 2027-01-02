@@ -113,21 +113,6 @@ export {
   type ThreadStanding,
 } from './thread-standing';
 export { inviteNote, invitesAfter, inviteWords, threadIsFull, waitingWords } from './thread-invites';
-export { createThreadCalls, type ThreadCallsController, type ThreadCallsState } from './thread-calls';
-export {
-  callBandWords,
-  callClosedWords,
-  callCountWords,
-  callKey,
-  callPartLabel,
-  callTagWords,
-  callUpdateWords,
-  callWaitWords,
-  optionLetter,
-  type OwnPlace,
-} from './call-words';
-export { awayKey, callInChat, type CallInChat, type CallMemory, type CallThere } from './call-in-chat';
-export { challengeNoticeWords, challengeRevealWords, challengeStatusWords } from './challenge-words';
 export {
   createThreadPlaces,
   placeProgress,
@@ -142,57 +127,6 @@ export {
   type ContentThreadState,
   type OutgoingThreadMessage,
 } from './content-thread';
-export {
-  DEFAULT_MAP_PREFERENCES,
-  GROUP_LIMIT,
-  buildMap,
-  loadHere,
-  loadMapPreferences,
-  mapOffered,
-  returnTarget,
-  saveHere,
-  saveMapPreferences,
-  type MapFilter,
-  type MapHere,
-  type MapInput,
-  type MapPreferences,
-  type MapRow,
-  type MapView,
-} from './scenario-map';
-export {
-  ANSWER_WAIT_WORDS,
-  THREAD_DAILY_BRANCH_CAP,
-  WHAT_IF_MADE_BY,
-  answerLabel,
-  answerStage,
-  answersKey,
-  awaitingServer,
-  branchesMadeToday,
-  madeInSeconds,
-  threadMadeAllToday,
-  type AnswerStage,
-} from './scenario-answers';
-export {
-  chipText,
-  createScenarioBoard,
-  createScenarioComposer,
-  describeOption,
-  replacedPremises,
-  kindedTitle,
-  kindWord,
-  ownSelection,
-  statementsInWords,
-  subjectOfStatement,
-  type OwnRow,
-  type ScenarioAsk,
-  type ScenarioBlock,
-  type ScenarioBoardController,
-  type ScenarioBoardState,
-  type ScenarioComposerController,
-  type ScenarioComposerPhase,
-  type ScenarioComposerState,
-  type ScenarioSelection,
-} from './scenarios';
 export {
   answerThreadInvitation,
   describeThreadMessage,
@@ -384,16 +318,12 @@ export {
   type ExploreWithFriendsState,
 } from './explore-with-friends';
 export {
-  MAX_PASSAGE_CHARS,
   MIN_RANGE_MS,
   formatClock,
   formatRange,
   initialRange,
   nudgeRange,
-  passageOf,
-  sentenceRanges,
   setRangeEnd,
-  type PassageRange,
   type ReelRange,
 } from './thread-snippets';
 export {
@@ -431,7 +361,6 @@ export {
   deliverBatch,
   outboxRetryDelay,
   scopeOutbox,
-  type InteractionKind,
   type Interval,
   type ObservationOutbox,
   type ObservationOutboxOptions,
@@ -447,13 +376,6 @@ export {
   type ScrollRecorderOptions,
   type SendOutcome,
 } from './recorder';
-export {
-  createScopedBlockStateStore,
-  type EarlierBlockState,
-  type ScrollBlockKey,
-  type ScrollBlockStateStore,
-  overlayBlockState,
-} from './scroll-state';
 export {
   createUniverseSceneSession,
   UNIVERSE_SCENE_LIMITS,
@@ -601,21 +523,7 @@ export {
   type ReportStep,
   type ReportedPerson,
 } from './feedback-flow';
-export { parseDocumentV2, parseScrollDocument, type ParsedScrollDocument } from './scroll-document';
-
-export {
-  createPlaySession,
-  playSessionFor,
-  PLAY_RETRY_DELAYS_MS,
-  type PlayCall,
-  type PlayKeeping,
-  type PlayLandmark,
-  type PlayLandmarkName,
-  type PlayLock,
-  type PlaySession,
-  type PlaySessionOptions,
-  type PlaySnapshot,
-} from './play-session';
+export { parseScrollDocument, type ParsedScrollDocument } from './scroll-document';
 export {
   NO_QUICK_ANSWERS,
   QUICK_ANSWER_POLL_MS,

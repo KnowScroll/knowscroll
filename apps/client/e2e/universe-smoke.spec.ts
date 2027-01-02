@@ -1,9 +1,10 @@
-import scrollDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import scrollDocument from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { expect, test } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { tapOrbitingTarget } from './orbiting-target';
+import { readOnTo, showActions } from './story-page';
 /** Production-export consumer over authored HTTP fixtures. No established world/provider acceptance. */
 test('authoritative map/outline/travel and browser Back keep camera private and perform reads only', async ({
   page,
@@ -143,6 +144,11 @@ test('canonical region card opens displayed A through actual activation, then Ba
       await route.fulfill({ json: emptyInbox(path, body, fixtureAccount.accountId) });
       return;
     }
+    // The Scroll's Ask asks whether requests are on (D-436).
+    if (path === '/v1/account/features') {
+      await route.fulfill({ json: { madeToOrder: false } });
+      return;
+    }
     calls.push({ path, body });
     let value: unknown;
     if (path.endsWith('/formation/read'))
@@ -196,7 +202,7 @@ test('canonical region card opens displayed A through actual activation, then Ba
             decisionId,
             assetId,
             assetRevision: 1,
-            explanationUnitId: 'fixture-eu-spring-neap',
+            explanationUnitId: 'fixture-eu-manchester',
             metadata,
             relation: { kind: 'discovery' },
             variants: [{ kind: 'reel', status: 'unavailable' }],
@@ -276,11 +282,10 @@ test('canonical region card opens displayed A through actual activation, then Ba
   expect(calls.some((c) => /region\/open|activate|observations/.test(c.path))).toBe(false);
   await card.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: metadata.title, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Got it', exact: true }).click();
-  const article = page.getByTestId('scroll-article');
-  await article.hover();
-  await page.mouse.wheel(0, 420);
-  await expect.poll(() => article.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+  // Read down to a paragraph: the cover alone is no place to come back to.
+  const reached = scrollDocument.paragraphs[2]!.id;
+  await readOnTo(page, reached);
+  await showActions(page);
   // U04: the encounter says where it was opened from, and that chip is Back.
   const fromRegion = page.getByRole('button', { name: 'From CI region 4 · CI planet 2. Back to the map', exact: true });
   await expect(fromRegion).toBeVisible();
@@ -300,11 +305,10 @@ test('canonical region card opens displayed A through actual activation, then Ba
     const key = Object.keys(localStorage).find((k) => k.endsWith(`encounter.resume.${ref}.1`));
     return key ? (JSON.parse(localStorage.getItem(key)!) as unknown) : undefined;
   }, assetId);
-  expect(retained).toMatchObject({
+  expect(retained).toEqual({
     kind: 'scroll',
-    value: { assetId, revision: 1, blockId: expect.any(String), offsetWithinBlock: expect.any(Number) },
+    value: { assetId, revision: 1, blockId: reached, offsetWithinBlock: 0 },
   });
-  expect((retained as { value: { offsetWithinBlock: number } }).value.offsetWithinBlock).toBeGreaterThanOrEqual(0);
 });
 
 test('durable formation waits for an exact current claim after a lost reply, presents a mounted reduced-motion still, then never replays on remount', async ({
@@ -355,6 +359,11 @@ test('durable formation waits for an exact current claim after a lost reply, pre
     }
     if (isInboxPath(path)) {
       await route.fulfill({ json: emptyInbox(path, body, fixtureAccount.accountId) });
+      return;
+    }
+    // The Scroll's Ask asks whether requests are on (D-436).
+    if (path === '/v1/account/features') {
+      await route.fulfill({ json: { madeToOrder: false } });
       return;
     }
     calls.push({ path, body });

@@ -11,10 +11,9 @@ import {
   UsefulAcceptanceSchema,
   type NewDebate,
   type SendRoomBody,
-  type SnippetAnchor,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SnippetAnchorInput, StoredSnippetAnchor } from '../../content/public.js';
+import type { SentSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { planReaction, resolveReplyTarget, type ReactionStore } from '../../messages/public.js';
 import { NOT_COVERED_LINE } from '../domain/residents/answer-support.js';
@@ -40,25 +39,6 @@ import {
   type RoomPorts,
   type TopicTag,
 } from './ports.js';
-
-/** The content port's anchor input from the wire anchor: personal values travel only when the sender confirmed them. */
-function anchorInput(anchor: SnippetAnchor): SnippetAnchorInput {
-  if (anchor.kind !== 'scroll_block') return anchor;
-  if (anchor.settings === undefined)
-    return {
-      kind: anchor.kind,
-      blockId: anchor.blockId,
-      blockType: anchor.blockType,
-      blockVersion: anchor.blockVersion,
-    };
-  return {
-    kind: 'scroll_block',
-    blockId: anchor.blockId,
-    blockType: anchor.blockType,
-    blockVersion: anchor.blockVersion,
-    settings: { snapshot: anchor.settings.snapshot, confirmPersonal: anchor.settings.confirmPersonal === true },
-  };
-}
 
 /** The title a card gives a discussion: the content's own title, as the sender saw it. */
 function cardTitle(card: ContentCard): string {
@@ -105,12 +85,12 @@ export function makeDiscussionCommands(p: RoomPorts) {
     scope: PersonalScopeTx,
     discussion: DiscussionRow,
     body: Extract<SendRoomBody, { kind: 'snippet' }>,
-  ): Promise<Result<StoredSnippetAnchor>> {
+  ): Promise<Result<SentSnippetAnchor>> {
     if (discussion.root === null) return refuse('invalid_input');
     const sequence = await p.readSequence(scope, discussion.root);
     const episodes = sequence === undefined ? [] : sequence.kind === 'single' ? [sequence.unit] : sequence.units;
     if (!episodes.some((unit) => unit.assetId === body.target.assetId.toLowerCase())) return refuse('invalid_input');
-    const checked = await p.validateSnippet(scope, body.target, anchorInput(body.anchor));
+    const checked = await p.validateSnippet(scope, body.target, body.anchor);
     if (checked.status === 'invalid') return refuse('invalid_input');
     if (checked.status === 'unavailable') return refuse('unavailable');
     return ok(checked.anchor);
@@ -294,7 +274,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
           const found = await discussionOf(lock, command.discussionId);
           if (found.kind === 'refused') return found;
           const body = command.body;
-          let snippet: StoredSnippetAnchor | undefined;
+          let snippet: SentSnippetAnchor | undefined;
           if (body.kind === 'content') {
             if ((await availableCard(scope, body.target)) === undefined) return refuse('unavailable');
           } else if (body.kind === 'snippet') {

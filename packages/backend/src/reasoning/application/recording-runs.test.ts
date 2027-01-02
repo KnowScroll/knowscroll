@@ -27,7 +27,7 @@ const owner: RunOwner = {
 };
 const authority: PersonalAuthority = { universeId: id(2), privacyEpoch: 4, actor: { kind: 'system', purpose: 'test' } };
 const proposal: StepProposal<{ ok: true }> = {
-  run: { id: id(6), authority, ownerModule: 'scenarios', purpose: 'suggest', policyVersion: 'test.v1' },
+  run: { id: id(6), authority, ownerModule: 'rooms', purpose: 'answer', policyVersion: 'test.v1' },
   role: {
     id: 'test.role',
     version: 'v1',
@@ -108,7 +108,7 @@ describe('the recording runs of a module’s personal steps (D-270)', () => {
     const { harness, calls } = harnessWith();
     const result = await proposeAtGeneration(harness, owner, proposal, new AbortController().signal);
     expect(result.outcome).toEqual(failed);
-    expect(result.purpose).toMatchObject({ ownerModule: 'scenarios', purpose: 'suggest', recordingGeneration: 5 });
+    expect(result.purpose).toMatchObject({ ownerModule: 'rooms', purpose: 'answer', recordingGeneration: 5 });
     expect(calls.proposePersonal).toHaveBeenCalledWith(expect.objectContaining({ recordingPurpose: result.purpose }));
   });
 
@@ -149,7 +149,7 @@ describe('the recording runs of a module’s personal steps (D-270)', () => {
 
   it('applies a result and closes its run together, under the fence', async () => {
     const { harness, calls } = harnessWith();
-    const purpose = purposeOf('scenarios', owner, 'suggest', id(6), 'd'.repeat(64));
+    const purpose = purposeOf('rooms', owner, 'answer', id(6), 'd'.repeat(64));
     const apply = vi.fn((_scope: PersonalScopeTx) => Promise.resolve('stored'));
     const result = await applyClosingRun(harness, authority, { runId: id(6), purpose, end: 'completed' }, apply);
     expect(result).toEqual({ kind: 'applied', value: 'stored' });
@@ -163,7 +163,7 @@ describe('the recording runs of a module’s personal steps (D-270)', () => {
     const { harness, calls } = harnessWith({
       withPersonalApply: () => Promise.resolve({ kind: 'refused', refusal: { kind: 'scope_refused' } }),
     });
-    const purpose = purposeOf('scenarios', owner, 'suggest', id(6), 'd'.repeat(64));
+    const purpose = purposeOf('rooms', owner, 'answer', id(6), 'd'.repeat(64));
     const apply = vi.fn(() => Promise.resolve('stored'));
     expect(await applyClosingRun(harness, authority, { runId: id(6), purpose, end: 'completed' }, apply)).toEqual({
       kind: 'dropped',

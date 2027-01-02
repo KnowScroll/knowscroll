@@ -87,7 +87,7 @@ function world(options: {
     lock: {
       exclusively: (work) => {
         locks.push('asked');
-        return options.busy ? Promise.resolve(undefined) : work();
+        return options.busy ? Promise.resolve(undefined) : work(new AbortController().signal);
       },
     },
     growthDailyCap: options.cap ?? 10,

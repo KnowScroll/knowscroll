@@ -6,7 +6,7 @@
 - Read the acceptance criteria, the README of each package/module you change, and the specific rules and design screens that govern the journey. Expand when a boundary, amendment or runtime result is unclear. Look up a decision with `pnpm issue-context decision D-319`.
 - Use [status](docs/STATUS.md) for coordination, and verify Git, CI and deployed health before making runtime claims. [#661](https://github.com/KnowScroll/knowscroll/issues/661) tracks owner feedback, #462 the v3 revamp and #222 v2 history. Handoffs belong in the issue or PR: branch/commit, verified outcome and next action.
 - The [blueprint](docs/v2/architecture/02d-greenfield-blueprint.md) governs architecture and behavior, amended by [decisions](docs/v2/decisions.md) and the applicable [carried-forward rulings](docs/v2/carried-forward-facts.md). Consult the [architecture handoff](docs/v2/architecture/02e-future-session-handoff.md) for durable intent. V3 governs Universe, Scrolls, rooms and Talk; v2.1 governs other visuals. Use the [design index](docs/v2/README.md). Examples are authored, never product data. [Archived discovery](docs/archive/README.md) and `legacy/v1-final` are historical evidence.
-- Scrolls are read in Folio, an essay with figures that hold while their beats pass (D-423 to D-425, `packages/ui/src/scroll/folio/README.md`); it replaced the V3 Stage reader (D-133). "v3" means three different things here: the V3 design generation, the v3 revamp (#462), and the future `scroll-document.v3` format. Say which.
+- A Scroll has one format, `scroll-document.v4`: a picture that stays while the words go by (D-530, `packages/ui/src/scroll/story/README.md`). "v3" is the V3 design generation or the v3 revamp (#462). Say which.
 
 ## Map
 
@@ -18,6 +18,7 @@
 | `packages/contracts` | The shapes that travel between server and apps |
 | `packages/client-core`, `packages/ui`, `packages/design-tokens` | App logic, components and readers, design values |
 | `packages/scroll-model`, `packages/scene-core` | The formats of Scroll documents and Universe scenes |
+| `packages/scroll-stage` | The drawings of a Scroll: every thing and place, on a canvas or as an SVG |
 | `migrations`, `tests/integration` | SQL; tests with a real database |
 | `docs` | Current documents (`v2/`), decisions and history |
 | `scripts`, `ops`, `content` | Repository tools, server operations, frozen v1 data |
@@ -35,7 +36,7 @@ Before you change a folder, read its `AGENTS.md` if it has one. Some tools load 
 
 ## Product and reliability
 
-- Only actual personal Reel/Scroll encounters supply consumption evidence. Adapt quickly to intent and cautiously to lasting meaning. Reel and Scroll have equal status; learn format per topic/context. Keep sequels, format variants, related perspectives and What-if branches distinct.
+- Only actual personal Reel/Scroll encounters supply consumption evidence. Adapt quickly to intent and cautiously to lasting meaning. Reel and Scroll have equal status; learn format per topic/context. Keep sequels, format variants and related perspectives distinct.
 - Planet formation needs qualified, conceptually varied evidence. Inactivity changes activity only. Play results never affect ranking, planning, evidence or formation; landmarks are read-only overlays.
 - Peer playback, branches and seen state are private except for member-only coarse thread places with per-person hiding (D-065) and mutual DM receipts (D-066). Label AI. Never invent activity, content, provider output or runtime evidence.
 - Keep internal prompts, reasoning, scores, sources panels and operational machinery out of consumer UI. Sparks, landmarks, stars and per-Launch podiums are allowed; leaderboards, karma and levels are forbidden.

@@ -65,7 +65,7 @@ export type ReadExactEncounter = (
 ) => Promise<EncounterSnapshot | undefined>;
 /**
  * The exact read of an offer about to be made: the same single row as {@link ReadExactEncounter}, with the
- * cover a client draws before it opens a Scroll (`offer-cover.v1`). The cover is returned beside the snapshot
+ * cover a client draws before it opens a Scroll (`offer-cover.v3`). The cover is returned beside the snapshot
  * and never inside it, because snapshots are frozen into Composer decisions under a strict schema. A Reel, or
  * a Scroll whose stored document gives no valid cover, comes back with none.
  */
@@ -73,6 +73,14 @@ export type ReadOfferEncounter = (
   scope: PersonalScopeTx,
   request: EncounterRef & { readonly capabilities: unknown },
 ) => Promise<{ readonly encounter: EncounterSnapshot; readonly cover?: OfferCover } | undefined>;
+/**
+ * The covers of offers that were made before, for an answer that is given again: read from the exact revisions, which never change, and
+ * without asking whether they may still be offered. It gives no access to a Scroll beyond the cover that its reader has had.
+ */
+export type ReadOfferCovers = (
+  scope: PersonalScopeTx,
+  refs: readonly EncounterRef[],
+) => Promise<(ref: EncounterRef) => OfferCover | undefined>;
 export type ReadContinuations = (scope: PersonalScopeTx, source: EncounterRef) => Promise<readonly ContinuityLink[]>;
 /**
  * The `next` link of each of these exact revisions that {@link ReadContinuations} would give, all of them in one read and in no order;
@@ -93,12 +101,6 @@ export type ResolveContinuityLink = (
   },
 ) => Promise<ContinuityLink | undefined>;
 export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
-/**
- * The topics of one admitted Scroll revision, read on the pool: the same rows as {@link ReadEncounterTopics} for a
- * lock-free read that holds no personal transaction (experience's `readExposureDocument`). Public catalogue data; an
- * empty list for a revision that is not admitted, under review or has none.
- */
-export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
 export type ReadSavedMetadata = (
   scope: PersonalScopeTx,
   refs: readonly EncounterRef[],
@@ -122,6 +124,7 @@ export type AdmitContinuity = (tx: AdmissionTx, admission: ContinuityAdmission) 
 export const READ_DISCOVERY_CANDIDATES = Symbol('content.readDiscoveryCandidates');
 export const READ_EXACT_ENCOUNTER = Symbol('content.readExactEncounter');
 export const READ_OFFER_ENCOUNTER = Symbol('content.readOfferEncounter');
+export const READ_OFFER_COVERS = Symbol('content.readOfferCovers');
 export const READ_CONTINUATIONS = Symbol('content.readContinuations');
 /**
  * How many units the admitted series revision holds (`content.series_units`), or `undefined` when it
@@ -134,7 +137,6 @@ export type ReadSeriesTotal = (
 export const READ_SERIES_TOTAL = Symbol('content.readSeriesTotal');
 export const RESOLVE_CONTINUITY_LINK = Symbol('content.resolveContinuityLink');
 export const READ_ENCOUNTER_TOPICS = Symbol('content.readEncounterTopics');
-export const READ_REVISION_TOPICS = Symbol('content.readRevisionTopics');
 export const READ_SAVED_METADATA = Symbol('content.readSavedMetadata');
 /** Historical attribution only: no document/provenance or permission to open withdrawn content. */
 export type EncounterAttribution = Pick<

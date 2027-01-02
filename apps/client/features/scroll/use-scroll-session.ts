@@ -1,8 +1,8 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { AccountScope } from '@knowscroll/client-core';
+import { prepareStage } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { createScrollSession, type ScrollSession, type ScrollSessionState } from './scroll-session';
-import { ARTICLE_ONLY, type ScrollReaderKind } from './scroll-readers';
 
 /**
  * The opening of one Scroll for the signed-in scope, as React state. The session belongs to the
@@ -12,13 +12,10 @@ import { ARTICLE_ONLY, type ScrollReaderKind } from './scroll-readers';
 export function useScrollSession(
   scope: AccountScope,
   assetId: string,
-  /** The readers the screen draws with; pass a constant list, so the session is not rebuilt on every render. */
-  readers: readonly ScrollReaderKind[] = ARTICLE_ONLY,
 ): { readonly session: ScrollSession; readonly state: ScrollSessionState } {
-  const session = useMemo(
-    () => createScrollSession({ scope, assetId, newId: newCommandId, readers }),
-    [scope, assetId, readers],
-  );
+  const session = useMemo(() => createScrollSession({ scope, assetId, newId: newCommandId }), [scope, assetId]);
+  // The drawings are a large file: they come while the Scroll itself is still being asked for.
+  useEffect(prepareStage, []);
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   return { session, state };
 }

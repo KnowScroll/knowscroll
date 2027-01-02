@@ -16,7 +16,7 @@ const PARTS = [
   ['apps/api', 'apps/worker'],
   ['packages/backend'],
   ['packages/ui', 'packages/client-core'],
-  ['packages/contracts', 'packages/design-tokens', 'packages/scene-core', 'packages/scroll-model'],
+  ['packages/contracts', 'packages/design-tokens', 'packages/scene-core', 'packages/scroll-model', 'packages/scroll-stage'],
   ['tests'],
 ];
 

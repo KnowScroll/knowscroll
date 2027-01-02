@@ -1,6 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
+import { Scroll } from './content.js';
 import { AssetIdSchema } from './ids.js';
 import { OfferCoverSchema } from './navigation.js';
 
@@ -17,34 +17,20 @@ import { OfferCoverSchema } from './navigation.js';
  */
 
 const Time = z.iso.datetime();
-const Count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-
-/** The two stored schemas a held revision can have. */
-export const ReviewDocumentVersionSchema = z.enum(['scroll-document.v2', 'scroll-document.v3']);
-
-/** What the answer check of a v2 Scroll said, in one word; `null` where none ran (a document v3 has no calls to check). */
-export const ReviewAnswerVerdictSchema = z.enum(['passed', 'repaired', 'flagged', 'unchecked']);
-
-/** What the library support check said; `null` where it has not run for the revision yet. */
-export const ReviewSupportVerdictSchema = z.enum(['passed', 'flagged', 'unchecked']);
 
 /** One held revision, as the list shows it. Titles, counts and words about the checks; never body text. */
 export const ReviewListItemSchema = z.strictObject({
   assetId: AssetIdSchema,
   revision: z.number().int().min(1),
   title: z.string().min(1).max(200),
-  kicker: z.string().min(1).max(80),
-  documentVersion: ReviewDocumentVersionSchema,
   heldAt: Time,
   /** The recipe the Scroll was written for, when the plan or the stored recipes name its asset. */
   recipe: z.string().min(1).max(80).nullable(),
   /** The primary topic it is attributed to, when it has one. */
   topic: z.string().min(1).max(120).nullable(),
-  /** Whether the recipe's planet and angle are mapped to this revision (a document v3 cannot be released without it). */
+  /** Whether the recipe's planet and angle are mapped to this revision (it cannot be released without it). */
   coverage: z.enum(['mapped', 'unmapped']),
   readingMinutes: z.number().min(0).max(240),
-  answerCheck: ReviewAnswerVerdictSchema.nullable(),
-  supportCheck: ReviewSupportVerdictSchema.nullable(),
 });
 export type ReviewListItem = z.infer<typeof ReviewListItemSchema>;
 
@@ -57,64 +43,28 @@ export const ReviewPassageSchema = z.strictObject({
   source: z.string().min(1).max(300),
 });
 
-/**
- * The passages one part cites. `partId` is the id of a stop or beat, of an aside or of a picture in the document, or `recap`
- * (a v2 Scroll's) or `takeaway` (a document v3's end summary).
- */
+/** The passages one part cites. `partId` is the id of a paragraph. */
 export const ReviewCitedPartSchema = z.strictObject({
   partId: z.string().min(1).max(64),
   passages: z.array(ReviewPassageSchema).min(1).max(8),
 });
 
-/** One call the answer check flagged: its id in the document and what disagrees with what. */
-export const ReviewAnswerFlagSchema = z.strictObject({
-  id: z.string().min(1).max(64),
-  problem: z.string().max(600).nullable(),
-});
-
-/**
- * What the answer check said about a v2 Scroll's calls. `flags` are the calls still flagged (`flagged`), or the ones the first
- * draft had and the writer repaired (`repaired`, `unchecked`).
- */
-export const ReviewAnswerFindingsSchema = z.strictObject({
-  outcome: ReviewAnswerVerdictSchema,
-  calls: Count.nullable(),
-  /** Why the check gave nothing, when it did not. Never provider text. */
-  code: z.string().max(80).nullable(),
-  flags: z.array(ReviewAnswerFlagSchema).max(40),
-});
-
-/** A sentence the support check could not clear: unsupported by the passages it cites, or unclear. */
-export const ReviewSentenceSchema = z.strictObject({
+/** What the making said about one of its own pictures: a help for the one who reads, which decides nothing. */
+export const ReviewPictureVerdictSchema = z.strictObject({
   partId: z.string().min(1).max(64),
-  /** The kind of text it is in: a paragraph, a title, an aside, a caption. */
-  field: z.string().min(1).max(40),
-  n: z.number().int().min(1),
-  outcome: z.enum(['unsupported', 'unclear']),
-  text: z.string().min(1).max(2_000),
-  problem: z.string().max(600).nullable(),
+  verdict: z.string().min(1).max(40),
+  why: z.string().max(2_000),
+  /** What the check would have changed. */
+  advice: z.string().max(2_000),
 });
-
-/** What the support check said, by the policy in force: a model's opinion that informs the read and decides nothing. */
-export const ReviewSupportFindingsSchema = z.strictObject({
-  verdict: ReviewSupportVerdictSchema,
-  checker: z.string().min(1).max(80),
-  policy: z.string().min(1).max(80),
-  code: z.string().max(80).nullable(),
-  counts: z.strictObject({
-    sentences: Count,
-    supported: Count,
-    unsupported: Count,
-    unclear: Count,
-    noClaim: Count,
-  }),
-  /** The sentences to read first, in reading order. */
-  attention: z.array(ReviewSentenceSchema).max(300),
+export const ReviewPictureCheckSchema = z.strictObject({
+  checker: z.string().min(1).max(64),
+  verdicts: z.array(ReviewPictureVerdictSchema).max(24),
 });
 
 /**
  * One held revision to read: the document exactly as stored (the client parses it with its own parser), the cover a reader
- * would see in Explore, the passages each part cites, and the findings of both checks.
+ * would see in Explore, the passages each part cites, and what the making said about its own pictures.
  */
 export const ReviewShowSchema = z.strictObject({
   assetId: AssetIdSchema,
@@ -123,12 +73,12 @@ export const ReviewShowSchema = z.strictObject({
   recipe: z.string().min(1).max(80).nullable(),
   topic: z.string().min(1).max(120).nullable(),
   coverage: z.enum(['mapped', 'unmapped']),
-  document: z.union([ScrollDocumentV2, ScrollDocumentV3]),
-  /** `offer-cover.v2`, as Explore is sent it; `null` when the stored shape makes none. */
+  document: Scroll,
+  /** The cover of this document, as Explore is sent it; `null` when the stored shape makes none. */
   cover: OfferCoverSchema.nullable(),
   parts: z.array(ReviewCitedPartSchema).max(64),
-  answerCheck: ReviewAnswerFindingsSchema.nullable(),
-  supportCheck: ReviewSupportFindingsSchema.nullable(),
+  /** Absent for a Scroll whose making did not look at its pictures. */
+  pictureCheck: ReviewPictureCheckSchema.optional(),
 });
 export type ReviewShow = z.infer<typeof ReviewShowSchema>;
 

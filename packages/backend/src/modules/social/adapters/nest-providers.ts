@@ -8,13 +8,11 @@ import {
   READ_CONTENT_SEQUENCES,
   READ_PUBLIC_CONTENT,
   READ_SHAREABLE_CONTENT,
-  READ_SCROLL_PLAY_FACTS,
   RESOLVE_SNIPPET_ANCHOR,
   VALIDATE_SNIPPET_ANCHOR,
   type CheckAssetAudience,
   type ReadContentSequence,
   type ReadContentSequences,
-  type ReadScrollPlayFacts,
   type ReadPublicContent,
   type ReadShareableContent,
   type ResolveSnippetAnchor,
@@ -26,14 +24,11 @@ import { makeConversationCommands } from '../application/conversation-commands.j
 import { makeThreadCommands } from '../application/thread-commands.js';
 import { makeThreadReads } from '../application/thread-reads.js';
 import { makePlaces } from '../application/thread-places.js';
-import { makeThreadCalls } from '../application/thread-calls.js';
-import type { ThreadCallPorts, ThreadPorts } from '../application/thread-ports.js';
+import type { ThreadPorts } from '../application/thread-ports.js';
 import { threadIdFor, threadStore } from './postgres-threads.js';
 import { placeStore } from './postgres-thread-places.js';
-import { callStore } from './postgres-thread-calls.js';
-import { makeThreadGuest } from '../application/thread-guest.js';
+import { pickStore } from './postgres-thread-picks.js';
 import { makeRequestFriendshipIfAllowed } from '../application/room-requests.js';
-import { makeAnnounceThread, makeReadThreadStanding, sequenceOf } from './postgres-thread-guest.js';
 import { makeConversationReads } from '../application/conversation-reads.js';
 import { makeContentShares } from '../application/content-shares.js';
 import type { ConversationPorts } from '../application/conversation-ports.js';
@@ -44,13 +39,8 @@ import { makeInvites } from '../application/invites.js';
 import { rosterStore } from './postgres-rosters.js';
 import { inviteStore } from './postgres-invites.js';
 import { rosterCursorCodec } from './roster-cursor.js';
-import type {
-  FenceAccountPair,
-  FenceOwnAccount,
-  FencePersonalRecording,
-  WithPersonalScope,
-} from '../../identity/public.js';
-import { FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT, FENCE_PERSONAL_RECORDING } from '../../identity/public.js';
+import type { FenceAccountPair, FenceOwnAccount, WithPersonalScope } from '../../identity/public.js';
+import { FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT } from '../../identity/public.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 import { notifyFriendTyping } from '../../../infrastructure/notices/index.js';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
@@ -81,7 +71,6 @@ import { tellInboxes } from './inbox-heads.js';
 import { makeLookupPerson, makeReadPair } from '../application/lookup-person.js';
 import { makePairCommand } from '../application/pairs.js';
 import {
-  ANNOUNCE_THREAD,
   CONVERSATION_USE_CASES,
   READ_BLOCKED_AMONG,
   READ_BLOCKERS_AMONG,
@@ -89,17 +78,14 @@ import {
   READ_FRIEND_ACCOUNTS,
   READ_INBOX_REVISION,
   READ_PUBLIC_PEOPLE,
-  READ_THREAD_STANDING,
   RECORD_HEARTBEAT,
   TELL_TYPING,
   REFRESH_VISIT_PUBLICATION,
   SOCIAL_USE_CASES,
   TELL_INBOXES,
   REQUEST_FRIENDSHIP_IF_ALLOWED,
-  THREAD_GUEST,
   VISIBILITY_USE_CASES,
   THREAD_USE_CASES,
-  type ThreadGuest,
   type ConversationUseCases,
   SEARCH_TALK,
   type SearchTalk,
@@ -162,14 +148,12 @@ export function conversationUseCases(
     readContent: ReadShareableContent;
     readPublicContent: ReadPublicContent;
     readOwnStanding: ReadOwnStanding;
-  } & ThreadCallDeps,
+  },
 ): ConversationUseCases & { readonly tellTyping: TellTyping } {
   const shares = shareStore(deps.db, deps.readContent, deps.readPublicContent);
   const ports: ConversationPorts = {
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
-    readCallFacts: deps.readCallFacts,
-    fenceRecording: deps.fenceRecording,
     shares: {
       ...shares,
       // A link that is private to a conversation is not there for somebody without Talk (D-522), as for somebody who is not in it.
@@ -249,7 +233,7 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
     conversations: conversationStore(deps.readContent),
     threads: threadStore,
     places: placeStore,
-    calls: callStore,
+    picks: pickStore,
     threadIdFor,
     readSequence: deps.readSequence,
     readSequences: deps.readSequences,
@@ -259,20 +243,10 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
   };
 }
 
-/** What the call commands read beyond a thread's own ports: the Scroll's calls and the recording gate (D-083). */
-interface ThreadCallDeps {
-  readCallFacts: ReadScrollPlayFacts;
-  fenceRecording: FencePersonalRecording;
-}
-
 /** Content threads over the same ports plus the content and experience reads they need. */
-export function threadUseCases(deps: ThreadDeps & ThreadCallDeps): ThreadUseCases {
-  const ports: ThreadCallPorts = {
-    ...threadPorts(deps),
-    readCallFacts: deps.readCallFacts,
-    fenceRecording: deps.fenceRecording,
-  };
-  return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports), ...makeThreadCalls(ports) };
+export function threadUseCases(deps: ThreadDeps): ThreadUseCases {
+  const ports = threadPorts(deps);
+  return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports) };
 }
 
 /** Finding one's own messages by their words (D-511). `limitMs` is how long the database may look. */
@@ -292,11 +266,6 @@ export function searchTalk(deps: {
     cards: (scope, refs) => conversations.cards(scope, refs),
     limitMs: deps.limitMs ?? TALK_SEARCH_LIMIT_MS,
   });
-}
-
-/** What other modules may do inside a thread, over the same ports (see `ThreadGuest`). */
-export function threadGuest(deps: ThreadDeps): ThreadGuest {
-  return makeThreadGuest({ ...threadPorts(deps), sequenceOf });
 }
 
 /** The inbox revision of one account, read on the pool (the gateway has no scope). */
@@ -322,8 +291,6 @@ const THREAD_INJECTIONS = (tokens: { readonly withPersonalScope: symbol }) => [
   VALIDATE_SNIPPET_ANCHOR,
   RESOLVE_SNIPPET_ANCHOR,
   CHECK_ASSET_AUDIENCE,
-  READ_SCROLL_PLAY_FACTS,
-  FENCE_PERSONAL_RECORDING,
 ];
 
 function threadDepsOf(
@@ -337,9 +304,7 @@ function threadDepsOf(
   validateSnippet: ValidateSnippetAnchor,
   resolveSnippet: ResolveSnippetAnchor,
   audience: CheckAssetAudience,
-  readCallFacts: ReadScrollPlayFacts,
-  fenceRecording: FencePersonalRecording,
-): ThreadDeps & ThreadCallDeps {
+): ThreadDeps {
   return {
     withScope,
     fencePair,
@@ -349,34 +314,7 @@ function threadDepsOf(
     readSequences,
     readVisited,
     ...gateSnippetAnchors(audience, validateSnippet, resolveSnippet),
-    readCallFacts,
-    fenceRecording,
   };
-}
-
-/**
- * What other modules may do inside a thread: the guest, the standing read and the inbox hint. A
- * process that needs only these (the worker) composes this and not all of `socialProviders`. Needs
- * the content, experience and identity tokens `THREAD_INJECTIONS` names.
- */
-export function threadGuestProviders(tokens: { readonly withPersonalScope: symbol; readonly database: symbol }) {
-  return [
-    {
-      provide: THREAD_GUEST,
-      inject: THREAD_INJECTIONS(tokens),
-      useFactory: (...args: Parameters<typeof threadDepsOf>) => threadGuest(threadDepsOf(...args)),
-    },
-    {
-      provide: READ_THREAD_STANDING,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => makeReadThreadStanding(db),
-    },
-    {
-      provide: ANNOUNCE_THREAD,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => makeAnnounceThread(db),
-    },
-  ];
 }
 
 /** Heartbeats are one statement on the pool: availability is account-keyed and takes no personal root. */
@@ -442,8 +380,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         tokens.database,
         READ_SHAREABLE_CONTENT,
         READ_PUBLIC_CONTENT,
-        READ_SCROLL_PLAY_FACTS,
-        FENCE_PERSONAL_RECORDING,
         READ_OWN_STANDING,
       ],
       useFactory: (
@@ -453,8 +389,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         db: Kysely<Database>,
         readContent: ReadShareableContent,
         readPublicContent: ReadPublicContent,
-        readCallFacts: ReadScrollPlayFacts,
-        fenceRecording: FencePersonalRecording,
         readOwnStanding: ReadOwnStanding,
       ) =>
         conversationUseCases({
@@ -464,8 +398,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
           db,
           readContent,
           readPublicContent,
-          readCallFacts,
-          fenceRecording,
           readOwnStanding,
         }),
     },
@@ -490,7 +422,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
       ) => searchTalk({ withScope, fenceOwn, readContent, readOwnStanding }),
     },
     ...socialPeopleProviders(),
-    ...threadGuestProviders(tokens),
     {
       provide: READ_INBOX_REVISION,
       inject: [tokens.database],
@@ -514,4 +445,3 @@ export { tellInboxes } from './inbox-heads.js';
 export const requestFriendshipIfAllowed = makeRequestFriendshipIfAllowed({ store: socialStore, newId: uuidv7 });
 export { socialStore, privatePairId } from './postgres-store.js';
 export type { SocialPorts } from '../application/ports.js';
-export { socialOldScrollRemoval } from './old-scroll-removal.js';

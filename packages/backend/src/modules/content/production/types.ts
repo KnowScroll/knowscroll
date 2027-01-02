@@ -1,69 +1,15 @@
 import type { ProductionAttemptAccounting } from '../../../reasoning/public.js';
-import type { CallVerdict } from '../domain/answer-check.js';
-import type { RuleCode, UnsupportedKind } from '../domain/ask-support.js';
 
-/**
- * Code-only operator outcomes; no prompts, research, drafts or internal provenance. The checker's
- * verdicts are the one exception that holds model-written words: a short problem for each flagged call,
- * kept on the private job for the operator who reads the Scroll (D-198).
- */
+/** Code-only operator outcomes; no prompts, research, drafts or internal provenance. */
 export interface RoleReceipt {
-  /**
-   * `answer_check`: what the answer check said about one draft (D-198). `support_check`: what the support check of a draft said (an ask order's answer, D-250;
-   * a document v3 library draft, D-484).
-   */
-  readonly role: 'writer' | 'checks' | 'answer_check' | 'support_check';
+  /** `operator`: a person put the story in; nothing here made it. */
+  readonly role: 'writer' | 'checks' | 'operator';
   readonly kind: string;
-  /** For the receipt of a superseded draft: the writer run that wrote it, which the job no longer names. */
-  readonly runId?: string;
-  /** For an `answer_check` receipt: which draft of the writer it checked (1, or 2 after a check repair). */
-  readonly draft?: 1 | 2;
-  readonly verdicts?: readonly CallVerdict[];
-  /** For a `support_check` receipt: how many sentences were checked and which were found unsupported. Numbers and kinds only, never the sentences (D-231). */
-  readonly sentences?: number;
-  /** For a `support_check` receipt: how many requests' worth of sentences the answer was split into (D-267). */
-  readonly batches?: number;
-  /** `code` is present when code, not the checker, found the sentence unsupported: the rule its verdict broke (D-265). */
-  readonly unsupported?: readonly {
-    readonly number: number;
-    readonly kind: UnsupportedKind;
-    readonly code?: RuleCode;
-  }[];
-  /**
-   * For a `sentences_dropped` receipt: how many sentences the support check still found unsupported and the job served the answer without (D-311). For a `links_dropped`
-   * receipt: how many links of a document v3 the compile left out because it could not place them (D-438). A number, never a sentence or a phrase.
-   */
-  readonly dropped?: number;
-  /**
-   * For a `support_check` receipt of a document v3 draft (D-484): which checker read it (`minimax` or `anthropic`), how many of the sentences the checker
-   * could not verify (`unclear`: its quote was not found in a cited passage or was about something else), and the flagged sentences with their words, at most a
-   * dozen and clipped: a rejected take stores no draft, so this is how the operator sees what it was rejected for. Model words, private to the operator.
-   */
-  readonly checker?: string;
-  readonly unclear?: number;
-  readonly flagged?: readonly {
-    readonly n: number;
-    readonly part: string;
-    readonly outcome: 'unsupported' | 'unclear';
-    readonly kind?: UnsupportedKind;
-    readonly code?: RuleCode;
-    readonly text: string;
-  }[];
-  /**
-   * For an `answer_trimmed` receipt: how many sentences code took out of the writer's draft before it was checked, because they copied
-   * a passage (`copied`) or leaned on a sentence that was taken out or on nothing (`leaning`) (D-348, D-349). Numbers only, never a sentence.
-   */
-  readonly copied?: number;
-  readonly leaning?: number;
-  /** For an `answer_trimmed` receipt: how many limits callouts the writer sent that code replaced with its own line (D-371). A number, never a word. */
-  readonly limitsReplaced?: number;
-  /** For an `answer_trimmed` or a `sentences_dropped` receipt: whether code replaced the title or the dek with its own line (D-351). */
-  readonly titleReplaced?: boolean;
-  readonly dekReplaced?: boolean;
   readonly attemptId?: string;
   readonly attempts?: readonly ProductionAttemptAccounting[];
   readonly code?: string;
-  readonly repaired?: boolean;
+  /** Who carried the story in (`cli:<name>`). */
+  readonly by?: string;
   readonly inputTokens?: number;
   readonly outputTokens?: number;
 }
@@ -85,9 +31,9 @@ export interface ProduceScrollResult {
     | 'unknown'
     | 'in_progress'
     | 'scope_refused'
-    /** The key is neither a library recipe nor a stored order; nothing was started. */
+    /** The key is no recipe; nothing was started. */
     | 'unknown_recipe'
-    /** The plan does not allow the recipe to be produced (`codes` says why); no job was reserved and nothing was sent. */
+    /** This process makes no stories (`codes` says so); no job was reserved and nothing was sent. */
     | 'plan_refused'
     | 'paused'
     /** A take above 1 was asked for before every earlier take was rejected; nothing was started. */

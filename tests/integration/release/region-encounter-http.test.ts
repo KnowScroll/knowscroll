@@ -13,7 +13,6 @@ import {
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { COVERAGE_POLICY, CONCEPT_CATALOGUE_VERSION, type CoverageCommand } from '@knowscroll/backend/modules/content';
 import {
-  importEditorialScrollUseCase,
   makeAdmitCoverage,
   makeCoverageAdmissionPorts,
   planCoverageCatalogue,
@@ -22,7 +21,8 @@ import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedPerson } from '../support/fixtures.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
-import { starterSource, baselineCapabilities } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 const canary = 'PRIVATE-REGION-HTTP-BODY-CANARY';
 describe('Region current authority through installed API release (Actions only)', () => {
   let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
@@ -113,30 +113,20 @@ describe('Region current authority through installed API release (Actions only)'
           support_refs: JSON.stringify([]),
         })
         .execute();
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-installed-region-only';
-    source.publication.explanationUnitId = 'ci-http-region-' + randomUUID();
-    source.draft.title = 'Authored CI installed Region card';
-    expect((await importEditorialScrollUseCase(db.db)(source)).kind).toBe('imported');
+    const story = await storeStory(db.db, { parts: { title: 'Authored CI installed Region card' } });
     const row = await db.db
       .selectFrom('content.asset_revisions')
       .select(['document_sha256', 'reading_facts'])
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', story.assetId)
       .executeTakeFirstOrThrow();
     const provenance = await db.db
       .selectFrom('content.asset_provenance')
       .select('provenance')
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', story.assetId)
       .executeTakeFirstOrThrow();
     const command: CoverageCommand = {
       version: 'content-coverage-command.v1',
-      assetId: source.assetId,
+      assetId: story.assetId,
       assetRevision: 1,
       expectedHeadRevision: 0,
       semanticReviewReference: 'ci-http-region-only-not-live-approval',
@@ -146,10 +136,10 @@ describe('Region current authority through installed API release (Actions only)'
           version: COVERAGE_POLICY,
           documentSha256: row.document_sha256,
           provenanceSha256: canonicalSha256(provenance.provenance),
-          explanationUnitId: source.publication.explanationUnitId,
+          explanationUnitId: story.unit,
           framing: 'factual',
           framingSha256: canonicalSha256({ kind: 'factual' }),
-          readingFactsVersion: 2,
+          readingFactsVersion: 5,
           readingFactsSha256: canonicalSha256(row.reading_facts),
           catalogueVersion: CONCEPT_CATALOGUE_VERSION,
           catalogueSha256: planCoverageCatalogue().sha256,
@@ -158,7 +148,7 @@ describe('Region current authority through installed API release (Actions only)'
               topicId: topic,
               facetId: facet,
               meaningSha256: planCoverageCatalogue().meaningSha256(topic, facet)!,
-              requiredBlockIds: ['intro-look-up'],
+              requiredBlockIds: ['p1'],
             },
           ],
         },
@@ -174,7 +164,7 @@ describe('Region current authority through installed API release (Actions only)'
       person,
       tokens,
       target: { kind: 'region' as const, regionId, expectedObjectRevision: 1, expectedGeographyRevision: 1 },
-      asset: { assetId: source.assetId, assetRevision: 1 },
+      asset: { assetId: story.assetId, assetRevision: 1 },
     };
   }
   type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -196,7 +186,7 @@ describe('Region current authority through installed API release (Actions only)'
     version: 'region-encounter-preview.v1',
     readId: randomUUID(),
     target: f.target,
-    capabilities: baselineCapabilities,
+    capabilities: scrollCapabilities,
   });
   async function problem(response: Response, code: string) {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -234,7 +224,7 @@ describe('Region current authority through installed API release (Actions only)'
         version: 'region-encounter-open.v1',
         commandId: randomUUID(),
         target: f.target,
-        capabilities: baselineCapabilities,
+        capabilities: scrollCapabilities,
         expectedEncounter: { assetId: card.encounter.assetId, assetRevision: card.encounter.assetRevision },
       };
       const opened = await post('/v1/experience/region/open', command, headers(f, web));
@@ -305,7 +295,7 @@ describe('Region current authority through installed API release (Actions only)'
     for (const invalid of [
       { ...body, [canary]: canary },
       { ...body, target: { ...body.target, regionId: canary } },
-      { ...body, capabilities: { ...baselineCapabilities, blocks: { [canary]: [1] } } },
+      { ...body, capabilities: { ...scrollCapabilities, blocks: { [canary]: [1] } } },
     ])
       await problem(await post('/v1/experience/region/preview', invalid, headers(f)), 'INVALID_REQUEST');
     const malformed = await fetch(origin + '/v1/experience/region/open', {

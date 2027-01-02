@@ -5,6 +5,7 @@ import type { AccountScope, KeepPlaceState } from '@knowscroll/client-core';
 import { borderWidth, content, elevation, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, IconButton, Skeleton, Tag, Text, formatClock } from '@knowscroll/ui';
 import { createKeepView, type AvailableKeep } from './keep-place-bridge';
+import { rewrittenRevision } from './keep-position';
 import type { SavedItem } from './saved-query';
 
 /**
@@ -78,6 +79,8 @@ export function KeepDetail({
   const snapshot = state.status === 'ready' && state.snapshot?.status === 'available' ? state.snapshot : undefined;
   const position = snapshot?.place.status === 'set' ? snapshot.place.position : undefined;
   const format = item.kind === 'reel' ? 'Reel' : 'Scroll';
+  const rewritten = rewrittenRevision(item) !== undefined;
+  const placeLost = state.status === 'ready' && state.snapshot?.status === 'saved_unavailable';
   return (
     <View style={styles.stack} testID="keep-detail">
       <View style={styles.top}>
@@ -101,9 +104,11 @@ export function KeepDetail({
           {state.status === 'ready' && state.snapshot?.status === 'not_saved' ? (
             <Text variant="ui">This version is no longer in Keep.</Text>
           ) : null}
-          {state.status === 'ready' && state.snapshot?.status === 'saved_unavailable' ? (
+          {placeLost ? (
             <Text variant="ui">
-              This saved version's place isn't available. An updated version doesn't inherit its place.
+              {rewritten
+                ? 'Your place is gone. It opens at the start.'
+                : "This saved version's place isn't available. An updated version doesn't inherit its place."}
             </Text>
           ) : null}
           {snapshot?.place.status === 'none' ? (
@@ -123,7 +128,13 @@ export function KeepDetail({
         <Banner
           kind="corrected"
           lead="Revised since you kept it."
-          message="This is the version you saved. Choose the updated one from your Keep."
+          message={
+            !rewritten
+              ? 'This is the version you saved. Choose the updated one from your Keep.'
+              : placeLost
+                ? 'You will read it as it is now.'
+                : 'You will read it as it is now, from where it tells the same thing, or from its start.'
+          }
         />
       ) : null}
       {position ? (
@@ -137,7 +148,7 @@ export function KeepDetail({
       {item.availability !== 'withdrawn' ? (
         <Button
           label="Start from the top"
-          disabled={!snapshot || state.write !== 'idle'}
+          disabled={(!snapshot && !(rewritten && placeLost)) || state.write !== 'idle'}
           onPress={() => onOpen('top', snapshot)}
         />
       ) : (

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import type { ThreadCall } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ThreadCard, ThreadPanel } from './thread-card';
 import type { ThreadActions } from './thread-card-parts';
@@ -22,7 +21,6 @@ const did = {
   onClose: jest.fn(),
   onOpen: jest.fn(),
   onPart: jest.fn(),
-  onCall: jest.fn(),
   onMute: jest.fn(),
   onSearch: jest.fn(),
   onInvite: jest.fn(),
@@ -41,13 +39,10 @@ const chat = (over: Partial<ThreadActions> = {}): ThreadActions => ({
   participants,
   invites: [],
   places,
-  calls: [],
   muted: false,
   hiding: { on: false, busy: false, onChange: did.onHide },
   onOpen: did.onOpen,
   onPart: did.onPart,
-  onCall: did.onCall,
-  onMap: undefined,
   onMute: did.onMute,
   onSearch: did.onSearch,
   onInvite: did.onInvite,
@@ -62,19 +57,6 @@ const card = (over?: Partial<ThreadActions>, visible = true) =>
   inDisplay(390, <ThreadCard {...chat(over)} visible={visible} onClose={did.onClose} />);
 const panel = (over?: Partial<ThreadActions>) => inDisplay(1440, <ThreadPanel {...chat(over)} />);
 const rowOf = (n: number) => within(screen.getByTestId(`part-row-${three[n - 1]!.assetId}`));
-
-const call = (stage: 'open' | 'closed'): ThreadCall =>
-  ({
-    part: 2,
-    assetId: three[1]!.assetId,
-    assetRevision: 1,
-    question: 'How many bulges?',
-    options: ['One', 'Two'],
-    stage,
-    called: 1,
-    of: 3,
-    ...(stage === 'closed' ? { reason: 'started' } : {}),
-  }) as unknown as ThreadCall;
 
 describe.each([
   ['the card on a phone', card],
@@ -189,25 +171,6 @@ describe.each([
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByRole('button', { name: 'Black holes. A Scroll' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Read it' })).toBeTruthy();
-  });
-
-  it('opens the call before a part from its own chip', async () => {
-    const view = await render(show({ calls: [call('open')] }));
-    expect(rowOf(2).getByText('Call it')).toBeTruthy();
-    await fireEvent.press(rowOf(2).getByRole('button', { name: 'Call it. Open the call before Part 2' }));
-    await waitFor(() => expect(did.onCall).toHaveBeenCalledWith(2));
-    expect(did.onOpen).not.toHaveBeenCalled();
-    await view.rerender(show({ calls: [call('closed')] }));
-    expect(rowOf(2).queryByRole('button', { name: /^Call it/ })).toBeNull();
-  });
-
-  it('has the branch map only when it is offered', async () => {
-    const onMap = jest.fn();
-    const view = await render(show());
-    expect(screen.queryByTestId('thread-map-button')).toBeNull();
-    await view.rerender(show({ onMap }));
-    await fireEvent.press(screen.getByTestId('thread-map-button'));
-    await waitFor(() => expect(onMap).toHaveBeenCalled());
   });
 
   it('asks once before leaving, in words that say what happens', async () => {

@@ -336,7 +336,7 @@ export function makeThreadReads(p: ThreadPorts) {
             content,
             anchor: openedAnchor(resolution.anchor, snippet.anchor),
             mapped: resolution.mapped,
-            settingsReset: resolution.settingsReset,
+            settingsReset: false,
           }),
         );
       });

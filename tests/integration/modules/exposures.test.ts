@@ -2,9 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { MANCHESTER } from '../../../packages/scroll-model/src/scroll/test-support/manchester.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedAsset, seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { admitStarter, baselineCapabilities, scrollUseCases, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { capabilitiesOf, scrollCapabilities, storyClient } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 describe('experience open, activate and the document read (real database)', () => {
   let database: TestDatabase<Database>;
@@ -13,7 +16,7 @@ describe('experience open, activate and the document read (real database)', () =
   beforeAll(async () => {
     database = await createTestDatabase<Database>('exposures');
     useCases = await scrollUseCases(database);
-    starter = await admitStarter(useCases.importScroll);
+    starter = await storeStory(database.db);
   });
   afterAll(async () => {
     await useCases.close();
@@ -24,7 +27,7 @@ describe('experience open, activate and the document read (real database)', () =
     person: FixturePerson,
     commandId = randomUUID(),
     assetId = starter.assetId,
-    capabilities = textCapabilities,
+    capabilities = scrollCapabilities,
   ) =>
     useCases.openExposure(person.authority, {
       commandId,
@@ -72,7 +75,7 @@ describe('experience open, activate and the document read (real database)', () =
       privacy_epoch: 1,
       activated_at: null,
     });
-    expect(stored.capabilities).toEqual(textCapabilities);
+    expect(stored.capabilities).toEqual(scrollCapabilities);
 
     const replay = await open(person, commandId);
     expect(replay).toEqual({ kind: 'opened', outcome: first.outcome, replayed: true });
@@ -83,7 +86,7 @@ describe('experience open, activate and the document read (real database)', () =
     const person = await seedPerson(database.db);
     const commandId = randomUUID();
     await open(person, commandId);
-    expect(await open(person, commandId, starter.assetId, baselineCapabilities)).toEqual({
+    expect(await open(person, commandId, starter.assetId, storyClient)).toEqual({
       kind: 'refused',
       reason: 'command_key_reused',
     });
@@ -93,7 +96,7 @@ describe('experience open, activate and the document read (real database)', () =
   it('answers a missing, withdrawn or non-Scroll asset with a retryable refusal and no receipt', async () => {
     const person = await seedPerson(database.db);
     const reel = await seedAsset(database.db);
-    const withdrawn = await admitStarter(useCases.importScroll);
+    const withdrawn = await storeStory(database.db);
     expect(await open(person, randomUUID(), randomUUID())).toEqual({ kind: 'refused', reason: 'asset_not_found' });
     expect(await open(person, randomUUID(), reel.assetId)).toEqual({ kind: 'refused', reason: 'asset_not_found' });
     await sql`update content.assets set status = 'withdrawn' where id = ${withdrawn.assetId}`.execute(database.db);
@@ -116,7 +119,7 @@ describe('experience open, activate and the document read (real database)', () =
         commandId: randomUUID(),
         target: { kind: 'scroll', assetId: starter.assetId },
         origin: { kind: 'direct' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     ).toEqual({ kind: 'refused', reason: 'epoch_changed' });
     expect(await counts(person.universeId)).toEqual({ exposures: 0, receipts: 0 });
@@ -188,38 +191,20 @@ describe('experience open, activate and the document read (real database)', () =
     expect(read).toMatchObject({ kind: 'document', assetId: starter.assetId, assetRevision: starter.revision });
     if (read.kind !== 'document') return;
     expect(read.degradedEssential).toEqual([]);
-    expect(read.document.title).toBe('Why the sky is blue');
+    expect(read.document.title).toBe(MANCHESTER.title);
     const serialised = JSON.stringify(read);
-    for (const internal of ['authored-editorial', 'editorial-starter-sky-blue', 'scroll-provenance', 'bindings'])
+    for (const internal of ['authored-editorial', 'scroll-provenance', 'claimIds', 'claim-p1'])
       expect(serialised).not.toContain(internal);
   });
 
-  it('gives a client that renders only the baseline readable fallbacks and names the essential ones', async () => {
+  it('refuses a document read after the privacy epoch changed, and for a client that reads only an older format', async () => {
     const person = await seedPerson(database.db);
-    const opened = await open(person, randomUUID(), starter.assetId, baselineCapabilities);
-    if (opened.kind !== 'opened') throw new Error('fixture open refused');
-    const read = await useCases.readExposureDocument(person.authority, opened.outcome.exposureId);
-    if (read.kind !== 'document') throw new Error('document refused');
-    if (read.document.schemaVersion !== 'scroll-document.v1') throw new Error('CI expected a v1 document');
-    const types = read.document.sections.flatMap((section) => section.blocks.map((block) => block.type));
-    expect(types).toContain('fallback');
-    expect(types).not.toContain('list');
-    expect(read.degradedEssential.map((entry) => entry.blockId)).toContain('rule-steps');
-    // A rendition of a stored revision says what it is a rendition of.
-    expect(read.document.rendition?.of).toBe(read.document.integrity.sha256);
-  });
-
-  it('refuses a document read after the privacy epoch changed, and for a client that cannot render the baseline', async () => {
-    const person = await seedPerson(database.db);
-    const none = await open(person, randomUUID(), starter.assetId, {
-      documentSchemas: ['scroll-document.v1'],
-      blocks: { paragraph: [1] },
-    });
+    const none = await open(person, randomUUID(), starter.assetId, capabilitiesOf('scroll-document.v3'));
     if (none.kind !== 'opened') throw new Error('fixture open refused');
     expect(await useCases.readExposureDocument(person.authority, none.outcome.exposureId)).toEqual({
       kind: 'refused',
       reason: 'cannot_render',
-      cannotRender: 'missing_baseline',
+      cannotRender: 'unsupported_document',
     });
     await sql`update identity.universes set privacy_epoch = 2 where id = ${person.universeId}`.execute(database.db);
     expect(await useCases.readExposureDocument(person.authority, none.outcome.exposureId)).toEqual({

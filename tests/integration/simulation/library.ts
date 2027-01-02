@@ -2,24 +2,20 @@ import { sql } from 'kysely';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { Kysely } from 'kysely';
-import { COVERAGE_POLICY, CONCEPT_CATALOGUE_VERSION } from '@knowscroll/backend/modules/content';
 import { releaseOneSnapshot } from '../support/release-one.js';
 
 /** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-481). */
 const CONCEPTS = releaseOneSnapshot().all();
-import type { CoverageCommand, CoverageMapping, ImportEditorialScroll } from '@knowscroll/backend/modules/content';
 import {
   admitReelCoverage,
   coverageHeadPorts,
   makeAdmissionStore,
-  planCoverageCatalogue,
-  makeAdmitCoverage,
-  makeCoverageAdmissionPorts,
 } from '@knowscroll/backend/modules/content/nest-providers';
+import { admitRecipeCoverage } from '../../../packages/backend/src/modules/content/application/admit-recipe-coverage.js';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { starterSource } from '../support/scroll.js';
 import type { SimConfig } from './config.js';
 import { createRng, seedFrom, type Rng } from './rng.js';
+import { compileFixtureStory, storyDealer, type FixtureStory } from './stories.js';
 
 /** One readable block of a stored Scroll revision: its id and its share of the reading time. */
 export interface BlockFact {
@@ -55,6 +51,8 @@ export interface LibraryUnit {
   /** The facet the unit's coverage binds. */
   readonly facetId: string;
   readonly title: string;
+  /** Which of the fixture stories this unit's Scroll tells. */
+  readonly story: string;
   readonly scroll: LibraryScroll;
   readonly reel?: LibraryReel;
 }
@@ -91,9 +89,9 @@ const ORDINALS = [
 ];
 
 /**
- * Builds the fixture library through the real admission paths: each Scroll is admitted by the editorial
- * import use case (the starter document under a fixture identity), attributed to a planet of the real
- * code catalogue, and given observed-coverage admission for one facet of that planet; each Reel twin is
+ * Builds the fixture library through the real admission paths: each Scroll is one of the fixture stories as a
+ * `scroll-document.v4` under a fixture identity, stored by the admission store, attributed to a planet of the real
+ * code catalogue, and covered for one facet of that planet by the recipe rule a release uses; each Reel twin is
  * written the way a published Reel is stored (a document, the provenance of an approved script whose claims rest
  * on its twin Scroll, no media bytes), and its coverage is decided by the same code that decides it at
  * publication. Nothing here was written by a model and nothing claims to be real content.
@@ -101,16 +99,10 @@ const ORDINALS = [
  * The catalogue is still code, so the library attaches to its 17 planets. A later slice moves the
  * catalogue into Postgres; `buildLibrary` then reads it from there.
  */
-export async function buildLibrary(
-  db: Kysely<Database>,
-  importScroll: ImportEditorialScroll,
-  config: SimConfig,
-): Promise<Library> {
+export async function buildLibrary(db: Kysely<Database>, config: SimConfig): Promise<Library> {
   const rng = createRng(seedFrom(config.seed, 'library'));
-  const approvals = new Map<string, string>();
-  const admitCoverage = makeAdmitCoverage(
-    makeCoverageAdmissionPorts(db, (digest, reference) => approvals.get(digest) === reference),
-  );
+  // Its own source, so that dealing stories moves no other choice the library makes.
+  const nextStory = storyDealer(createRng(seedFrom(config.seed, 'stories')));
   const units: LibraryUnit[] = [];
   const planets = CONCEPTS.filter((concept) => concept.parent !== null && concept.facets.length > 0).slice(
     0,
@@ -122,17 +114,8 @@ export async function buildLibrary(
       const facet = planet.facets[index % planet.facets.length]!;
       const unitId = `ci-sim-${SLUG(planet.id)}-${String(index + 1)}`;
       const title = `[CI sim] ${planet.id.replaceAll('.', ' ')} ${facet.id.slice(planet.id.length + 1)} ${ORDINALS[index % ORDINALS.length]!}`;
-      const scroll = await admitScroll({
-        db,
-        importScroll,
-        admitCoverage,
-        approvals,
-        rng,
-        unitId,
-        title,
-        planet,
-        facet,
-      });
+      const story = nextStory();
+      const scroll = await admitScroll({ db, rng, story, unitId, title, planet, facet });
       // Each planet's first two units have a Reel twin, so a Reel watcher can meet two units of a system; the rest by share.
       const reel =
         index < 2 || rng.chance(config.library.reelTwinShare)
@@ -144,6 +127,7 @@ export async function buildLibrary(
         systemId: planet.parent!,
         facetId: facet.id,
         title,
+        story: story.key,
         scroll,
         ...(reel ? { reel } : {}),
       });
@@ -173,15 +157,15 @@ export async function buildLibrary(
 
 /**
  * The one planet the lab gives a stored recipe, and so the one topic whose missing content Create can still commission.
- * Since #790 every recipe of the code plan is planned as document v3, which an operator's run makes and a person's ask or the
- * Planner's demand never starts, so Create can choose only a recipe stored in the database (`gen-` key, D-412). The planned-demand
+ * A code recipe is made by an operator's run, and a person's ask or the
+ * Planner's demand never starts one (D-138), so Create can choose only a recipe stored in the database (`gen-` key, D-412). The planned-demand
  * scenario of #712 (`link-reader-exoplanets`) needs a demand that Create accepts and a group that waits, so it has this one.
  */
 const STORED_RECIPE_TOPIC = 'space.exoplanets';
 
 /**
  * Stores one labelled CI fixture recipe for {@link STORED_RECIPE_TOPIC}, as dev holds a recipe the growth loop accepted: a
- * `gen-` key, status `checked` (accepted, nothing sent), a document v3 plan and no v2 plan, the topic and a facet of the real
+ * `gen-` key, status `checked` (accepted, nothing sent), the topic and a facet of the real
  * `exoplanet-kinds` recipe, and its pages. Nothing is produced from it: the lab never runs production, a commissioned job is
  * only counted. The asset and run ids are drawn from the library's seeded source, so a seed reproduces the row.
  */
@@ -203,7 +187,6 @@ async function seedStoredRecipe(db: Kysely<Database>, rng: Rng): Promise<void> {
         'A labelled CI fixture brief, not written by a model. Explain what the supplied passages state about planets beyond the solar system and nothing more.',
       pages: [...real.pages],
       scroll_v2: null,
-      scroll_v3: JSON.stringify({ shape: 'mechanism', sections: ['What it is', 'Why it matters'] }),
       proposing_run_id: rng.uuid(),
     })
     .execute();
@@ -211,91 +194,58 @@ async function seedStoredRecipe(db: Kysely<Database>, rng: Rng): Promise<void> {
 
 interface AdmitScrollInput {
   readonly db: Kysely<Database>;
-  readonly importScroll: ImportEditorialScroll;
-  readonly admitCoverage: ReturnType<typeof makeAdmitCoverage>;
-  readonly approvals: Map<string, string>;
   readonly rng: Rng;
+  readonly story: FixtureStory;
   readonly unitId: string;
   readonly title: string;
   readonly planet: (typeof CONCEPTS)[number];
   readonly facet: { readonly id: string };
 }
 
+/** A Scroll's title is at most this long; the numeral at the end of a lab title is what tells its units apart. */
+const TITLE_LETTERS = 60;
+
 async function admitScroll(input: AdmitScrollInput): Promise<LibraryScroll> {
-  const { db, rng, unitId, title, planet, facet } = input;
-  const source = starterSource() as {
-    assetId: string;
-    reference: string;
-    publication: { explanationUnitId: string };
-    draft: { title: string };
-  };
-  source.assetId = rng.uuid();
-  source.reference = `ci-sim-${unitId}`;
-  source.publication.explanationUnitId = unitId;
-  source.draft.title = title;
-  const imported = await input.importScroll(source);
-  if (imported.kind !== 'imported')
-    throw new Error(`SIM_LIBRARY_ADMISSION_REFUSED ${unitId} ${imported.reason} ${JSON.stringify(imported.issues)}`);
-  await db.deleteFrom('content.encounter_topics').where('asset_id', '=', imported.assetId).execute();
+  const { db, rng, story, unitId, planet, facet } = input;
+  const assetId = rng.uuid();
+  const numeral = input.title.slice(input.title.lastIndexOf(' '));
+  const title =
+    input.title.length <= TITLE_LETTERS
+      ? input.title
+      : `${input.title.slice(0, TITLE_LETTERS - numeral.length)}${numeral}`;
+  const compiled = compileFixtureStory(story, { assetId, explanationUnitId: unitId, title });
+  const ref = { assetId, assetRevision: 1 };
+  const store = makeAdmissionStore(db);
+  await store.inAdmission((tx) =>
+    store.storeRevision(tx, {
+      assetId,
+      revision: 1,
+      provenanceKind: 'authored_editorial',
+      compiled,
+      createsAsset: true,
+    }),
+  );
   await db
     .insertInto('content.encounter_topics')
-    .values({
-      asset_id: imported.assetId,
-      asset_revision: imported.revision,
-      topic_id: planet.id,
-      role: 'primary',
-      weight: 1,
-    })
+    .values({ asset_id: assetId, asset_revision: 1, topic_id: planet.id, role: 'primary', weight: 1 })
     .execute();
-  const row = await db
-    .selectFrom('content.asset_revisions')
-    .select(['document_sha256', 'reading_facts'])
-    .where('asset_id', '=', imported.assetId)
-    .where('revision', '=', imported.revision)
-    .executeTakeFirstOrThrow();
-  const provenance = await db
-    .selectFrom('content.asset_provenance')
-    .select('provenance')
-    .where('asset_id', '=', imported.assetId)
-    .executeTakeFirstOrThrow();
-  const mapping: CoverageMapping = {
-    version: COVERAGE_POLICY,
-    documentSha256: row.document_sha256,
-    provenanceSha256: canonicalSha256(provenance.provenance),
-    explanationUnitId: unitId,
-    framing: 'factual',
-    framingSha256: canonicalSha256({ kind: 'factual' }),
-    readingFactsVersion: 2,
-    readingFactsSha256: canonicalSha256(row.reading_facts),
-    catalogueVersion: CONCEPT_CATALOGUE_VERSION,
-    catalogueSha256: planCoverageCatalogue().sha256,
-    bindings: [
-      {
-        topicId: planet.id,
-        facetId: facet.id,
-        meaningSha256: planCoverageCatalogue().meaningSha256(planet.id, facet.id)!,
-        requiredBlockIds: ['intro-look-up'],
-      },
-    ],
-  };
-  const command: CoverageCommand = {
-    version: 'content-coverage-command.v1',
-    assetId: imported.assetId,
-    assetRevision: imported.revision,
-    expectedHeadRevision: 0,
-    semanticReviewReference: 'ci-sim-coverage-fixture-only',
-    change: { kind: 'admit', mapping },
-  };
-  input.approvals.set(canonicalSha256(command), command.semanticReviewReference);
-  await input.admitCoverage(command);
-  const facts = row.reading_facts as unknown as {
+  const outcome = await store.inAdmission((tx) =>
+    admitRecipeCoverage(
+      coverageHeadPorts,
+      tx,
+      { explanationUnitId: unitId, topicId: planet.id, facetId: facet.id },
+      ref,
+    ),
+  );
+  if (outcome.kind !== 'admitted') throw new Error(`SIM_LIBRARY_COVERAGE_REFUSED ${unitId} ${outcome.code}`);
+  const facts = compiled.readingFacts as unknown as {
     blocks: BlockFact[];
     totalWeight: number;
     estimatedReadingMs: number;
   };
   return {
-    assetId: imported.assetId,
-    revision: imported.revision,
+    assetId,
+    revision: 1,
     blocks: facts.blocks.map((block) => ({ id: block.id, weight: block.weight })),
     totalWeight: facts.totalWeight,
     estimatedReadingMs: facts.estimatedReadingMs,

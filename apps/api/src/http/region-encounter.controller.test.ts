@@ -8,7 +8,7 @@ import { scopeGuard } from './scope-guard.js';
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const target = { kind: 'region' as const, regionId: id(3), expectedObjectRevision: 1, expectedGeographyRevision: 1 };
 const capabilities = {
-  documentSchemas: ['scroll-document.v1'],
+  documentSchemas: ['scroll-document.v4'],
   blocks: { fallback: [1], paragraph: [1], subheading: [1] },
 };
 const input = { version: 'region-encounter-preview.v1' as const, readId: id(4), target, capabilities };
@@ -58,7 +58,7 @@ describe('guarded Region controller (synthetic ports only)', () => {
       { ...value, readId: id(8) },
       { ...value, scope: { ...value.scope, universeId: id(8) } },
       { ...value, target: { ...target, regionId: id(8) } },
-      { ...value, capabilities: { ...capabilities, blocks: { fallback: [1] } } },
+      { ...value, capabilities: { ...capabilities, blocks: {} } },
       { ...value, privateMetadata: 'CANARY' },
     ]) {
       const controller = new RegionEncounterController({

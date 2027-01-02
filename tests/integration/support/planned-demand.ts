@@ -62,14 +62,12 @@ export function realSupply(
     [
       CONFIG,
       {
+        makesStories: true,
         supplyCreateDailyCap: options.createDailyCap ?? 0,
         supplyPlannerCreateDailyCap: options.plannerCreateDailyCap ?? options.createDailyCap ?? 0,
         ...(options.growthDailyCap === undefined ? {} : { supplyGrowthDailyCap: options.growthDailyCap }),
         supplyGrowthEnabled: options.growthEnabled === true,
-        supplyAskDailyCap: 0,
-        supplyAskPersonDailyCap: 5,
         // Planned demand never asks a question: nothing here is made to order (D-436).
-        madeToOrderEnabled: false,
       },
     ],
     [FENCE_PERSONAL_RECORDING, fencePersonalRecording],

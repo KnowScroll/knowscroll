@@ -45,7 +45,7 @@ describe('the operator list of cutroom-v2 Reel orders (real PostgreSQL, authored
           asset_id: asset,
           revision: 1,
           provenance_kind: 'generated',
-          document_version: 'scroll-document.v3',
+          document_version: 'scroll-document.v4',
           document: JSON.stringify({ title }),
           document_sha256: '0'.repeat(64),
           explanation_unit_id: 'unit-a',

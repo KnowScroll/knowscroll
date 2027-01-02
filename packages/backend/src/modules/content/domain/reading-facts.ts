@@ -1,61 +1,38 @@
-/** Version of the stored reading facts of a v1 document (and of a Reel). A new shape gets a new version (blueprint §5). */
-export const READING_FACTS_VERSION = 2;
-
-/** Version of the reading facts of a `scroll-document.v2`: a stop is the unit of reading (D-128). */
-export const READING_FACTS_V3_VERSION = 3;
-
-/** Version of the reading facts of a `scroll-document.v3`: a beat is the unit of reading (#759). */
-export const READING_FACTS_V4_VERSION = 4;
+/** Version of the reading facts of a Scroll: a paragraph is the unit of reading (D-526). 2 to 4 were those of its formats of the past. */
+export const PARAGRAPH_FACTS_VERSION = 5;
 
 /**
- * How one reading unit comes to count as read. A unit without a rule counts as v1 always has: it was
- * visible long enough while the article was active (the qualification policy's own minimum).
+ * How one reading unit comes to count as read: visible, while the article was active, for at least this long. A paragraph's reading time
+ * scales with its words.
  */
-export type SeenRule =
-  /** Visible, while the article was active, for at least this long. A stop's reading time scales with its words. */
-  | { readonly kind: 'visible'; readonly minVisibleMs: number }
-  /** Reported as locked in or revealed (a call). Visibility alone does not count it, and neither does the option picked. */
-  | { readonly kind: 'interaction'; readonly interactions: readonly string[] };
+export interface SeenRule {
+  readonly kind: 'visible';
+  readonly minVisibleMs: number;
+}
 
 /**
- * What the evidence module needs to qualify a reading of one Scroll revision, derived by content
- * at admission from the document's code-set measures (`scroll-measures.v1`, or `.v2` for a v2
- * document): the weight of each top-level block (or stop) in word-equivalents (so a run of tiny
- * headings never dominates coverage, blueprint §8), which top-level block owns each nested block,
- * and the reading estimate.
+ * What the evidence module needs to qualify a reading of one revision, derived by content at admission: the weight of each reading unit in
+ * words (so a run of tiny ones never dominates coverage, blueprint §8), how each comes to count as read, and the reading estimate.
  *
  * Plain data on purpose: it crosses the module boundary through `public.ts` and is stored beside
  * the revision as `content.asset_revisions.reading_facts`. It is a derived view with one owner
  * (content); nothing edits it independently of the document.
  */
 export interface ReadingFacts {
-  /** 2: a v1 document or a Reel. 3: a v2 document, whose blocks are its stops and calls. 4: a document v3, whose blocks are its beats. */
-  readonly v: typeof READING_FACTS_VERSION | typeof READING_FACTS_V3_VERSION | typeof READING_FACTS_V4_VERSION;
+  /** 5: a Scroll, whose units are its paragraphs. 2: a Reel. 3 and 4 are left with Scrolls in a format of the past, as 2 is (D-536). */
+  readonly v: 2 | 3 | 4 | typeof PARAGRAPH_FACTS_VERSION;
   /** Present only for an admitted Reel; no Scroll weighting is used. */
   readonly reelDurationMs?: number;
-  /** The measures version the weights come from (`scroll-measures.v1` or `.v2`). */
+  /** What the weights and the estimate were counted by. */
   readonly measuresVersion: string;
   readonly totalWeight: number;
   readonly estimatedReadingMs: number;
-  /**
-   * Runtime block kinds are validated by content's storage adapter. A v2 document's are `stop`, `call_it` and
-   * `final_call`; a document v3's are `beat`.
-   */
   readonly blocks: readonly {
     readonly id: string;
     readonly weight: number;
+    /** `story-paragraph`, the unit of a Scroll. */
     readonly type: string;
-    /** Always present in facts v3 and v4; v2 facts leave every block to the policy's default rule. */
     readonly seen?: SeenRule;
   }[];
   readonly nested: readonly { readonly id: string; readonly owner: string; readonly type: string }[];
-}
-
-/** A stable operational failure: facts cannot be recovered from the stored document. No content in diagnostics. */
-export class ReadingFactsUnavailableError extends Error {
-  override readonly name = 'ReadingFactsUnavailableError';
-  readonly code = 'READING_FACTS_REQUIRES_REFRESH';
-  constructor() {
-    super('READING_FACTS_REQUIRES_REFRESH');
-  }
 }

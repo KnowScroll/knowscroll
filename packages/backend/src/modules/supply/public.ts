@@ -53,10 +53,6 @@ export const ANSWER_QUICK_ANSWER = Symbol('supply.answerQuickAnswer');
 export const PURGE_QUICK_ANSWERS = Symbol('supply.purgeQuickAnswers');
 export const READ_QUICK_ANSWER_FOR_REPORT = Symbol('supply.readQuickAnswerForReport');
 
-/** Quartermaster's Create for a branch of a content thread; the scenarios module's choice calls it (D-049). */
-export type { CommissionScenarioOrder, ScenarioOrder, ScenarioOrderOutcome } from './application/scenario-orders.js';
-export const COMMISSION_SCENARIO_ORDER = Symbol('supply.commissionScenarioOrder');
-
 /**
  * The gap loop (#674, D-414): content that is running out is noticed by code and new recipes are proposed within budget, held for an
  * operator's read. Callers that already know where it runs out record a signal in their own personal transaction

@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import { encounterFixture, id } from './encounter-fixture';
+import { encounterFixture, id, readCover } from './encounter-fixture';
+import { press, reader as openReader } from './story-page';
 import { openChannel, roomFixture } from './rooms-fixture';
 import { feedRoutes, feedRow, feedWorld, secondFindId } from './rooms-feed-fixture';
 import { conversation, talkFixture } from './talk-fixture';
@@ -19,10 +19,9 @@ const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'))
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
 
-async function directStage(page: Page, viewport: typeof phone) {
+async function directScroll(page: Page, viewport: typeof phone) {
   return encounterFixture(page, 'scroll', {
     viewport,
-    scrollDocument: seasons as unknown as Record<string, unknown>,
     direct: { parts: 1 },
     fallback: true,
   });
@@ -37,7 +36,7 @@ async function returnShot(page: Page, name: string) {
 
 for (const viewport of [phone, desktop]) {
   const size = String(viewport.width);
-  test(`a shared stage Scroll returns to the same room Feed and scroll position at ${size}`, async ({ page }) => {
+  test(`a shared Scroll returns to the same room Feed and scroll position at ${size}`, async ({ page }) => {
     const world = feedWorld();
     const { address } = await roomFixture(page, viewport, {
       noticeSeen: true,
@@ -46,7 +45,7 @@ for (const viewport of [phone, desktop]) {
       feed: () => feedRow(world),
     });
     await feedRoutes(page, world, { accountId: id(1), privacyEpoch: 1 });
-    const reader = await directStage(page, viewport);
+    const reader = await directScroll(page, viewport);
     await page.goto(address);
     // The Feed is a channel of the room: its row in the list (the sheet on a phone, the left pane on a desktop) opens it.
     await openChannel(page, /^Feed/u);
@@ -66,9 +65,9 @@ for (const viewport of [phone, desktop]) {
     await returnShot(page, `room-return-${size}`);
   });
 
-  test(`a shared stage Scroll returns to its Talk conversation with one browser Back at ${size}`, async ({ page }) => {
+  test(`a shared Scroll returns to its Talk conversation with one browser Back at ${size}`, async ({ page }) => {
     await talkFixture(page, viewport, { sharedCard: true });
-    const reader = await directStage(page, viewport);
+    const reader = await directScroll(page, viewport);
     const address = `/conversations/${conversation.conversationId}?m=${conversation.membershipId}&r=1`;
     await page.goto(address);
     await page.getByRole('link', { name: 'Open Scroll', exact: true }).first().click();
@@ -85,14 +84,43 @@ for (const viewport of [phone, desktop]) {
     await expect(page).toHaveURL(new RegExp(`/conversations/${conversation.conversationId}\\?`));
   });
 
-  test(`a stage Scroll opened by a direct link falls back to Explore at ${size}`, async ({ page }) => {
-    await directStage(page, viewport);
+  test(`a Scroll opened by a direct link falls back to Explore at ${size}`, async ({ page }) => {
+    await directScroll(page, viewport);
     await page.goto(`/scroll/${id(300)}`);
     await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(/\/explore$/);
   });
 }
+
+for (const way of ['the Back button', 'the browser'] as const)
+  test(`on a phone Back from the first Scroll leads to a cover with the tab bar, also after a new subject, with ${way}`, async ({
+    page,
+  }) => {
+    await encounterFixture(page, 'scroll', { viewport: phone });
+    await page.goto('/explore');
+    await readCover(page);
+    await expect(openReader(page)).toBeVisible();
+    await press(page, 'n');
+    await readCover(page);
+    await expect(openReader(page)).toBeVisible();
+    const tabBar = page.getByRole('navigation').getByRole('link', { name: 'Universe' });
+    const button = page.getByRole('button', { name: 'Back', exact: true });
+    const back = () => (way === 'the browser' ? page.goBack() : button.click());
+    const title = () => page.getByTestId('story-title').last().textContent();
+    // Scroll 2, its cover, Scroll 1, and then the covers again.
+    await back();
+    await expect(tabBar).toBeVisible();
+    await page.goBack();
+    await expect(openReader(page)).toBeVisible();
+    await expect.poll(title).toMatch(/fixture.1$/);
+    await expect(tabBar).toHaveCount(0);
+    await back();
+    await expect(openReader(page)).toHaveCount(0);
+    await expect(page.getByTestId('story-cover')).toBeVisible();
+    await expect(tabBar).toBeVisible();
+    await expect(page).toHaveURL(/\/explore$/);
+  });
 
 const paused = (page: Page) => page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused);
 

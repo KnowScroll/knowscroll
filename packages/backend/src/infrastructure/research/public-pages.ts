@@ -50,6 +50,21 @@ export class ResearchRefusal extends Error {
     this.name = 'ResearchRefusal';
   }
 }
+
+/** The refusals that are about the network, not about the page. */
+const NETWORK_REFUSALS: ReadonlySet<string> = new Set(['dns_timeout', 'request_timeout', 'network_failed']);
+
+/**
+ * Whether a page that could not be read may be readable a little later: the network failed (a timeout, a reset), the host was busy (HTTP 408, 425,
+ * 429 or any 5xx), or the error is no refusal of this reader at all. A page that is gone (404, 410), or that the host refuses, stays so.
+ */
+export function mayBeReadLater(error: unknown): boolean {
+  if (!(error instanceof ResearchRefusal) || NETWORK_REFUSALS.has(error.code)) return true;
+  if (error.code !== 'http_refused') return false;
+  const { status } = error;
+  return status === undefined || status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
 /** Rejects unknown hosts, non-default ports, credentials, query-bearing links and OpenStax before DNS. */
 export function researchUrl(raw: string): URL {
   let url: URL;
@@ -110,6 +125,29 @@ function decode(text: string): string {
     return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : ' ';
   });
 }
+/** The writer is offered at most 600 letters at a time, so a longer quotation is cut before that, with its marks around each piece. */
+const QUOTED_PIECE = 560;
+function piecesOf(words: string): readonly string[] {
+  if (words.length <= QUOTED_PIECE) return [words];
+  const pieces: string[] = [];
+  for (const sentence of words.replace(/<[^>]*>/gu, ' ').split(/(?<=[.!?])\s+(?=\p{Lu})/u)) {
+    const last = pieces.at(-1);
+    if (last !== undefined && last.length + sentence.length < QUOTED_PIECE)
+      pieces[pieces.length - 1] = `${last} ${sentence}`;
+    else pieces.push(sentence);
+  }
+  return pieces;
+}
+/** The paragraphs of a quotation, each between quotation marks, and then who said it when the page names them. */
+function inMarks(quotation: string): string {
+  const [, speaker = ''] = /<cite\b[^>]*>([\s\S]*?)<\/cite\s*>/iu.exec(quotation) ?? [];
+  const paragraphs = [...quotation.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/giu)].map((found) => found[1] ?? '');
+  const by = speaker === '' ? '' : ` (${speaker})`;
+  return (paragraphs.length === 0 ? [quotation] : paragraphs)
+    .flatMap(piecesOf)
+    .map((piece) => `<p>“${piece.trim()}”${by}</p>`)
+    .join('');
+}
 /**
  * The part of a page that is prose: comments, scripts, navigation, footnote markers, typeset maths and reference lists are gone, an
  * arXiv abstract becomes a paragraph, and the `main` or `article` element is taken when the page has one. Both the passages and the links
@@ -125,13 +163,24 @@ function bodyOf(html: string): string {
     .replace(/<math\b[\s\S]*?<\/math\s*>/giu, ' ')
     .replace(/<ol\b[^>]*\bclass="[^"]*\breferences\b[^"]*"[^>]*>[\s\S]*?<\/ol\s*>/giu, ' ')
     // An arXiv abstract page keeps its abstract in a blockquote rather than a paragraph.
-    .replace(/<blockquote\b[^>]*\bclass="[^"]*\babstract\b[^"]*"[^>]*>([\s\S]*?)<\/blockquote\s*>/giu, '<p>$1</p>');
+    .replace(/<blockquote\b[^>]*\bclass="[^"]*\babstract\b[^"]*"[^>]*>([\s\S]*?)<\/blockquote\s*>/giu, '<p>$1</p>')
+    // A quotation set apart has no marks of its own. Without them nobody can tell later whose words these are.
+    .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote\s*>/giu, (_whole, words: string) => inMarks(words));
   const main = /<(main|article)\b[^>]*>([\s\S]*?)<\/\1\s*>/iu.exec(body);
   if (main?.[2]) body = main[2];
   return body;
 }
+/** How much of a page is kept when nobody asks for more. */
+export const PAGE_CHARACTERS = 8000;
+/** A story is seldom in the first lines of a long article, so the search for one reads much further. */
+export const STORY_PAGE_CHARACTERS = 40_000;
 /** Extracts stable paragraph snapshots; scripts/styles/navigation are excluded and never executed. */
-export function extractResearch(html: string, url: string, retrievedAt: string): ResearchPage {
+export function extractResearch(
+  html: string,
+  url: string,
+  retrievedAt: string,
+  characters: number = PAGE_CHARACTERS,
+): ResearchPage {
   if (!/<html\b|<!doctype\s+html/iu.test(html)) throw new ResearchRefusal('html_invalid');
   const title = decode(
     /<title[^>]*>([\s\S]*?)<\/title\s*>/iu.exec(html)?.[1]?.replace(/<[^>]*>/gu, '') ?? 'Research page',
@@ -156,11 +205,11 @@ export function extractResearch(html: string, url: string, retrievedAt: string):
         ),
     );
   const unique: string[] = [];
-  let characters = 0;
+  let kept = 0;
   for (const text of new Set(paragraphs)) {
-    if (characters + text.length + 1 > 8000) break;
+    if (kept + text.length + 1 > characters) break;
     unique.push(text);
-    characters += text.length + 1;
+    kept += text.length + 1;
   }
   if (unique.join(' ').length < 400 || /^(?:404|page not found)\b/iu.test(unique[0] ?? ''))
     throw new ResearchRefusal('page_empty_or_soft_404');
@@ -338,9 +387,10 @@ export async function fetchResearchPage(
   raw: string,
   deps: ResearchNetwork = network,
   now: () => Date = () => new Date(),
+  characters: number = PAGE_CHARACTERS,
 ): Promise<ResearchPage> {
   const { html, url } = await readResearchHtml(raw, deps);
-  return extractResearch(html, url.href, now().toISOString());
+  return extractResearch(html, url.href, now().toISOString(), characters);
 }
 /**
  * The same fetch, and the links of the page's prose besides its passages (#674, D-422): what topic growth reads a research page that is

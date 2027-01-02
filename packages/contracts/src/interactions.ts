@@ -1,5 +1,5 @@
 import { oc } from '@orpc/contract';
-import { INTERACTION_KINDS, INTERACTION_KINDS_V2, LocalId } from '@knowscroll/scroll-model';
+import { LocalId } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import { AssetIdSchema, UuidSchema } from './ids.js';
 import { RecordingGenerationSchema, RecordingScopeSchema, recordingPost } from './recording.js';
@@ -29,17 +29,6 @@ export const OBSERVATION_KINDS = [
   'scroll.block_interaction',
   'reel.playback',
 ] as const;
-
-/**
- * Deliberate block interactions a reader reports, by kind of gesture, never by value:
- * a control changed or reset, a step moved, a disclosure opened or closed, a drag finished, text
- * copied, the text version opened, a failed block retried.
- */
-export const SCROLL_INTERACTION_KINDS = [
-  ...Object.values(INTERACTION_KINDS).flat(),
-  ...Object.values(INTERACTION_KINDS_V2).flat(),
-];
-export type ScrollInteractionKind = (typeof SCROLL_INTERACTION_KINDS)[number];
 
 /**
  * Versioned limits of the intake (`observation-limits.v1`), shared so the recorder never builds a
@@ -97,10 +86,13 @@ export const ActiveDwellPayloadSchema = z.strictObject({
   activeIntervalsMs: z.array(IntervalSchema).max(OBSERVATION_LIMITS.maxActiveIntervals),
 });
 
-/** `scroll.block_interaction`: one deliberate interaction. Never carries a value. */
-export const BlockInteractionPayloadSchema = z.strictObject({
+/**
+ * `scroll.block_interaction`: somebody used a block of a Scroll in a format of the past (D-536). Only an app that was installed before still
+ * sends one; the server refuses it (`interaction_kind_invalid`) and keeps the rest of the batch.
+ */
+const BlockInteractionPayloadSchema = z.strictObject({
   blockId: LocalId,
-  kind: z.enum(SCROLL_INTERACTION_KINDS),
+  kind: LocalId,
   atMs: Millis,
 });
 

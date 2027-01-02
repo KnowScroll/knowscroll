@@ -7,82 +7,42 @@ import {
 } from '@knowscroll/client-core';
 import { DirectActivateExposureResponseSchema } from '@knowscroll/contracts';
 import { parseScrollDocument } from '@knowscroll/client-core';
-import type { ClientCapabilities } from '@knowscroll/contracts';
-import {
-  beatsOfV3,
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  type LivePicture,
-  type PictureStyleId,
-  type ScrollDocument,
-  type ScrollDocumentV2,
-  type ScrollDocumentV3,
-} from '@knowscroll/scroll-model';
-import { ARTICLE_ONLY, capabilitiesFor, readerFor, type ScrollReaderKind, type ScrollToDraw } from './scroll-readers';
+import type { ExposureDocumentResponse } from '@knowscroll/contracts';
+import type { Scroll } from '@knowscroll/scroll-model';
+import type { ReaderPlace } from '@knowscroll/ui';
+import { SCROLL_CAPABILITIES } from './capabilities';
 
-/** The lineage the recorder's observations carry. */
+/** A Scroll the server opened for this person: its document, and the lineage the recorder's observations carry. */
 export interface OpenedScroll {
   readonly exposureId: string;
   readonly assetId: string;
   readonly assetRevision: number;
   readonly recordingGeneration?: number;
   readonly recordingSessionId?: string;
-  readonly document: ScrollDocument;
-  /** Essential blocks the client shows only as fallback text ("this part needs an app update"). */
-  readonly degradedEssential: readonly { readonly blockId: string; readonly originalType: string }[];
-  /** The style the Scroll's pictures are drawn in, chosen by its topic; the server sends none for a Scroll with no topic. */
-  readonly pictureStyle?: PictureStyleId;
-  /**
-   * The live code programs the server sent for pictures of this Scroll (#895, D-480): only to a client that declared `livePictures`, only in a
-   * world whose switch is on. A picture with one is drawn by it in a sandboxed frame, and as always if the frame cannot.
-   */
-  readonly livePictures?: readonly LivePicture[];
+  readonly document: Scroll;
+  /** Where the parts of the revisions before this one went (D-523). */
+  readonly earlierParts?: ExposureDocumentResponse['earlierParts'];
 }
 
-/** A v2 Scroll, opened for Folio's essay: the same lineage, a stop-based document. */
-export type OpenedScrollV2 = Omit<OpenedScroll, 'document'> & { readonly document: ScrollDocumentV2 };
+/** The ids a position in this Scroll can name: those of its paragraphs. */
+export function positionIds({ document }: OpenedScroll): readonly string[] {
+  return document.paragraphs.map((paragraph) => paragraph.id);
+}
 
-/** A v3 Scroll, opened for Folio's essay: the same lineage, a document of beats and pictures (#762). */
-export type OpenedScrollV3 = Omit<OpenedScroll, 'document'> & { readonly document: ScrollDocumentV3 };
+/** The paragraph a question is about: the one being read, or on the cover the first. */
+export function stopToAsk(scroll: OpenedScroll, place: ReaderPlace | undefined): string | undefined {
+  return place?.kind === 'paragraph' ? place.stopId : positionIds(scroll)[0];
+}
 
 /**
- * What Folio's essay draws: a v2 or a v3 Scroll. One object type with a union document (not a union of the two opened
- * kinds), so a Scroll that `readerFor` chose Folio for is assignable to it without being told which version it is.
+ * The place that an address with an anchor names. An address does not say which revision it was written for, and two revisions may use one
+ * id for two different things, so the map of earlier places is asked before the ids of now (D-527). `undefined` when nothing in the Scroll
+ * is that place any more. A place the server resolved is an id of this revision already and does not come here.
  */
-export type OpenedScrollFolio = Omit<OpenedScroll, 'document'> & {
-  readonly document: ScrollDocumentV2 | ScrollDocumentV3;
-};
-
-/** Any kind of opened Scroll, for the places that only need what all share (lineage, keep positions). */
-export type AnyOpenedScroll = OpenedScroll | OpenedScrollFolio;
-
-/** Whether an opened Scroll is a v2 document: the one kind with stops, calls, a stage and a landmark. */
-export function isScrollV2(scroll: AnyOpenedScroll): scroll is OpenedScrollV2 {
-  return scroll.document.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION;
-}
-
-/** Whether an opened Scroll is a v3 document. */
-export function isScrollV3(scroll: AnyOpenedScroll): scroll is OpenedScrollV3 {
-  return scroll.document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION;
-}
-
-/** Whether Folio's essay draws an opened Scroll (v1 keeps the article). */
-export function isScrollFolio(scroll: AnyOpenedScroll): scroll is OpenedScrollFolio {
-  return isScrollV2(scroll) || isScrollV3(scroll);
-}
-
-/** The ids a position in this Scroll can name: block ids in v1, stop ids in v2, beat ids in v3. */
-export function positionIds(scroll: AnyOpenedScroll): readonly string[] {
-  const { document } = scroll;
-  switch (document.schemaVersion) {
-    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
-      return document.stops.map((stop) => stop.id);
-    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
-      return beatsOfV3(document).map((beat) => beat.id);
-    case SCROLL_DOCUMENT_SCHEMA_VERSION:
-      return document.sections.flatMap((section) => section.blocks.map((block) => block.id));
-  }
+export function placeOfAnchor(scroll: OpenedScroll, anchor: string): string | undefined {
+  const earlier = scroll.earlierParts?.find(({ partId }) => partId === anchor);
+  if (earlier !== undefined) return earlier.paragraphId ?? undefined;
+  return positionIds(scroll).includes(anchor) ? anchor : undefined;
 }
 
 /**
@@ -94,8 +54,7 @@ export type ScrollSessionState =
   | { readonly status: 'opening' }
   | { readonly status: 'loading' }
   | { readonly status: 'activating' }
-  /** Opened, with the reader of those the caller offers that draws it. */
-  | ({ readonly status: 'ready' } & ScrollToDraw<AnyOpenedScroll>)
+  | { readonly status: 'ready'; readonly scroll: OpenedScroll }
   | { readonly status: 'unavailable' }
   | { readonly status: 'needs_update' }
   | { readonly status: 'offline' }
@@ -106,8 +65,6 @@ export interface ScrollSessionOptions {
   readonly assetId: string;
   /** Mints a UUID per user intent (a command ID); one per step, kept for every retry of that step. */
   readonly newId: () => string;
-  /** The readers the caller can draw with (`scroll-readers.ts`); the article alone unless it says otherwise. */
-  readonly readers?: readonly ScrollReaderKind[];
 }
 
 export interface ScrollSession {
@@ -129,7 +86,7 @@ const UNAVAILABLE_PROBLEMS: ReadonlySet<string> = new Set([
 /**
  * Opens a Scroll in three steps, each a command or read the API answers durably (blueprint §7):
  * `open` creates the exposure (the lineage root; a command with a receipt), the document is read for
- * that exposure (negotiated for the readers the caller offers), and `activate` marks the article the active
+ * that exposure, and `activate` marks the Scroll the active
  * reading surface, after which, and only then, the recorder may start. Each command's ID is minted
  * once and reused when a step is retried, so a retry never opens a second exposure.
  *
@@ -144,16 +101,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
   let openCommandId: string | undefined;
   let activationBody: { commandId: string; exposureId: string; recordingGeneration?: number } | undefined;
   let opened: { exposureId: string; assetRevision: number } | undefined;
-  let loaded:
-    | {
-        document: ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3;
-        degradedEssential: OpenedScroll['degradedEssential'];
-        pictureStyle: OpenedScroll['pictureStyle'];
-        livePictures: OpenedScroll['livePictures'];
-      }
-    | undefined;
-  const readers = options.readers ?? ARTICLE_ONLY;
-  const capabilities: ClientCapabilities = capabilitiesFor(readers);
+  let loaded: Pick<OpenedScroll, 'document' | 'earlierParts'> | undefined;
 
   const set = (next: ScrollSessionState): void => {
     if (disposed) return;
@@ -183,7 +131,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
           commandId: openCommandId,
           target: { kind: 'scroll', assetId: options.assetId },
           origin: { kind: 'direct' },
-          capabilities,
+          capabilities: SCROLL_CAPABILITIES,
         });
         if (disposed) return;
         // A direct open must return exposure lineage; Composer ready/pending is a different flow.
@@ -199,16 +147,12 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
         if (disposed) return;
         // The client path: structure, bounds and cheap checks; the server proved the rest at admission.
         const parsed = parseScrollDocument(response.document);
-        if (parsed.kind !== 'valid' || readerFor({ document: parsed.document }, readers) === undefined) {
-          set({ status: parsed.kind === 'valid' ? 'needs_update' : 'error' });
+        if (parsed.kind !== 'valid') {
+          set({ status: parsed.kind === 'unsupported' ? 'needs_update' : 'error' });
           return;
         }
-        loaded = {
-          document: parsed.document,
-          degradedEssential: response.degradedEssential,
-          pictureStyle: response.pictureStyle,
-          livePictures: response.livePictures,
-        };
+        const { earlierParts } = response;
+        loaded = { document: parsed.document, ...(earlierParts === undefined ? {} : { earlierParts }) };
       }
       set({ status: 'activating' });
       activationBody ??= freezeRecordingCommand({
@@ -222,7 +166,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
       );
       if (activated.commandId !== activationBody.commandId || activated.exposureId !== activationBody.exposureId)
         throw new Error('activation_lineage');
-      const lineage = {
+      const scroll = {
         exposureId: opened.exposureId,
         ...(activationBody.recordingGeneration === undefined
           ? {}
@@ -230,12 +174,9 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
         recordingSessionId: activationBody.commandId,
         assetId: options.assetId,
         assetRevision: opened.assetRevision,
-        degradedEssential: loaded.degradedEssential,
-        ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
-        ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
+        ...loaded,
       };
-      const drawn = readerFor({ ...lineage, document: loaded.document }, readers);
-      set(drawn === undefined ? { status: 'needs_update' } : { status: 'ready', ...drawn });
+      set({ status: 'ready', scroll });
     } catch (error) {
       if (error instanceof ScopeEndedError || disposed) return;
       set(failure(error));

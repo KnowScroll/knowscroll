@@ -4,7 +4,7 @@ import { accessReadProviders } from '@knowscroll/backend/modules/access/nest-pro
 import { DATABASE, JOB_CONSUMERS } from './tokens.js';
 import { sceneWiring, formationConsumers, sceneConsumers } from './modules/scenes.js';
 import { geographyWiring, cartographyWiring, geographyConsumers } from './modules/geography.js';
-import { socialReadWiring, threadGuestWiring } from './modules/social.js';
+import { socialReadWiring } from './modules/social.js';
 import {
   roomsRecordingOwnerWiring,
   residentWiring,
@@ -23,11 +23,10 @@ import {
   accountConsumers,
   signInSweepConsumers,
 } from './modules/identity.js';
-import { supplyWiring, askOrderWiring, supplyConsumers } from './modules/supply.js';
+import { supplyWiring, supplyConsumers } from './modules/supply.js';
 import { plannerWiring, plannerConsumers } from './modules/planner.js';
 import { experienceReadWiring, coverOutcomeWiring, experienceConsumers } from './modules/experience.js';
 import { composerWiring, composerOwnerWiring, composerConsumers } from './modules/composer.js';
-import { orderAudienceWiring, scenarioWiring, scenarioConsumers } from './modules/scenarios.js';
 import { personalContextWiring } from './modules/personal-context.js';
 import { feedbackWiring, feedbackConsumers } from './modules/feedback.js';
 import { watchdogWiring, watchdogConsumers } from './modules/operator.js';
@@ -41,7 +40,6 @@ const CONSUMER_GROUPS: FactoryProvider[] = [
   sceneConsumers,
   geographyConsumers,
   supplyConsumers,
-  scenarioConsumers,
   plannerConsumers,
   composerConsumers,
   experienceConsumers,
@@ -83,10 +81,6 @@ export const jobWiring: Provider[] = [
   ...coverOutcomeWiring,
   ...composerOwnerWiring,
   ...contentWiring,
-  ...threadGuestWiring,
-  ...orderAudienceWiring,
-  ...askOrderWiring,
-  ...scenarioWiring,
   ...personalContextWiring,
   ...evidenceWiring,
   ...identitySweepWiring,

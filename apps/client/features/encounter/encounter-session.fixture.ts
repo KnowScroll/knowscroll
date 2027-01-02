@@ -6,7 +6,7 @@ import {
   type NavigationOutcome,
   type RecordingObservationBatchRequest,
 } from '@knowscroll/contracts';
-import scrollDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import { sampleCover, sampleScroll } from '../scroll/opened-scroll.fixture';
 import { createEncounterSession } from './encounter-session';
 
 /** Labelled CI HTTP fixtures: actual typed transport, AccountScope and recorder, no live backend/media. */
@@ -14,7 +14,7 @@ export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(1
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const problem = (code: Parameters<typeof problemDetails>[0]) => json(problemDetails(code), problemDetails(code).status);
-/** What an offer is: a Reel, a Scroll without a cover, or a Scroll that carries one (`offer-cover.v1`). */
+/** What an offer is: a Reel, a Scroll without a cover, or a Scroll that carries one. */
 export type OfferSpec = 'reel' | 'scroll' | 'cover';
 export function offer(n: number, spec: OfferSpec = 'reel'): EncounterOffer {
   const scroll = spec !== 'reel';
@@ -23,7 +23,7 @@ export function offer(n: number, spec: OfferSpec = 'reel'): EncounterOffer {
     decisionId: id(n + 200),
     assetId: id(n + 300),
     // A Scroll's revision is its fixture document's, so the served document and the offer name the same one.
-    assetRevision: scroll ? scrollDocument.revision : 2,
+    assetRevision: scroll ? sampleScroll.revision : 2,
     explanationUnitId: `fixture-${String(n)}`,
     metadata: {
       kind: scroll ? 'scroll' : 'reel',
@@ -31,9 +31,7 @@ export function offer(n: number, spec: OfferSpec = 'reel'): EncounterOffer {
       summary: 'CI fixture only',
       language: 'en',
     },
-    ...(spec === 'cover'
-      ? { cover: { version: 'offer-cover.v1' as const, kicker: `Fixture kicker ${String(n)}`, readingMinutes: 4 } }
-      : {}),
+    ...(spec === 'cover' ? { cover: sampleCover } : {}),
     relation: { kind: 'discovery' },
     variants: [{ status: 'unavailable', kind: scroll ? 'reel' : 'scroll' }],
   };
@@ -60,6 +58,14 @@ export function harness() {
   const served = new Map<number, EncounterOffer>();
   const servedOffer = (n: number) => served.get(n) ?? offer(n);
   let outcomeStatus: 'ready' | 'pending' | 'exhausted' = 'ready';
+  let dealsOn = false;
+  let deals = 0;
+  /** The revision that the session had when each offer was made; kept only while it deals on. */
+  const offeredAt = new Map<number, number>();
+  const byName = new Set<number>();
+  const gone = new Set<string>();
+  let nothingLeft = false;
+  let refusesDealt = false;
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const batches: RecordingObservationBatchRequest[] = [];
   const store = memoryStore();
@@ -89,6 +95,31 @@ export function harness() {
         ? { status: 'pending', reason: 'buffer_preparing' }
         : { status: 'exhausted', reason: 'no_eligible_content' }),
   });
+  /** An open while the fixture deals on (`setDealsOn`). */
+  const dealOn = (commandId: string, target: { kind: string; assetId?: string }): NavigationOutcome => {
+    revision += 1;
+    const session = { commandId, sessionId: outcomeSessionId, intentRevision: revision, revision, replayed: false };
+    const decisionId = id(5000 + revision);
+    if (target.kind === 'return') {
+      if (gone.has(target.assetId!))
+        return { ...session, decisionId, status: 'exhausted', reason: 'return_unavailable' };
+      const n = Number(target.assetId!.slice(-12)) - 300;
+      offeredAt.set(n, revision);
+      byName.add(n);
+      return {
+        ...session,
+        decisionId,
+        status: 'ready',
+        offer: { ...servedOffer(n), relation: { kind: 'return' } },
+        bufferedOffers: [],
+      };
+    }
+    if (nothingLeft) return { ...session, decisionId, status: 'exhausted', reason: 'no_eligible_content' };
+    selected = 20 * deals++;
+    const { offer, bufferedOffers } = offersOf();
+    for (const { offerId } of [offer, ...bufferedOffers]) offeredAt.set(Number(offerId.slice(-12)) - 100, revision);
+    return { ...session, decisionId, status: 'ready', offer, bufferedOffers };
+  };
   const context = (n: number): ExposureContextResponse => ({
     exposureId: id(n + 400),
     assetId: servedOffer(n).assetId,
@@ -132,6 +163,7 @@ export function harness() {
       calls.push({ path, body });
       if (path === '/v1/experience/open') {
         if (openFailure) throw new Error('Unknown open outcome');
+        if (dealsOn) return json(dealOn(String(body.commandId), body.target as { kind: string; assetId?: string }));
         return json(outcome(String(body.commandId)));
       }
       if (path === '/v1/experience/navigate') {
@@ -139,6 +171,7 @@ export function harness() {
           revision += 1;
           return problem('INTENT_REVISION_STALE');
         }
+        if (dealsOn) return json(dealOn(String(body.commandId), { kind: 'discover' }));
         selected += 1;
         revision += 1;
         return json(outcome(String(body.commandId)));
@@ -148,6 +181,8 @@ export function harness() {
         if (activationProblem) return problem(activationProblem);
         // The fixture activates whichever of the ranked offers the request names.
         const picked = Number((body.target as { offerId: string }).offerId.slice(-12)) - 100;
+        if (dealsOn && offeredAt.get(picked) !== revision) return problem('INTENT_REVISION_STALE');
+        if (refusesDealt && !byName.has(picked)) return problem('OFFER_UNAVAILABLE');
         if (picked !== selected) selected = picked;
         return json({
           commandId: body.commandId,
@@ -176,9 +211,8 @@ export function harness() {
           exposureId: id(n + 400),
           assetId: servedOffer(n).assetId,
           assetRevision: servedOffer(n).assetRevision,
-          // A v1 fixture document, rebound to the offer's asset; the device does not verify the hash.
-          document: { ...scrollDocument, assetId: servedOffer(n).assetId },
-          degradedEssential: [],
+          // The sample, rebound to the offer's asset; the device does not verify the hash.
+          document: { ...sampleScroll, assetId: servedOffer(n).assetId },
         });
       }
       if (path === '/v1/media/grants')
@@ -307,6 +341,26 @@ export function harness() {
       const made = offer(n, spec);
       served.set(n, made);
       return made;
+    },
+    /**
+     * As the server does it: every open moves the session on and deals others, an offer opens only until the next one, and a Scroll that
+     * is asked for by name comes alone.
+     */
+    setDealsOn: () => {
+      dealsOn = true;
+    },
+    /** This Scroll cannot be had by name any more. */
+    withdraw: (assetId: string) => {
+      gone.add(assetId);
+    },
+    /** Nothing that this person has not seen is left. */
+    withdrawAll: (gone = true) => {
+      nothingLeft = gone;
+    },
+    /** Every offer there is now is past its life for the server; a Scroll that is asked for by name from now on opens. */
+    refuseOffers: () => {
+      refusesDealt = true;
+      byName.clear();
     },
     setOutcome: (value: typeof outcomeStatus) => {
       outcomeStatus = value;

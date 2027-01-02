@@ -23,12 +23,6 @@ const draft: RecipeDraft = {
   facetId: FACET,
   brief:
     'Explain how the four heart valves open and close with each beat so blood flows forward and never back. Ask only for what the pages say about the valves and their timing. Do not turn the explanation into medical advice.',
-  shape: 'mechanism',
-  sections: [
-    'What the valves are and where they sit',
-    'How one beat opens and closes them',
-    'What goes wrong when one leaks',
-  ],
   pages: [PAGE_A, PAGE_B],
 };
 
@@ -71,8 +65,6 @@ describe('checkRecipeDraft: what code accepts of a model proposal', () => {
       assetId: 'e0a7e0a7-0000-4000-8000-000000000001',
       topicId: TOPIC,
       facetId: FACET,
-      shape: 'mechanism',
-      sections: draft.sections,
       pages: [PAGE_A, PAGE_B],
       checks: { pool: 34 },
     });
@@ -115,54 +107,6 @@ describe('checkRecipeDraft: what code accepts of a model proposal', () => {
     }
   });
 
-  it('accepts a brief that names a picture, as owner decision 4 on #771 intends (this is the decision, not a weakened test)', () => {
-    for (const word of ['diagram', 'chart', 'picture', 'stage']) {
-      const brief = `${draft.brief} Show it with a ${word} of the valves.`;
-      expect(refusalOf({ ...draft, brief }, context()), word).toBe('accepted');
-    }
-  });
-
-  it('holds the section intents to the same plain-text rules, and keeps quiz and interactive out of them too', () => {
-    expect(refusalOf({ ...draft, sections: ['What the valves are'] }, context())).toBe('sections_shape');
-    expect(
-      refusalOf({ ...draft, sections: ['One', 'Two', 'Three', 'Four'].map((word) => `${word} things`) }, context()),
-    ).toBe('sections_shape');
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'what the valves are'] }, context())).toBe(
-      'sections_shape',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', ' How a beat works'] }, context())).toBe(
-      'sections_shape',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'How a beat\nworks'] }, context())).toBe(
-      'sections_shape',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'How'] }, context())).toBe('sections_shape');
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'x'.repeat(121)] }, context())).toBe(
-      'sections_shape',
-    );
-    expect(
-      refusalOf({ ...draft, sections: ['What the valves are', 'See en.wikipedia.org/wiki/Heart'] }, context()),
-    ).toBe('text_has_address');
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'A <b>bold</b> claim'] }, context())).toBe(
-      'text_has_markup',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'A quiz on the valves'] }, context())).toBe(
-      'sections_name_block',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'An interactive tour'] }, context())).toBe(
-      'sections_name_block',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'A slider for the heart rate'] }, context())).toBe(
-      'sections_name_block',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'A diagram of one beat'] }, context())).toBe(
-      'accepted',
-    );
-    expect(refusalOf({ ...draft, sections: ['What the valves are', 'How one beat works'] }, context())).toBe(
-      'accepted',
-    );
-  });
-
   it('refuses a page that is not one of the candidates, even a real address', () => {
     expect(refusalOf({ ...draft, pages: [PAGE_A, 'https://en.wikipedia.org/wiki/Something_else'] }, context())).toBe(
       'page_not_candidate',
@@ -185,14 +129,7 @@ describe('checkRecipeDraft: what code accepts of a model proposal', () => {
         { url: PAGE_B, passages: 2 },
       ],
     });
-    expect(refusalOf(draft, small)).toBe('pool_out_of_range');
-    const big = context({
-      candidates: [
-        { url: PAGE_A, passages: 40 },
-        { url: PAGE_B, passages: 24 },
-      ],
-    });
-    expect(refusalOf(draft, big)).toBe('pool_out_of_range');
+    expect(refusalOf(draft, small)).toBe('pool_too_small');
     const edges = context({
       candidates: [
         { url: PAGE_A, passages: 6 },
@@ -200,13 +137,14 @@ describe('checkRecipeDraft: what code accepts of a model proposal', () => {
       ],
     });
     expect(refusalOf(draft, edges)).toBe('accepted');
-    const top = context({
+    // A story reads all of a long page, so there is no upper edge.
+    const long = context({
       candidates: [
-        { url: PAGE_A, passages: 63 },
-        { url: PAGE_B, passages: 0 },
+        { url: PAGE_A, passages: 64 },
+        { url: PAGE_B, passages: 64 },
       ],
     });
-    expect(refusalOf(draft, top)).toBe('accepted');
+    expect(refusalOf(draft, long)).toBe('accepted');
   });
 
   it('refuses a near-duplicate of an existing recipe of the planet, by its brief or by its title', () => {
@@ -313,15 +251,13 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
       ...over,
     });
   const reworded =
-    'Tell the story of one heartbeat. The heart refills while the muscle relaxes, then pumps blood onward as it contracts. Take the reader through each phase, showing the valves that keep blood flowing one way and the two sides, one for the lungs and one for the body. Leave out disease and any rate.';
+    'The young doctor Werner Forssmann slid a tube up a vein until it was in his heart, then went down to the X-ray room for a picture of it. Show what the heart does in one beat, valve by valve.';
   const distinct =
-    'Explain why a doctor hears two separate sounds through a stethoscope and which valves closing makes each one. Ask only for what the page says about the sounds and their timing. Do not suggest a sound means disease.';
+    'René Laennec rolled up some sheets of paper to listen to a patient, and heard the heart better than ever. Show which valves make the two sounds.';
   const draftOf = (brief: string, over: Partial<RecipeDraft> = {}): RecipeDraft => ({
-    title: 'One heartbeat told from start to finish',
+    title: 'The doctor and his own heart',
     facetId: cardiac.facetId,
     brief,
-    shape: 'story',
-    sections: ['What fills the heart', 'What empties it'],
     pages: [PAGE],
     ...over,
   });
@@ -334,7 +270,7 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
 
   it('refuses the reworded brief, and accepts a distinct angle on the same facet and page', () => {
     expect(refusalOf(draftOf(reworded), ctx())).toBe('near_duplicate');
-    expect(refusalOf(draftOf(distinct, { title: 'Why the heart makes two sounds' }), ctx())).toBe('accepted');
+    expect(refusalOf(draftOf(distinct, { title: 'A rolled-up sheet of paper' }), ctx())).toBe('accepted');
   });
 
   it('needs all three: another facet, or other pages, or fewer shared words, is not the same angle', () => {
@@ -345,7 +281,7 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
   });
 
   it('refuses a draft that repeats an angle an earlier draft of the same batch already took', () => {
-    const first = checkRecipeDraft(draftOf(distinct, { title: 'Why the heart makes two sounds' }), ctx());
+    const first = checkRecipeDraft(draftOf(distinct, { title: 'A rolled-up sheet of paper' }), ctx());
     expect(first.kind).toBe('accepted');
     if (first.kind !== 'accepted') return;
     const withFirst = [
@@ -358,9 +294,12 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
       },
     ];
     const rewordedSounds =
-      'Explain why a doctor hears two sounds through a stethoscope, and which valves closing makes each one. Ask only for what the page says about the sounds and their timing. Do not say a sound means disease.';
+      'René Laennec rolled up paper to listen to a patient and heard the heart better than with his ear. Show the valves that make its two sounds.';
     expect(
-      refusalOf(draftOf(rewordedSounds, { title: 'The two sounds a stethoscope hears' }), ctx({ existing: withFirst })),
+      refusalOf(
+        draftOf(rewordedSounds, { title: 'The doctor who listened through paper' }),
+        ctx({ existing: withFirst }),
+      ),
     ).toBe('near_duplicate');
   });
 
@@ -405,21 +344,12 @@ describe('the strict shape of the brief role answer', () => {
     expect(RecipeBriefOutputSchema.safeParse({ drafts: [], other: true }).success).toBe(false);
   });
 
-  it('requires a shape from the closed set and two or three sections of 4 to 120 characters (#781)', () => {
+  it('has no place for the form of the Scroll: no shape, no sections, no pictures (D-526)', () => {
     const parses = (over: Record<string, unknown>) =>
       RecipeBriefOutputSchema.safeParse({ drafts: [{ ...draft, ...over }] }).success;
-    for (const shape of ['argument', 'mechanism', 'story']) expect(parses({ shape }), shape).toBe(true);
-    expect(parses({ shape: 'essay' })).toBe(false);
-    expect(parses({ shape: undefined })).toBe(false);
-    const { sections: _sections, ...withoutSections } = draft;
-    expect(RecipeBriefOutputSchema.safeParse({ drafts: [withoutSections] }).success).toBe(false);
-    expect(parses({ sections: ['Only one section here'] })).toBe(false);
-    expect(parses({ sections: ['The first part', 'The second part'] })).toBe(true);
-    expect(parses({ sections: ['The first part', 'The second part', 'The third part', 'A fourth part'] })).toBe(false);
-    expect(parses({ sections: ['The first part', 'abc'] })).toBe(false);
-    expect(parses({ sections: ['The first part', 'x'.repeat(121)] })).toBe(false);
-    expect(parses({ sections: ['The first part', 'x'.repeat(120)] })).toBe(true);
-    expect(parses({ sections: ['The first part', 7] })).toBe(false);
+    expect(parses({})).toBe(true);
+    expect(parses({ shape: 'story' })).toBe(false);
+    expect(parses({ sections: ['The first part', 'The second part'] })).toBe(false);
     expect(parses({ pictures: [{ kind: 'chart', purpose: 'the figures' }] })).toBe(false);
   });
 });

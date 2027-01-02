@@ -1,6 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope, TalkSearch } from '@knowscroll/client-core';
@@ -11,6 +10,7 @@ import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { ConversationsScreen } from '../conversations/conversations-screen';
 import { useTalkLists } from '../conversations/talk-list';
 import { useTalkListLook } from '../conversations/talk-list-look';
+import { useStatusIcons } from '../shell/status-icons';
 import { TalkFrame } from '../shell/talk-frame';
 import { useColumnSearch } from './column-search';
 import { SearchBar } from './search-bar';
@@ -26,7 +26,7 @@ function SearchPage({ scope, search }: { readonly scope: AccountScope; readonly 
   const theme = useTalkTheme();
   const focus = useFocusRing(theme.focusTone);
   useDocumentTitle('Search Talk');
-  useFocusEffect(useCallback(() => setStatusBarStyle(look.dark ? 'light' : 'dark'), [look.dark]));
+  useStatusIcons(look.icons);
   return (
     <TalkFrame>
       <View style={[styles.page, { paddingTop: insets.top }]}>

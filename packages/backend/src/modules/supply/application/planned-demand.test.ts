@@ -48,6 +48,7 @@ function world(
     newId: () => `id-${String((ids += 1))}`,
     readCandidates: () => Promise.resolve([]),
     lockCurrent: () => Promise.resolve([]),
+    makesStories: true,
     createDailyCaps: { person: options.cap ?? 5, planner: options.cap ?? 5 },
     store: {
       findOpenPlanned: () => Promise.resolve(open),

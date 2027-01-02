@@ -1,8 +1,7 @@
 import { createAccountScope, createScrollRecorder, memoryStore, type ScrollRecorder } from '@knowscroll/client-core';
 import type { InteractionEvent } from '@knowscroll/contracts';
-import { parseDocument } from '@knowscroll/scroll-model';
-import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
-import { createEncounterHistory, readResume, type EncounterEntry } from './encounter-history';
+import { sampleScroll } from '../scroll/opened-scroll.fixture';
+import { createEncounterHistory, readResume, type CapturedPlace, type EncounterEntry } from './encounter-history';
 
 /** Labelled CI geometry/recorder fixtures, never product inventory. */
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -28,8 +27,6 @@ function fixture() {
       );
     },
   });
-  const parsed = parseDocument(document);
-  if (parsed.kind !== 'valid') throw new Error('CI document must parse');
   const entry = (index: number): EncounterEntry => ({
     kind: 'scroll',
     exposureId: id(index + 10),
@@ -41,7 +38,7 @@ function fixture() {
     offer: {
       offerId: id(index + 20),
       decisionId: id(4),
-      assetId: parsed.document.assetId,
+      assetId: sampleScroll.assetId,
       assetRevision: 1,
       explanationUnitId: 'fixture',
       metadata: { kind: 'scroll', title: 'CI Scroll', summary: '', language: 'en' },
@@ -50,14 +47,13 @@ function fixture() {
     },
     scroll: {
       exposureId: id(index + 10),
-      assetId: parsed.document.assetId,
+      assetId: sampleScroll.assetId,
       assetRevision: 1,
-      document: parsed.document,
-      degradedEssential: [],
+      document: sampleScroll,
     },
     context: {
       exposureId: id(index + 10),
-      assetId: parsed.document.assetId,
+      assetId: sampleScroll.assetId,
       assetRevision: 1,
       revision: 0,
       actions: { saved: false, liked: false, hidden: false },
@@ -69,7 +65,7 @@ function fixture() {
       },
     },
     recorder: createScrollRecorder({
-      exposure: { exposureId: id(index + 10), assetId: parsed.document.assetId, assetRevision: 1 },
+      exposure: { exposureId: id(index + 10), assetId: sampleScroll.assetId, assetRevision: 1 },
       scope,
       newId: () => id(++n),
       outbox: {
@@ -87,13 +83,13 @@ function fixture() {
   return { scope, store, entry, authorizeRecording };
 }
 describe('AccountScope retained encounter history', () => {
-  it('captures exact top-level block/offset synchronously before suspend and persists only the private position', () => {
+  it('captures exact paragraph/offset synchronously before suspend and persists only the private position', () => {
     const f = fixture();
     try {
       const history = createEncounterHistory(f.scope);
       const entry = f.entry(0);
       const order: string[] = [];
-      const value = { assetId: entry.offer.assetId, revision: 1, blockId: 'pulls-p1', offsetWithinBlock: 37.5 };
+      const value = { assetId: entry.offer.assetId, revision: 1, blockId: 'p1', offsetWithinBlock: 37.5 };
       entry.surface = {
         capture: () => {
           order.push('capture');
@@ -119,6 +115,39 @@ describe('AccountScope retained encounter history', () => {
       expect(history.back()).toBe(true);
       expect(history.current()).toBe(entry);
       expect(history.current()?.recorder).toBe(entry.recorder);
+      history.end();
+    } finally {
+      f.scope.end();
+    }
+  });
+
+  it('comes back to the cover, not to a place read before it, and keeps no place where only the cover was seen', () => {
+    const f = fixture();
+    try {
+      const captured = jest.fn();
+      const history = createEncounterHistory(f.scope, 20, captured);
+      const entry = f.entry(0);
+      const value = { assetId: entry.offer.assetId, revision: 1, blockId: 'p2', offsetWithinBlock: 0 };
+      let here: CapturedPlace = { kind: 'cover' };
+      const surface = { capture: () => here, pause: jest.fn() };
+      history.push(entry);
+      entry.surface = surface;
+      history.park();
+      expect(entry.position).toBeUndefined();
+      // The cover in the feed says Continue when there is a record.
+      expect(readResume(f.scope, value.assetId, 1)).toBeUndefined();
+      expect(captured).not.toHaveBeenCalled();
+      here = { kind: 'scroll', value };
+      entry.surface = surface;
+      history.park();
+      expect(entry.position).toEqual(here);
+      here = { kind: 'cover' };
+      entry.surface = surface;
+      history.park();
+      expect(entry.position).toBeUndefined();
+      expect(captured).toHaveBeenCalledTimes(1);
+      // What was read before is still known when the Scroll is opened another day.
+      expect(readResume(f.scope, value.assetId, 1)).toEqual({ kind: 'scroll', value });
       history.end();
     } finally {
       f.scope.end();
@@ -178,20 +207,20 @@ describe('AccountScope retained encounter history', () => {
       });
       actual.start();
       actual.observer.onActivity({ active: true, at: now });
-      actual.observer.onBlockVisibility({ blockId: 'pulls-p1', visibleFraction: 1, at: now });
+      actual.observer.onBlockVisibility({ blockId: 'p1', visibleFraction: 1, at: now });
       now = 2000;
       actual.suspend();
       const count = outbox.mock.calls.length;
       now = 10000;
       actual.observer.onActivity({ active: true, at: now });
-      actual.observer.onBlockVisibility({ blockId: 'pulls-p1', visibleFraction: 1, at: now });
+      actual.observer.onBlockVisibility({ blockId: 'p1', visibleFraction: 1, at: now });
       actual.flush();
       expect(outbox).toHaveBeenCalledTimes(count);
       actual.resume();
       actual.flush();
       expect(outbox).toHaveBeenCalledTimes(count);
       actual.observer.onActivity({ active: true, at: now });
-      actual.observer.onBlockVisibility({ blockId: 'pulls-p1', visibleFraction: 1, at: now });
+      actual.observer.onBlockVisibility({ blockId: 'p1', visibleFraction: 1, at: now });
       now = 11000;
       actual.flush();
       const events = outbox.mock.calls.flatMap((call) => call[0]);
@@ -219,7 +248,7 @@ describe('Keep-origin history stays in memory', () => {
       first.surface = {
         capture: () => ({
           kind: 'scroll',
-          value: { assetId: first.offer.assetId, revision: 1, blockId: 'pulls-p1', offsetWithinBlock: 12.5 },
+          value: { assetId: first.offer.assetId, revision: 1, blockId: 'p1', offsetWithinBlock: 12.5 },
         }),
         pause: jest.fn(),
       };

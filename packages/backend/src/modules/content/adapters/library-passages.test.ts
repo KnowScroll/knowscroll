@@ -1,57 +1,23 @@
-import { RECIPES } from '../domain/library/index.js';
 import { describe, expect, it } from 'vitest';
-import { storedOrrinV2 } from '../production/orrin.fixture.js';
+import { MANCHESTER } from '../../../../../scroll-model/src/scroll/test-support/manchester.js';
 import { fixtureSnapshot } from '../public.js';
-import { readFileSync } from 'node:fs';
-import { beatsOfV3, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
-import { proseBlocksOf, topicIdsOf } from './library-passages.js';
-
-/** A labelled CI fixture: the stored v2 Scroll of the seasons recipe, as the v2 writer stored it. */
-function fixtureDocument(): ScrollDocumentV2 {
-  return storedOrrinV2({
-    assetId: RECIPES.seasons.assetId,
-    explanationUnitId: RECIPES.seasons.explanationUnitId,
-  }).document as unknown as ScrollDocumentV2;
-}
+import { topicIdsOf } from './library-passages.js';
+import { proseBlocksOf } from './prose-blocks.js';
 
 describe('the prose of a stored Scroll, for what a room’s residents say', () => {
-  it('gives a v2 Scroll one block per read stop: its paragraphs and lines, never a heading or a call', () => {
-    const document = fixtureDocument();
-    const blocks = proseBlocksOf(document);
-    expect(blocks.length).toBeGreaterThan(0);
-    const readStops = document.stops.flatMap((stop) => (stop.kind === 'read' ? [stop] : []));
-    expect(blocks.map((block) => block.blockId)).toEqual(
-      readStops.filter((stop) => stop.blocks.some((block) => block.type !== 'heading')).map((stop) => stop.id),
+  it('gives one block per paragraph, its text', () => {
+    expect(proseBlocksOf(MANCHESTER)).toEqual(
+      MANCHESTER.paragraphs.map((paragraph) => ({ blockId: paragraph.id, text: paragraph.text })),
     );
-    for (const block of blocks) {
-      const stop = readStops.find((candidate) => candidate.id === block.blockId)!;
-      expect(block.text).toBe(stop.blocks.flatMap((part) => (part.type === 'heading' ? [] : [part.text])).join(' '));
-    }
-    const headings = readStops.flatMap((stop) =>
-      stop.blocks.flatMap((part) => (part.type === 'heading' ? [part.text] : [])),
-    );
-    for (const heading of headings) expect(blocks.some((block) => block.text.includes(heading))).toBe(false);
-    for (const call of document.stops.flatMap((stop) => (stop.kind === 'read' ? [] : [stop.prompt])))
-      expect(blocks.some((block) => block.text.includes(call))).toBe(false);
   });
 
-  it('gives a document v3 one block per beat, its text', () => {
-    const document = JSON.parse(
-      readFileSync(
-        new URL('../../../../../scroll-model/fixtures/documents/seasons-v3-ci.json', import.meta.url),
-        'utf8',
-      ),
-    ) as ScrollDocumentV3;
-    const beats = beatsOfV3(document);
-    expect(proseBlocksOf(document)).toEqual(beats.map((beat) => ({ blockId: beat.id, text: beat.text })));
-    expect(beats.length).toBeGreaterThanOrEqual(9);
-    expect(proseBlocksOf({ ...document, sections: 'nope' })).toEqual([]);
-  });
-
-  it('gives nothing for a document that does not parse', () => {
-    expect(proseBlocksOf({ schemaVersion: 'scroll-document.v2', stops: 'nope' })).toEqual([]);
-    expect(proseBlocksOf({ schemaVersion: 'scroll-document.v1' })).toEqual([]);
-    expect(proseBlocksOf(null)).toEqual([]);
+  it('gives nothing for a Scroll in a format of the past, nor for a document that does not parse', () => {
+    for (const document of [
+      { ...MANCHESTER, schemaVersion: 'scroll-document.v3' },
+      { ...MANCHESTER, paragraphs: 'nope' },
+      null,
+    ])
+      expect(proseBlocksOf(document)).toEqual([]);
   });
 });
 

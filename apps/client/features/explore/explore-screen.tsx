@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
-import { content, layout } from '@knowscroll/design-tokens';
-import { Skeleton } from '@knowscroll/ui';
+import { content, story } from '@knowscroll/design-tokens';
 import { useAccountScope } from '../../providers/account-scope';
 import { useDocumentTitle } from '../../platform/document-title';
 import type { EncounterEntry } from '../encounter/encounter-history';
-import { isScrollFolio } from '../scroll/scroll-session';
 import { DirectionPicker } from '../encounter/direction-picker';
 import { EncounterEnding } from '../encounter/encounter-ending';
 import { EncounterSheets } from '../encounter/encounter-sheets';
@@ -19,9 +16,11 @@ import { useEncounterBack } from '../encounter/use-encounter-back';
 import { useEncounterContext } from '../encounter/use-encounter-context';
 import { useEncounterSession } from '../encounter/use-encounter-session';
 import { railWidth, usesRail } from '../shell/app-navigation';
+import { useStatusIcons } from '../shell/status-icons';
 import { ReelPage } from '../reel/reel-page';
 import { useDisplay } from '@knowscroll/ui';
 import { CoverFeed } from './cover-feed';
+import { OpeningLine } from './opening-line';
 import { ReelFrame } from './reel-frame';
 import { FirstArrivalHint } from './first-arrival-hint';
 import { FirstArrivalScreen } from './first-arrival-screen';
@@ -45,34 +44,14 @@ const COVER_PHASES = new Set(['covers', 'opening', 'ready_offer', 'activating'])
 /** Phases that keep the current Reel or Scroll on screen: playing, or opening the next one over it. */
 const SURFACE_PHASES = new Set(['active', 'opening', 'ready_offer', 'activating']);
 
-const HINTS = {
-  reel: {
-    lines: [
-      { icon: 'arrowUp', text: 'Swipe up for something new' },
-      { icon: 'arrowRight', text: 'Go deeper with the tab on the right' },
-    ],
-    footnote: 'Prefer buttons? The ⋯ menu and the yellow edge tab do the same.',
-  },
-  scroll: {
-    lines: [
-      { icon: 'arrowDown', text: 'Read down the page' },
-      { icon: 'arrowRight', text: 'Go deeper at the end of the Scroll' },
-    ],
-    footnote: 'Prefer buttons? The ⋯ menu has every move.',
-  },
-  essay: {
-    lines: [
-      { icon: 'arrowDown', text: 'Read down: figures change as you read' },
-      { icon: 'arrowRight', text: 'Part 2 waits at the end' },
-    ],
-    footnote: 'Prefer buttons? Every move has one, and a key.',
-  },
+/** What the first-arrival note says. It is for a Reel: a Scroll shows by itself that the page goes on. */
+const REEL_HINT = {
+  lines: [
+    { icon: 'arrowUp', text: 'Swipe up for something new' },
+    { icon: 'arrowRight', text: 'Go deeper with the tab on the right' },
+  ],
+  footnote: 'Prefer buttons? The ⋯ menu and the yellow edge tab do the same.',
 } as const;
-
-/** What the first-arrival note says for the encounter on screen: a v2 or v3 Scroll's essay has figures and Parts, an article neither. */
-function hintsFor(entry: EncounterEntry) {
-  return entry.kind === 'scroll' && isScrollFolio(entry.scroll) ? HINTS.essay : HINTS[entry.kind];
-}
 
 export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   const { session, state } = useEncounterSession(scope);
@@ -107,11 +86,6 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   const onReel = state.entry?.kind === 'reel' && SURFACE_PHASES.has(state.phase);
   const taken = useIsGone('play:reels') && onReel;
   const onMedia = onReel && !taken;
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle(onMedia ? 'light' : 'dark');
-    }, [onMedia]),
-  );
   // What runs on the Reel (a Save) ends first: each change of the session asks again.
   useEffect(() => {
     if (taken) session.leaveTakenAway();
@@ -132,6 +106,9 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   const showSurface =
     entry !== undefined && SURFACE_PHASES.has(state.phase) && !choosing && covers === undefined && !taken;
   const opening = state.phase !== 'active';
+  // A cover and an open Scroll set them by their own picture.
+  const onStory = covers !== undefined || (showSurface && entry.kind === 'scroll');
+  useStatusIcons(onStory ? undefined : onMedia ? 'light' : 'dark');
   // The thread sits beside the encounter from 768 px up (V01, D01); the desktop Reel is a card (D01).
   const asideWidth = showSurface && railed ? asideWidthFor(windowWidth) : 0;
   const framedReel = showSurface && desktop && entry.kind === 'reel';
@@ -141,16 +118,18 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
     setHintOpen(false);
   };
   const hint =
-    hintOpen && showSurface && !framedReel ? (
-      <FirstArrivalHint {...hintsFor(entry)} lines={hintsFor(entry).lines} onDismiss={dismissHint} />
+    hintOpen && onMedia && showSurface && !framedReel ? (
+      <FirstArrivalHint {...REEL_HINT} onDismiss={dismissHint} />
     ) : null;
-  const ground = !showSurface
-    ? state.phase === 'exhausted' && entry && !calm
-      ? content.continue
-      : content.paper
-    : entry.kind === 'reel' && !framedReel
+  const ended = state.phase === 'exhausted' && entry !== undefined && !calm;
+  // It is seen beside the page where the screen has a cut-out for the camera.
+  const ground = onStory
+    ? story.colour.ground
+    : showSurface && !framedReel
       ? content.ink
-      : content.paper;
+      : ended
+        ? content.continue
+        : content.paper;
   const encounterView = (framed: boolean) =>
     entry === undefined ? null : (
       <EncounterView
@@ -165,11 +144,7 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
         framed={framed}
       />
     );
-  const openingNotice = opening ? (
-    <View style={styles.opening} pointerEvents="none">
-      <Skeleton rows={1} label="Opening your next encounter" />
-    </View>
-  ) : null;
+  const openingNotice = opening ? <OpeningLine label="Opening your next encounter" /> : null;
   return (
     <View
       style={[
@@ -203,14 +178,14 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
                   {openingNotice}
                 </ReelFrame>
               ) : (
-                <View style={styles.readingColumn}>
+                <View style={styles.whole}>
                   {encounterView(false)}
                   {openingNotice}
                 </View>
               )}
             </View>
           </EncounterPage>
-        ) : state.phase === 'exhausted' && entry && !calm ? (
+        ) : ended ? (
           <EncounterEnding entry={entry} state={state} session={session} onDone={() => setCalmedEntry(entry)} />
         ) : (
           <EncounterStateScreen
@@ -238,6 +213,6 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0, minHeight: 0 },
   fill: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  readingColumn: { flex: 1, minHeight: 0, width: '100%', maxWidth: layout.measureDesktop + 2 * layout.gutter },
-  opening: { position: 'absolute', top: '45%', left: 24, right: 24 },
+  // A Scroll has its own room for words and pictures, up to the edges.
+  whole: { flex: 1, minHeight: 0, width: '100%' },
 });

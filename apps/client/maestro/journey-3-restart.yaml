@@ -19,23 +19,30 @@ tags:
 - runFlow:
     when:
       visible:
-        id: essay-cover-read
+        id: story-cover-read
     commands:
       - tapOn:
-          id: essay-cover-read
+          id: story-cover-read
       - extendedWaitUntil:
-          visible: More options
+          visible:
+            id: story-reader
           timeout: 90000
 - assertNotVisible: Got it
-- tapOn: More options
-- assertVisible: Next subject
-- assertNotVisible: Got it
 - takeScreenshot: journey-3-01-after-restart
+# The Reel's own sheet, where a Reel was offered.
+- runFlow:
+    when:
+      visible: More options
+    commands:
+      - tapOn: More options
+      - assertVisible: Next subject
+      - assertNotVisible: Got it
+# Closes that sheet, or leaves the Scroll: the tab bar is there again.
 - pressKey: back
 - tapOn:
     id: destination-saved
 - extendedWaitUntil:
-    visible: Why the sky is blue
+    visible: The Million-Dollar Grid
     timeout: 60000
 - tapOn:
     id: account-button

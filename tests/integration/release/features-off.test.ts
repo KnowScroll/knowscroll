@@ -15,13 +15,13 @@ import {
   type OpenExposureRequest,
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { importEditorialScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
 import { giveOnlyTo, giveToEverybody } from '../support/access.js';
+import { bothFormats } from '../support/capabilities.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { createMigratedDatabase } from '../support/release-database.js';
-import { starterSource, textCapabilities } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 interface Route {
@@ -44,6 +44,7 @@ describe('the installed API and worker with every feature off', () => {
   let without: FixturePerson;
   let withAll: FixturePerson;
   let scrollId: string;
+  let scrollUnit: string;
   let reelId: string;
 
   beforeAll(async () => {
@@ -52,9 +53,7 @@ describe('the installed API and worker with every feature off', () => {
       { url: database.url, applicationName: 'ci-features-off', poolMax: 5, statementTimeoutMs: 15_000 },
       { onIdleClientError: () => undefined },
     );
-    const imported = await importEditorialScrollUseCase(handle.db)(starterSource());
-    if (imported.kind !== 'imported') throw new Error('CI Scroll refused');
-    scrollId = imported.assetId;
+    ({ assetId: scrollId, unit: scrollUnit } = await storeStory(handle.db));
     reelId = (await seedReel(handle.db)).assetId;
     without = await recordingPerson(handle);
     withAll = await recordingPerson(handle);
@@ -108,7 +107,7 @@ describe('the installed API and worker with every feature off', () => {
       commandId: randomUUID(),
       target,
       origin: { kind: 'direct' },
-      capabilities: { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] },
+      capabilities: bothFormats,
     } satisfies OpenExposureRequest);
 
   /** Opens the Scroll, reads one second of it and waits until the worker has made activity of that. */
@@ -216,8 +215,7 @@ describe('the installed API and worker with every feature off', () => {
   });
 
   it('names the Scroll of a Reel to somebody without Reels, and nothing for a Reel that has none', async () => {
-    const source = starterSource() as { publication: { explanationUnitId: string } };
-    const twin = await seedReel(handle.db, { unit: source.publication.explanationUnitId });
+    const twin = await seedReel(handle.db, { unit: scrollUnit });
     const scrollOf = async (assetId: string) => {
       const answer = await send(without, `/v1/experience/reels/${assetId}/scroll`, undefined, 'GET');
       return { status: answer.status, body: (await answer.json()) as unknown };

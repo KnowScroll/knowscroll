@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { CATALOGUE_EDITION } from '@knowscroll/scroll-model';
 import type { RecordingScopeTx } from '../../identity/public.js';
 import { recordingTransactionOf } from '../../../infrastructure/postgres/recording-scope.js';
 import {
@@ -25,7 +26,7 @@ import {
   CHECK_PLANNER_RECORDING_RUN,
   type RecordingReasoningHarness,
 } from '../../../reasoning/public.js';
-import { canonicalSha256, FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
+import { canonicalSha256 } from '@knowscroll/scroll-model';
 import type { EnqueueJob } from '../../../infrastructure/jobs/enqueue.js';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
 import {
@@ -62,11 +63,11 @@ import { makePlannerDryRun, type PlannerDryRun, type PlannerDryRunPorts } from '
 const REQUEST_PORTS = Symbol('planner.request-ports');
 const PLANNER_PORTS = Symbol('planner.ports');
 const hash = (value: unknown) => requestHash('personal-planner.v0', value as Parameters<typeof requestHash>[1]);
-// No `pictureKinds`: the planner counts on the six picture kinds every app draws, so it never plans on a Scroll that an
-// app which has not learned the newer kinds (#895) could not open.
 const capabilities = {
-  ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3', 'reel-document.v1'],
+  documentSchemas: ['scroll-document.v4', 'reel-document.v1'],
+  // The planner counts what there is; nobody draws anything here, so nothing is too new.
+  catalogue: CATALOGUE_EDITION,
+  blocks: {},
 };
 const now = () => new Date();
 const key = (commandId: string, requestHash: string) => ({

@@ -5,7 +5,7 @@ import { createRegionPreviewSession } from './region-preview';
 // Authored transport fixtures only: no formed world, approved coverage or real content.
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const account = { accountId: id(1), universeId: id(2), privacyEpoch: 1, email: 'region@fixture.test' };
-const capabilities = { documentSchemas: ['scroll-document.v1'], blocks: { paragraph: [1] } };
+const capabilities = { documentSchemas: ['scroll-document.v4'], blocks: {} };
 const target = { kind: 'region' as const, regionId: id(3), expectedObjectRevision: 1, expectedGeographyRevision: 3 };
 const floor = { personalWatermark: 40, geographyRevision: 3 };
 function reply(input: RegionEncounterPreviewRequest) {

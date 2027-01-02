@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { REEL_COVERAGE_POLICY, type ReadingFacts, type CoverageHead } from '../../content/public.js';
 import {
-  ELIGIBLE_BY_FACTS_VERSION,
   observedBindings,
   observedReelBindings,
   REEL_MAPPING_POLICY,
@@ -12,15 +11,15 @@ import {
 } from './coverage.js';
 const hash = 'a'.repeat(64);
 const facts: ReadingFacts = {
-  v: 2,
+  v: 5,
   measuresVersion: 'fixture',
   totalWeight: 10,
   estimatedReadingMs: 1000,
   blocks: [
-    { id: 'one', type: 'paragraph', weight: 5 },
-    { id: 'two', type: 'callout', weight: 5 },
+    { id: 'one', type: 'story-paragraph', weight: 5 },
+    { id: 'two', type: 'story-paragraph', weight: 5 },
   ],
-  nested: [{ id: 'hidden', owner: 'disclosure', type: 'paragraph' }],
+  nested: [],
 };
 const binding = {
   topicId: 'earth.seasons',
@@ -33,7 +32,7 @@ const evidence = (seenBlocks: string[]): CoverageEvidence => ({
   id: '10000000-0000-4000-8000-000000000001',
   revision: 1,
   inputWatermark: 2,
-  policyVersion: 'scroll-qualification.v0',
+  policyVersion: 'scroll-qualification.shared.v1',
   assetId: '20000000-0000-4000-8000-000000000001',
   assetRevision: 1,
   qualification: 'qualified',
@@ -70,102 +69,30 @@ describe('observed static coverage, labelled source fixtures', () => {
     ).toBeUndefined();
     expect(observedBindings(evidence(['one', 'two']), facts, head, () => 'b'.repeat(64))).toBeUndefined();
   });
-  test.prop([fc.constantFrom('subheading', 'disclosure', 'simulation', 'diagram', 'comparison')])(
-    'never promotes unsupported surface types despite seen IDs',
-    (type) => {
-      expect(
-        observedBindings(
-          evidence(['one', 'two']),
-          { ...facts, blocks: [{ id: 'one', type, weight: 5 }, facts.blocks[1]!] },
-          head,
-          () => hash,
-        ),
-      ).toEqual([]);
-    },
-  );
-  it('never promotes descendants or duplicated malformed seen evidence', () => {
-    expect(
-      observedBindings(
-        evidence(['one', 'two']),
-        { ...facts, nested: [...facts.nested, { id: 'one', owner: 'disclosure', type: 'paragraph' }] },
-        head,
-        () => hash,
-      ),
-    ).toEqual([]);
+  it('refuses malformed seen evidence that names a paragraph twice', () => {
     expect(observedBindings(evidence(['one', 'one', 'two']), facts, head, () => hash)).toBeUndefined();
   });
-});
 
-describe('observed beat coverage: facts v4 is read on the shared clock only (#761)', () => {
-  const SHARED = 'scroll-qualification.shared.v1';
-  const beatFacts: ReadingFacts = {
-    v: 4,
-    measuresVersion: 'fixture',
-    totalWeight: 10,
-    estimatedReadingMs: 1000,
-    blocks: [
-      { id: 'one', type: 'beat', weight: 5 },
-      { id: 'two', type: 'beat', weight: 5 },
-    ],
-    nested: [],
-  };
-  const stopFacts: ReadingFacts = {
-    ...beatFacts,
-    v: 3,
-    blocks: [
-      { id: 'one', type: 'stop', weight: 5 },
-      { id: 'two', type: 'stop', weight: 5 },
-    ],
-  };
-  const withPolicy = (policyVersion: string) => ({ ...evidence(['one', 'two']), policyVersion });
-
-  it('names beats as the unit of facts v4', () => {
-    expect(ELIGIBLE_BY_FACTS_VERSION[4]).toEqual(['beat']);
-  });
-
-  it('binds facts v4 with an evidence row of the shared policy', () => {
-    expect(observedBindings(withPolicy(SHARED), beatFacts, head, () => hash)).toEqual([binding]);
-  });
-
-  it.each(['scroll-qualification.recording.v1', 'scroll-qualification.v0'])(
-    'does not bind facts v4 with a per-unit row (%s): a beat seen on the per-unit clock was not read',
-    (label) => {
-      expect(observedBindings(withPolicy(label), beatFacts, head, () => hash)).toBeUndefined();
+  it.each(['scroll-qualification.v0', 'scroll-qualification.recording.v1'])(
+    'still counts a reading of a document v1 or v2 judged as %s, and only of those (D-536)',
+    (policyVersion) => {
+      const row = { ...evidence(['one', 'two']), policyVersion };
+      for (const v of [2, 3] as const)
+        expect(observedBindings(row, { ...facts, v }, head, () => hash)).toEqual([binding]);
+      for (const v of [4, 5] as const) expect(observedBindings(row, { ...facts, v }, head, () => hash)).toBeUndefined();
+      expect(observedBindings({ ...row, q: 0.59 }, { ...facts, v: 2 }, head, () => hash)).toBeUndefined();
     },
   );
 
-  it.each([
-    ['v3 (stops)', stopFacts],
-    ['v2 (paragraphs)', facts],
-  ])('does not bind facts %s with a row of the shared policy', (_name, older) => {
-    expect(observedBindings(withPolicy(SHARED), older, head, () => hash)).toBeUndefined();
+  it('binds nothing with a row of a policy nobody knows', () => {
+    const row = { ...evidence(['one', 'two']), policyVersion: 'scroll-qualification.shared.v2' };
+    expect(observedBindings(row, facts, head, () => hash)).toBeUndefined();
   });
 
-  it('still binds facts v3 with a per-unit row, as before', () => {
-    expect(observedBindings(withPolicy('scroll-qualification.recording.v1'), stopFacts, head, () => hash)).toEqual([
-      binding,
-    ]);
-  });
-
-  it.each([beatFacts, stopFacts, facts])('does not bind an unknown policy label (facts v%#)', (anyFacts) => {
-    expect(observedBindings(withPolicy('scroll-qualification.shared.v2'), anyFacts, head, () => hash)).toBeUndefined();
-  });
-
-  it('binds only beats on facts v4, not other unit kinds', () => {
-    const paragraphs: ReadingFacts = {
-      ...beatFacts,
-      blocks: [
-        { id: 'one', type: 'paragraph', weight: 5 },
-        { id: 'two', type: 'stop', weight: 5 },
-      ],
-    };
-    expect(observedBindings(withPolicy(SHARED), paragraphs, head, () => hash)).toEqual([]);
-  });
-
-  it('keeps the checks every row needs: a shared row that is not qualified binds nothing', () => {
-    expect(
-      observedBindings({ ...withPolicy(SHARED), qualification: 'not_qualified' }, beatFacts, head, () => hash),
-    ).toBeUndefined();
+  it('still counts what was read in a Scroll in a format of the past, by the facts stored with it (D-536)', () => {
+    const beats: ReadingFacts = { ...facts, v: 4, blocks: facts.blocks.map((block) => ({ ...block, type: 'beat' })) };
+    const recorded = { ...evidence(['one', 'two']), policyVersion: 'scroll-qualification.shared.recording.v1' };
+    expect(observedBindings(recorded, beats, head, () => hash)).toEqual([binding]);
   });
 });
 
@@ -279,7 +206,7 @@ describe('observed Reel coverage, labelled source fixtures (#674, slice 5.1)', (
     expect(bindingsOf({ ...reelEvidence(watched), qualification: 'unknown' })).toBeUndefined();
     expect(bindingsOf({ ...reelEvidence(watched), qualification: 'not_qualified' })).toBeUndefined();
     expect(bindingsOf({ ...reelEvidence(watched), q: 0.5 })).toBeUndefined();
-    expect(bindingsOf({ ...reelEvidence(watched), policyVersion: 'scroll-qualification.v0' })).toBeUndefined();
+    expect(bindingsOf({ ...reelEvidence(watched), policyVersion: 'scroll-qualification.shared.v1' })).toBeUndefined();
     expect(bindingsOf({ ...reelEvidence(watched), policyVersion: 'foreign' })).toBeUndefined();
     // Written before positions were recorded: v1 has no watched windows.
     expect(

@@ -24,7 +24,6 @@ import {
   READ_SCROLL_OF_REEL,
   APPLY_ENCOUNTER_ACTION,
 } from '@knowscroll/backend/modules/experience/nest-providers';
-import { makeReadLivePictures } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   KEEP_PLACE_USE_CASES,
   KEEP_REMOVAL_USE_CASE,
@@ -36,7 +35,6 @@ import {
   composerBufferProviders,
   composerRecordingProviders,
 } from '@knowscroll/backend/modules/composer/nest-providers';
-import { READ_LIVE_PICTURES, type ReadLivePictures } from '@knowscroll/backend/modules/content';
 import { RECORD_GAP_SIGNALS } from '@knowscroll/backend/modules/supply';
 import { savedCursors } from '../http/saved-cursors.js';
 import { API_CONFIG, DATABASE, ENQUEUE_JOB, LOG_EVENT, WITH_PERSONAL_SCOPE } from '../tokens.js';
@@ -48,15 +46,8 @@ import { API_CONFIG, DATABASE, ENQUEUE_JOB, LOG_EVENT, WITH_PERSONAL_SCOPE } fro
 export const experienceWiring: Provider[] = [
   ...experienceProviders(
     { database: DATABASE, withPersonalScope: WITH_PERSONAL_SCOPE, enqueueJob: ENQUEUE_JOB },
-    { recordingEffects: EXPERIENCE_RECORDING_EFFECTS, livePictures: READ_LIVE_PICTURES },
+    { recordingEffects: EXPERIENCE_RECORDING_EFFECTS },
   ),
-  // Live code programs (#895, D-480) are read only in a world whose switch is on (dev); `undefined` reads and sends nothing.
-  {
-    provide: READ_LIVE_PICTURES,
-    inject: [DATABASE, API_CONFIG],
-    useFactory: (db: Kysely<Database>, config: ApiConfig): ReadLivePictures | undefined =>
-      config.livePicturesEnabled ? makeReadLivePictures(db) : undefined,
-  },
   ...experienceEvidenceReadProviders(),
   // Keep needs Identity's actual root-held own-account UPDATE barrier, not plain context.
   // Bind only this port; no lifecycle invalidation or pair-access consumer is mounted.

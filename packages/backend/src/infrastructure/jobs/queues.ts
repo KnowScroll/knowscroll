@@ -12,6 +12,11 @@ export interface QueuePolicy {
   readonly expireInSeconds: number;
   /** Deliveries after the first. Paid work still consults its attempt ledger on every delivery. */
   readonly retryLimit: number;
+  /**
+   * For work that runs long: the worker renews its claim in this rhythm, and a claim that was not renewed for this many seconds is lost, however
+   * long `expireInSeconds` still is. The delivery's signal is aborted when its claim is gone.
+   */
+  readonly heartbeatSeconds?: number;
   readonly retryDelaySeconds: number;
   readonly retryBackoff: boolean;
   /** Seconds a job may wait in created/retry state before pg-boss deletes it. */

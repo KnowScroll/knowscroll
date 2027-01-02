@@ -22,10 +22,11 @@ const untouchable = new Proxy(
   },
 ) as never;
 
-function consumers(enabled: boolean) {
+function consumers(enabled: boolean, resendOpenTakes?: () => Promise<number>) {
   const logged: { readonly name: string; readonly fields: unknown }[] = [];
   const logEvent = ((name: string, fields: unknown) => void logged.push({ name, fields })) as unknown as LogEvent;
-  return { built: releasePolicyConsumers({ config: configWith(enabled), db: untouchable, logEvent }), logged };
+  const deps = { config: configWith(enabled), db: untouchable, logEvent, resendOpenTakes };
+  return { built: releasePolicyConsumers(deps), logged };
 }
 
 describe('the release step of the release policy (#674, D-418)', () => {
@@ -45,5 +46,15 @@ describe('the release step of the release policy (#674, D-418)', () => {
     const { built, logged } = consumers(false);
     await built[0]!.handle({ v: 1 }, { jobId: 'ci-job', retryCount: 0, signal: new AbortController().signal });
     expect(logged).toEqual([]);
+  });
+
+  it('sends stories that stopped again whatever the switch says, and says so only when there was one (D-526)', async () => {
+    const delivery = { jobId: 'ci-job', retryCount: 0, signal: new AbortController().signal };
+    const none = consumers(false, () => Promise.resolve(0));
+    await none.built[0]!.handle({ v: 1 }, delivery);
+    expect(none.logged).toEqual([]);
+    const two = consumers(false, () => Promise.resolve(2));
+    await two.built[0]!.handle({ v: 1 }, delivery);
+    expect(two.logged).toEqual([{ name: 'content.open_takes_resent', fields: { count: 2 } }]);
   });
 });

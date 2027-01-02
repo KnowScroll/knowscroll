@@ -1,0 +1,594 @@
+{
+  "schemaVersion": "scroll-document.v4",
+  "assetId": "fixture-manchester",
+  "revision": 1,
+  "language": "en",
+  "explanationUnitId": "fixture-manchester-unit",
+  "title": "The money left by coach",
+  "dek": "Manchester made cotton. Then it found something better to do.",
+  "paragraphs": [
+    {
+      "kind": "told",
+      "id": "p1",
+      "text": "In 1772 a bank opened in Manchester. Every day its money left for London, by coach and horses.",
+      "strong": ["left for London"]
+    },
+    {
+      "kind": "told",
+      "id": "p2",
+      "text": "Highwaymen attacked many of the coaches.",
+      "strong": ["Highwaymen"]
+    },
+    {
+      "kind": "told",
+      "id": "p3",
+      "text": "It was called Arthur Heywood’s Bank. Manchester could make money before it could keep it.",
+      "strong": ["make money", "keep it"]
+    },
+    {
+      "kind": "told",
+      "id": "p4",
+      "text": "No bank in the town held its own reserve of notes and coins until 1829.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p5",
+      "text": "Most people still worked the land. Towns were small places with a market and a few workshops.",
+      "strong": ["worked the land"]
+    },
+    {
+      "kind": "told",
+      "id": "p6",
+      "text": "Then the fields began to yield more, and fewer hands were needed. The spare hands made for Manchester and Birmingham.",
+      "strong": ["yield more"]
+    },
+    {
+      "kind": "told",
+      "id": "p7",
+      "text": "In 1781 Richard Arkwright opened a mill on Miller Street and ran it on steam. It was inefficient at first.",
+      "strong": ["on steam"]
+    },
+    {
+      "kind": "told",
+      "id": "p8",
+      "text": "By 1853 the city had 108 cotton mills.",
+      "strong": ["108 cotton mills"]
+    },
+    {
+      "kind": "told",
+      "id": "p9",
+      "text": "Follow the cotton in. It landed at Liverpool. Then it came up the Bridgewater Canal, on the same water as the coal.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p10",
+      "text": "When civil war cut off the American supply, bales came from India.",
+      "strong": ["India"]
+    },
+    {
+      "kind": "quote",
+      "id": "p11",
+      "text": "Dark and smoky from the coal vapours, it resembles a huge forge or workshop.",
+      "by": "Johanna Schopenhauer"
+    },
+    {
+      "kind": "told",
+      "id": "p12",
+      "text": "Johanna Schopenhauer’s description was printed in 1830. She could hear the place, too.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p13",
+      "text": "Now look again at those 108 mills. Manchester never had more.",
+      "strong": ["never had more"]
+    },
+    {
+      "kind": "told",
+      "id": "p14",
+      "text": "After 1853 the number fell, and new mills opened in the towns around it: Bury, Oldham, Rochdale, Bolton.",
+      "strong": ["the towns around it"]
+    },
+    {
+      "kind": "told",
+      "id": "p15",
+      "text": "What grew in the middle was everything else. Manchester had about 1,000 warehouses in 1806 and 1,819 by 1815.",
+      "strong": ["everything else"]
+    },
+    {
+      "kind": "told",
+      "id": "p16",
+      "text": "Richard Cobden put one up on Mosley Street in the style of an Italian palace, and many more followed.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p17",
+      "text": "The great warehouses stood five or six storeys high. At night, he wrote, they were lit from top to bottom.",
+      "strong": ["lit from top to bottom"]
+    },
+    {
+      "kind": "told",
+      "id": "p18",
+      "text": "In 1854 a magazine writer visited the largest. It was worthy, the writer said, of Cottonopolis.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p19",
+      "text": "Within twelve miles of the Royal Exchange lay 280 cotton towns and villages, and the city lent to them.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p20",
+      "text": "In 1801, 17% of people in England and Wales lived in a city of more than 20,000. By 1891 it was 54%.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p21",
+      "text": "In 1772 Manchester’s money had to leave every day and take its chances on the road.",
+      "strong": ["take its chances"]
+    },
+    {
+      "kind": "told",
+      "id": "p22",
+      "text": "A century later it was the spinning that had moved out. The money stayed in.",
+      "strong": ["The money stayed in"]
+    },
+    {
+      "kind": "told",
+      "id": "p23",
+      "text": "Manchester was named for its cotton and got rich looking after it.",
+      "strong": []
+    }
+  ],
+  "staging": {
+    "language": "stage-language.v1",
+    "thread": "money",
+    "colour": "yellow",
+    "stages": [
+      {
+        "kind": "scene",
+        "place": "road",
+        "light": "dusk",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "money": {
+            "is": "coach",
+            "state": "loaded"
+          },
+          "riders": {
+            "is": "rider",
+            "look": "robber",
+            "state": "running"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "money",
+            "p": "p1",
+            "label": {
+              "on": "money",
+              "text": "London"
+            }
+          },
+          {
+            "shot": "approach",
+            "main": "money",
+            "from": "riders",
+            "p": "p2"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "street",
+        "light": "dusk",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "heywood": {
+            "is": "bank",
+            "sign": "HEYWOOD’S BANK"
+          },
+          "money": {
+            "is": "coach",
+            "state": "loaded"
+          },
+          "vault": {
+            "is": "bank",
+            "sign": "1829"
+          },
+          "banker": {
+            "is": "person",
+            "look": "gentleman"
+          }
+        },
+        "beats": [
+          {
+            "shot": "beside",
+            "main": "heywood",
+            "small": "money",
+            "p": "p3"
+          },
+          {
+            "shot": "beside",
+            "main": "vault",
+            "small": "banker",
+            "p": "p4",
+            "now": {
+              "vault": "vault-open"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "field",
+        "light": "dusk",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "hands": {
+            "is": "person",
+            "look": "farmer",
+            "state": "hammering",
+            "count": 7
+          },
+          "corn": {
+            "is": "sheaves",
+            "count": 12
+          }
+        },
+        "beats": [
+          {
+            "shot": "many",
+            "main": "hands",
+            "p": "p5"
+          },
+          {
+            "shot": "wide",
+            "things": ["hands", "corn"],
+            "p": "p6",
+            "now": {
+              "hands": 1
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "mill-town",
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "mill": {
+            "is": "mill",
+            "state": "working",
+            "sign": "1781"
+          },
+          "stacks": {
+            "is": "chimneys",
+            "state": "smoking",
+            "count": 1
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "mill",
+            "p": "p7"
+          },
+          {
+            "shot": "many",
+            "main": "stacks",
+            "p": "p8",
+            "number": "108",
+            "now": {
+              "stacks": 108
+            },
+            "weather": "smoke"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "river",
+        "light": "day",
+        "weather": "smoke",
+        "moon": "crescent",
+        "things": {
+          "cotton": {
+            "is": "boat",
+            "look": "barge",
+            "sign": "LIVERPOOL"
+          },
+          "bales": {
+            "is": "boat",
+            "look": "barge",
+            "sign": "INDIA"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "cotton",
+            "p": "p9"
+          },
+          {
+            "shot": "alone",
+            "main": "bales",
+            "p": "p10"
+          },
+          {
+            "shot": "quote",
+            "p": "p11"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "mill-town",
+        "light": "day",
+        "weather": "smoke",
+        "moon": "crescent",
+        "things": {
+          "mill": {
+            "is": "mill",
+            "state": "working"
+          },
+          "writer": {
+            "is": "person",
+            "look": "lady-1800s",
+            "state": "reading"
+          }
+        },
+        "beats": [
+          {
+            "shot": "beside",
+            "main": "mill",
+            "small": "writer",
+            "p": "p12"
+          }
+        ]
+      },
+      {
+        "kind": "map",
+        "land": "inland",
+        "light": "night",
+        "places": {
+          "money": {
+            "name": "Manchester",
+            "where": "middle",
+            "as": "mills",
+            "state": "smoking"
+          },
+          "bury": {
+            "name": "Bury",
+            "where": "north-west",
+            "as": "town"
+          },
+          "rochdale": {
+            "name": "Rochdale",
+            "where": "north-east",
+            "as": "town"
+          },
+          "oldham": {
+            "name": "Oldham",
+            "where": "east",
+            "as": "town"
+          },
+          "bolton": {
+            "name": "Bolton",
+            "where": "west",
+            "as": "town"
+          }
+        },
+        "beats": [
+          {
+            "p": "p13",
+            "number": "108",
+            "show": ["money"]
+          },
+          {
+            "p": "p14",
+            "show": ["money", "bury", "rochdale", "oldham", "bolton"],
+            "now": {
+              "bury": "smoking",
+              "rochdale": "smoking",
+              "oldham": "smoking",
+              "bolton": "smoking"
+            }
+          },
+          {
+            "p": "p15",
+            "show": ["money", "bury", "rochdale", "oldham", "bolton"],
+            "now": {
+              "money": "lit"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "street",
+        "light": "dusk",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "money": {
+            "is": "warehouse"
+          },
+          "great": {
+            "is": "warehouse",
+            "state": "lit",
+            "sign": "COTTONOPOLIS"
+          },
+          "visitor": {
+            "is": "person",
+            "look": "gentleman",
+            "state": "looking-up"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "money",
+            "p": "p16"
+          },
+          {
+            "shot": "alone",
+            "main": "money",
+            "p": "p17",
+            "now": {
+              "money": "lit"
+            },
+            "light": "night"
+          },
+          {
+            "shot": "beside",
+            "main": "great",
+            "small": "visitor",
+            "p": "p18"
+          }
+        ]
+      },
+      {
+        "kind": "map",
+        "land": "inland",
+        "light": "night",
+        "places": {
+          "money": {
+            "name": "Manchester",
+            "where": "middle",
+            "as": "mills",
+            "state": "lit"
+          },
+          "bury": {
+            "name": "Bury",
+            "where": "north-west",
+            "as": "town"
+          },
+          "rochdale": {
+            "name": "Rochdale",
+            "where": "north-east",
+            "as": "town"
+          },
+          "oldham": {
+            "name": "Oldham",
+            "where": "east",
+            "as": "town"
+          },
+          "bolton": {
+            "name": "Bolton",
+            "where": "west",
+            "as": "town"
+          }
+        },
+        "beats": [
+          {
+            "p": "p19",
+            "show": ["money", "bury", "rochdale", "oldham", "bolton"],
+            "now": {
+              "bury": "smoking",
+              "rochdale": "smoking",
+              "oldham": "smoking",
+              "bolton": "smoking"
+            },
+            "joins": [
+              ["bury", "money"],
+              ["rochdale", "money"],
+              ["oldham", "money"],
+              ["bolton", "money"]
+            ],
+            "ring": {
+              "around": "money",
+              "text": "twelve miles"
+            },
+            "villages": 280
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "square",
+        "light": "day",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {},
+        "beats": [
+          {
+            "shot": "share",
+            "inside": "town",
+            "part": 17,
+            "when": "1801",
+            "then": {
+              "part": 54,
+              "when": "1891"
+            },
+            "p": "p20"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "road",
+        "light": "night",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "money": {
+            "is": "coach",
+            "state": "loaded"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "money",
+            "p": "p21"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "street",
+        "light": "night",
+        "weather": "clear",
+        "moon": "crescent",
+        "things": {
+          "money": {
+            "is": "house",
+            "state": "treasure"
+          }
+        },
+        "beats": [
+          {
+            "shot": "alone",
+            "main": "money",
+            "p": "p22"
+          },
+          {
+            "shot": "close",
+            "main": "money",
+            "part": "treasure",
+            "p": "p23"
+          }
+        ]
+      }
+    ],
+    "drawings": []
+  },
+  "questions": ["Who robbed the coaches?", "What happened to the mills after 1853?"],
+  "integrity": {
+    "method": "canonical-json-sha256.v1",
+    "sha256": "38e4c454635d77fb637aabb553627f25687426686e4621d27a47761647ef0dfd"
+  }
+}

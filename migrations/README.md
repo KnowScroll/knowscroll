@@ -368,7 +368,7 @@ now let a **delete** through only when the transaction set `knowscroll.old_scrol
 `knowscroll.region_activation_v1` in 0037) and the row's revision is a `scroll-document.v1` or `scroll-document.v2` revision in
 `content.asset_revisions`. Every other delete, and every update, is refused exactly as before. The triggers are not touched; no table,
 column or index changes. Additive for older processes: they never set the setting, so the guards refuse for them as before. Only
-`content cleanup-old-scrolls` in the worker release sets it (worlds `local`, `ci` and `dev`). Tests: `tests/integration/modules/old-scroll-cleanup.test.ts`.
+`content cleanup-old-scrolls` in the worker release set it (worlds `local`, `ci` and `dev`); that command is gone (D-536), so nothing does now.
 
 0126 widens `content.scroll_production_runs.scroll_production_runs_take_check` from `take between 1 and 3` to `take between 1 and 6` (#800, D-439).
 A take refused with `asset_conflict` on an asset that is not withdrawn no longer counts toward a recipe's three takes but keeps its number (the
@@ -459,3 +459,5 @@ is left. Run it with the new binary: the previous one reads the topic as always 
 0155 adds inviting a friend into a thread that has already started (#1041, Talk v-3 PR 9, D-510). `social.conversation_members` gains `invited_at` and `invited_after_sequence`: when a friend was invited, and the thread's newest message then, for the line "Ravi invited Kenji" and for the day and the order of their invitation. Both are empty for everybody who was there from the start and for direct conversations; a check keeps them together. Nothing is backfilled. It is additive: an older process leaves both empty and reads neither.
 
 0157 adds feature control (#1132, D-522). The schema `access` holds groups, who is in them, who each feature goes to, and a history that only grows. The five features of today start with everybody, so nothing changes for anybody. Additive; an older process ignores it.
+
+0161 adds the picture a public link shows in other apps (#1130, D-533). `content.share_pictures` holds one JPEG for each made revision. Additive; a revision without a row has a link page without a picture.

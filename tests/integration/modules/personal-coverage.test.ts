@@ -37,12 +37,13 @@ import { personalContextProviders } from '@knowscroll/backend/modules/personal-c
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { buildFromProviders } from '../support/providers.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { signal } from '../support/fixture-model.js';
 import { geographyWorld, type GeographyWorld } from '../support/geography-world.js';
 import { seedOlderRereads } from '../support/rereads.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * The head `content readmit-coverage` appends after the concept plan grew (#674): the same mapping under
@@ -105,33 +106,23 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
     exposureId: id,
   });
   async function fixture(unit = `ci-coverage-unit-${randomUUID()}`) {
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-synthetic-map-not-live-semantics';
-    source.publication.explanationUnitId = unit;
-    const imported = await c.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture_import_refused');
-    await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', source.assetId).execute();
+    const imported = await storeStory(database.db, { unit });
     await database.db
       .insertInto('content.encounter_topics')
       .values([
-        { asset_id: source.assetId, asset_revision: 1, topic_id: topic, role: 'primary', weight: 0.5 },
-        { asset_id: source.assetId, asset_revision: 1, topic_id: 'earth.tides', role: 'supporting', weight: 0.5 },
+        { asset_id: imported.assetId, asset_revision: 1, topic_id: topic, role: 'primary', weight: 0.5 },
+        { asset_id: imported.assetId, asset_revision: 1, topic_id: 'earth.tides', role: 'supporting', weight: 0.5 },
       ])
       .execute();
     const row = await database.db
       .selectFrom('content.asset_revisions')
       .select(['document_sha256', 'reading_facts'])
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', imported.assetId)
       .executeTakeFirstOrThrow();
     const provenance = await database.db
       .selectFrom('content.asset_provenance')
       .select('provenance')
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', imported.assetId)
       .executeTakeFirstOrThrow();
     const facts = row.reading_facts as { blocks: { id: string }[] };
     const map: CoverageMapping = {
@@ -141,7 +132,7 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
       explanationUnitId: unit,
       framing: 'factual',
       framingSha256: canonicalSha256({ kind: 'factual' }),
-      readingFactsVersion: 2,
+      readingFactsVersion: 5,
       readingFactsSha256: canonicalSha256(row.reading_facts),
       catalogueVersion: CONCEPT_CATALOGUE_VERSION,
       catalogueSha256: planCoverageCatalogue().sha256,
@@ -150,20 +141,20 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
           topicId: topic,
           facetId: facet,
           meaningSha256: planCoverageCatalogue().meaningSha256(topic, facet)!,
-          requiredBlockIds: ['intro-look-up', 'intro-short-version'],
+          requiredBlockIds: ['p1', 'p2'],
         },
       ],
     };
     const command: CoverageCommand = {
       version: 'content-coverage-command.v1',
-      assetId: source.assetId,
+      assetId: imported.assetId,
       assetRevision: 1,
       expectedHeadRevision: 0,
       semanticReviewReference: 'ci-fixture-review-only',
       change: { kind: 'admit', mapping: map },
     };
     await admit()(approved(command));
-    return { assetId: source.assetId, revision: 1, unit, map, command, blocks: facts.blocks.map((b) => b.id) };
+    return { assetId: imported.assetId, revision: 1, unit, map, command, blocks: facts.blocks.map((b) => b.id) };
   }
   async function read(p: FixturePerson, f: Awaited<ReturnType<typeof fixture>>, omit: string[] = []) {
     const e = await openActive(c, p, f);
@@ -175,7 +166,8 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
           e,
           coverage(
             f.blocks.filter((id) => !omit.includes(id)),
-            1000,
+            // Every paragraph is in front of the person for its share of the active time, so each is read to its end.
+            30_000,
           ),
         ),
         event(e, dwell([0, 700000])),
@@ -187,6 +179,25 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
     });
     expect(await c.projectActivity(job(p, e.exposureId))).toMatchObject({ kind: 'applied' });
     return e;
+  }
+  /** Turns a judged story and its reading into what the days of the document v2 left behind. Such rows are never rewritten, so their guards are off. */
+  async function makeOldReading(p: FixturePerson, f: Awaited<ReturnType<typeof fixture>>, exposureId: string) {
+    const row = await database.db
+      .selectFrom('content.asset_revisions')
+      .select('reading_facts')
+      .where('asset_id', '=', f.assetId)
+      .executeTakeFirstOrThrow();
+    const facts = { ...(row.reading_facts as object), v: 3 };
+    const mapping = { ...f.map, readingFactsVersion: 3, readingFactsSha256: canonicalSha256(facts) };
+    await database.db.transaction().execute(async (tx) => {
+      await sql`set local session_replication_role = replica`.execute(tx);
+      await sql`update content.asset_revisions set document_version='scroll-document.v2', reading_facts=${JSON.stringify(facts)}::jsonb
+        where asset_id=${f.assetId}::uuid`.execute(tx);
+      await sql`update content.coverage_revisions set mapping=${JSON.stringify(mapping)}::jsonb, mapping_sha256=${canonicalSha256(mapping)}
+        where asset_id=${f.assetId}::uuid`.execute(tx);
+      await sql`update evidence.encounter_evidence set policy_version='scroll-qualification.v0'
+        where universe_id=${p.universeId}::uuid and exposure_id=${exposureId}::uuid`.execute(tx);
+    });
   }
   async function proof(p: FixturePerson, unit: string) {
     const r = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 })(p.authority, (s) =>
@@ -244,7 +255,7 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
     expect(
       await c.ingestObservations(p.authority, {
         instrumentationVersion: 1,
-        events: [event(e, coverage(f.blocks, 1000)), event(e, dwell([0, 700000]))],
+        events: [event(e, coverage(f.blocks, 30_000)), event(e, dwell([0, 700000]))],
       }),
     ).toMatchObject({ kind: 'ingested', accepted: 2 });
     const q = await c.projectScrollReading(job(p, e.exposureId));
@@ -571,11 +582,11 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
   it('requires actual ALL-OF leaves despite qualification, and never crosses facets into other attributed topics', async () => {
     const p = await seedPerson(database.db),
       f = await fixture(),
-      e = await read(p, f, ['intro-short-version']);
+      e = await read(p, f, ['p2']);
     expect((await proof(p, f.unit)).witnesses).toEqual([]);
     await c.ingestObservations(p.authority, {
       instrumentationVersion: 1,
-      events: [event(e, coverage(['intro-short-version'], 1000))],
+      events: [event(e, coverage(['p2'], 30_000))],
     });
     await c.projectScrollReading(job(p, e.exposureId));
     await c.projectActivity(job(p, e.exposureId));
@@ -600,7 +611,7 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
       privacyEpoch: 1,
       evidence: { revision: 2, inputWatermark: 3 },
       mapping: { documentSha256: f.map.documentSha256, provenanceSha256: f.map.provenanceSha256 },
-      bindings: [{ requiredBlockIds: ['intro-look-up', 'intro-short-version'] }],
+      bindings: [{ requiredBlockIds: ['p1', 'p2'] }],
     });
     const legacy = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 })(p.authority, (s) =>
       c.readExploration(s, {
@@ -813,7 +824,7 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
         .where('exposure_id', '=', e.exposureId)
         .where('recording_generation', '=', gate.scope.generation)
         .executeTakeFirstOrThrow();
-      expect(source.policy_version).toBe('scroll-qualification.v0');
+      expect(source.policy_version).toBe('scroll-qualification.shared.v1');
       expect((head.source_vector as { legacyQualificationId: string }).legacyQualificationId).toBe(source.id);
       const actual = await db
         .selectFrom('evidence.observations')
@@ -873,6 +884,26 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
         .where('universe_id', '=', p.universeId)
         .execute(),
     ).toEqual([]);
+  });
+  it('counts a reading of a Scroll of the past that was judged under the policy of its time, and never judges it again (D-536)', async () => {
+    const p = await seedPerson(database.db),
+      f = await fixture(),
+      e = await openActive(c, p, f);
+    await activatedAgo(database.db, e.exposureId, 20);
+    await c.ingestObservations(p.authority, {
+      instrumentationVersion: 1,
+      events: [event(e, coverage(f.blocks, 30_000)), event(e, dwell([0, 700000]))],
+    });
+    expect(await c.projectScrollReading(job(p, e.exposureId))).toMatchObject({ qualification: 'qualified' });
+    await makeOldReading(p, f, e.exposureId);
+
+    expect(await c.projectScrollReading(job(p, e.exposureId))).toMatchObject({ reason: 'already_applied' });
+    expect(await c.projectActivity(job(p, e.exposureId))).toMatchObject({ kind: 'applied' });
+    const { certificates } = await proof(p, f.unit);
+    expect(certificates.map(({ certificate }) => certificate.evidence?.policyVersion)).toEqual([
+      'scroll-qualification.v0',
+    ]);
+    expect(await discovery(p)).toMatchObject({ probes: [{ facetId: facet, explanationUnitId: f.unit }] });
   });
   it('retains an exact sealed old-generation certificate while paused and after an unrelated new generation activation', async () => {
     const p = await recordingPerson(database),
@@ -1010,7 +1041,7 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
     // The head changes (its binding asks for fewer blocks), two more reads are certified under it, and the
     // original head is admitted again: only the first read's certificate still matches the head.
     const [binding] = f.map.bindings;
-    const narrower = { ...f.map, bindings: [{ ...binding!, requiredBlockIds: ['intro-look-up'] }] };
+    const narrower = { ...f.map, bindings: [{ ...binding!, requiredBlockIds: ['p1'] }] };
     await admit()(approved({ ...f.command, expectedHeadRevision: 1, change: { kind: 'admit', mapping: narrower } }));
     await read(p, f);
     await read(p, f);
@@ -1162,7 +1193,7 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
       'the blocks a binding needs',
       (f: Awaited<ReturnType<typeof fixture>>): CoverageMapping => ({
         ...f.map,
-        bindings: [{ ...f.map.bindings[0]!, requiredBlockIds: ['intro-look-up'] }],
+        bindings: [{ ...f.map.bindings[0]!, requiredBlockIds: ['p1'] }],
       }),
     ],
   ])(

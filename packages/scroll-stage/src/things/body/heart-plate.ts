@@ -1,0 +1,249 @@
+import { curve, cuts, line, type Spot } from '../../pen/marks.js';
+import type { Pen } from '../../pen/pen.js';
+import { FLESH, RUST, WARM, WATER, YELLOW } from '../../pen/tones.js';
+import type { Look } from '../look.js';
+import { segment } from '../segment.js';
+
+/** The two ventricles: the apex points down to the viewer's right, as in a plate of anatomy. */
+const MUSCLE: readonly Spot[] = [
+  [-30, -62],
+  [-16, -70],
+  [4, -66],
+  [22, -68],
+  [34, -56],
+  [36, -40],
+  [30, -22],
+  [22, -6],
+  [14, -2],
+  [2, -6],
+  [-14, -14],
+  [-28, -28],
+  [-34, -46],
+];
+/** The two ears of the upper chambers, lying over the top. */
+const RIGHT_EAR: readonly Spot[] = [
+  [-30, -76],
+  [-18, -78],
+  [-8, -68],
+  [-12, -58],
+  [-18, -63],
+  [-22, -55],
+  [-27, -61],
+  [-34, -52],
+  [-39, -62],
+  [-37, -72],
+];
+const LEFT_EAR: readonly Spot[] = [
+  [16, -70],
+  [28, -74],
+  [37, -68],
+  [37, -58],
+  [31, -62],
+  [28, -54],
+  [23, -61],
+  [17, -59],
+];
+
+/** A great vessel: a tube with a mouth, shaded down one side. */
+function vessel(pen: Pen, spots: readonly Spot[], width: number, colour: string, ink: string): void {
+  line(pen, spots, ink, width + 2.6);
+  line(pen, spots, colour, width);
+  line(
+    pen,
+    spots.map(([x, y]): Spot => [x + width * 0.24, y]),
+    ink,
+    0.7,
+  );
+  const [end] = spots.slice(-1);
+  if (!end) return;
+  pen.beginPath();
+  pen.ellipse(end[0], end[1], width / 2, width / 5, 0, 0, Math.PI * 2);
+  pen.fill(ink);
+}
+
+/** A branching artery that creeps over the muscle. */
+function artery(pen: Pen, spots: readonly Spot[], colour: string, edge: string, width: number): void {
+  curve(pen, spots, false);
+  pen.stroke(edge, width + 1.4);
+  pen.stroke(colour, width);
+}
+
+function hatch(pen: Pen, ink: string): void {
+  // Lines that follow the wind of the muscle fibres round to the apex.
+  for (let row = 0; row < 8; row += 1) {
+    const y = -52 + row * 6;
+    pen.beginPath();
+    pen.moveTo(-32 + row * 2.4, y);
+    pen.quadraticCurveTo(-20 + row * 3.4, y + 12, -4 + row * 3.6, y + 13 - row * 0.6);
+    pen.stroke(ink, 0.6, [9, 2.4, 4, 2.4]);
+  }
+  cuts(pen, ink, [
+    [31, -52, 18, 1.1, 1.72],
+    [27, -48, 24, 1.1, 1.92],
+    [22, -40, 24, 1, 2.05],
+    [-31, -52, 14, 1, 1.32],
+  ]);
+}
+
+export function heartOf(pen: Pen, look: Look, still: number): void {
+  const { ink, paper } = look.tones;
+  const flesh = still > 0.5 ? WARM[1] : FLESH;
+  const deep = still > 0.5 ? WARM[2] : RUST;
+  const blue = still > 0.5 ? WARM[2] : WATER;
+  // Behind: the great veins that come in and the arch that goes out.
+  vessel(
+    pen,
+    [
+      [-27, -62],
+      [-28, -82],
+      [-27, -98],
+    ],
+    11,
+    blue,
+    ink,
+  );
+  vessel(
+    pen,
+    [
+      [-25, -34],
+      [-27, -18],
+      [-24, -8],
+    ],
+    10,
+    blue,
+    ink,
+  );
+  vessel(
+    pen,
+    [
+      [-6, -60],
+      [-10, -80],
+      [-6, -92],
+      [6, -94],
+      [17, -86],
+      [18, -68],
+    ],
+    13,
+    deep,
+    ink,
+  );
+  for (const [x, top] of [
+    [-8, -103],
+    [2, -104],
+    [12, -101],
+  ] as const) {
+    vessel(
+      pen,
+      [
+        [x * 0.75, -92],
+        [x, top],
+      ],
+      5,
+      deep,
+      ink,
+    );
+  }
+  vessel(
+    pen,
+    [
+      [8, -60],
+      [6, -74],
+      [14, -80],
+      [30, -82],
+    ],
+    11,
+    blue,
+    ink,
+  );
+  curve(pen, MUSCLE);
+  pen.stroke(ink, 2.6);
+  pen.fill(flesh);
+  pen.save();
+  curve(pen, MUSCLE);
+  pen.clip();
+  hatch(pen, ink);
+  pen.restore();
+  for (const ear of [RIGHT_EAR, LEFT_EAR]) {
+    curve(pen, ear);
+    pen.stroke(ink, 2.2);
+    pen.fill(deep);
+  }
+  for (const [x, y] of [
+    [-30, -68],
+    [-24, -69],
+    [27, -66],
+  ] as const) {
+    segment(pen, [x, y], [x + 8, y - 4], paper, 0.6);
+  }
+  const blood = look.thread ? YELLOW : deep;
+  artery(
+    pen,
+    [
+      [2, -63],
+      [8, -50],
+      [6, -36],
+      [13, -24],
+      [13, -8],
+    ],
+    blood,
+    ink,
+    2.8,
+  );
+  artery(
+    pen,
+    [
+      [7, -46],
+      [18, -40],
+      [22, -29],
+      [29, -24],
+    ],
+    blood,
+    ink,
+    1.6,
+  );
+  artery(
+    pen,
+    [
+      [7, -30],
+      [-1, -23],
+      [-3, -14],
+    ],
+    blood,
+    ink,
+    1.2,
+  );
+  artery(
+    pen,
+    [
+      [-10, -62],
+      [-23, -52],
+      [-26, -40],
+      [-22, -30],
+    ],
+    blood,
+    ink,
+    2.2,
+  );
+  artery(
+    pen,
+    [
+      [-25, -46],
+      [-15, -40],
+      [-12, -32],
+    ],
+    blood,
+    ink,
+    1.2,
+  );
+  artery(
+    pen,
+    [
+      [10, -52],
+      [-2, -46],
+      [-7, -46],
+    ],
+    blue,
+    ink,
+    1.4,
+  );
+}

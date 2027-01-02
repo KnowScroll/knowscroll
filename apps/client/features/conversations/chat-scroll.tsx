@@ -23,7 +23,6 @@ export function ChatScroll({
   under = 0,
   first,
   foot,
-  last,
   testID,
   children,
 }: {
@@ -38,8 +37,6 @@ export function ChatScroll({
   readonly first?: ReactNode;
   /** What stands over the foot of the messages: the way back to the newest one. */
   readonly foot?: ReactNode;
-  /** What stands after every message and is none (D-512). It is told how much of the chat can be seen, in px. */
-  readonly last?: ((room: number) => ReactNode) | undefined;
   readonly testID: string;
   readonly children: ReactNode;
 }) {
@@ -56,7 +53,6 @@ export function ChatScroll({
     onContentSizeChange();
     rise.current?.makeRoom(height - last.height);
   });
-  const [room, setRoom] = useState(Infinity);
   return (
     <View style={styles.frame}>
       <ScrollView
@@ -65,10 +61,7 @@ export function ChatScroll({
         contentContainerStyle={[styles.content, sides, { paddingTop: Math.max(under, spacing[4]) }]}
         onScroll={onScroll}
         onContentSizeChange={onContentSizeChange}
-        onLayout={(event) => {
-          end.onLayout(event);
-          if (last !== undefined) setRoom(event.nativeEvent.layout.height - under);
-        }}
+        onLayout={end.onLayout}
         scrollEventThrottle={everyMs}
         testID={testID}
       >
@@ -87,8 +80,6 @@ export function ChatScroll({
         <Rise ref={rise}>
           <View {...messages}>{children}</View>
         </Rise>
-        {/* Not among what glides when a message comes: it is the last thing before and after it. */}
-        {last === undefined ? null : <Last onHeight={onContentSizeChange}>{last(room)}</Last>}
       </ScrollView>
       <FootBand />
       {foot === undefined ? null : (
@@ -99,12 +90,6 @@ export function ChatScroll({
       <ConnectionPill show={offline} top={Math.max(under, spacing['2.5'])} />
     </View>
   );
-}
-
-/** It can change its own height: the list follows that before the next picture, so its foot never moves. */
-function Last({ onHeight, children }: { readonly onHeight: () => void; readonly children: ReactNode }) {
-  const height = useHeight(onHeight);
-  return <View {...height}>{children}</View>;
 }
 
 /** Changes when a message is added at the end (one that arrived, or one just sent), and when a friend's dots come or go. */

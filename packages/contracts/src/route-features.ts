@@ -112,7 +112,6 @@ export const routeFeatures: Belongs<typeof apiContract> = {
   conversations: 'talk',
   talkSearch: 'talk',
   threads: 'threads',
-  scenarios: 'threads',
   rooms: { ...everyRoomsRoute, ...REEL_ROUTES_OF_ROOMS },
   notices: 'rooms',
   matchmaker: {

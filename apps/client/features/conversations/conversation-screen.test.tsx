@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { AppState, TextInput } from 'react-native';
+import { setStatusBarStyle } from 'expo-status-bar';
 import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { capsuleLabel } from '@knowscroll/client-core';
@@ -20,6 +21,7 @@ jest.mock('expo-clipboard', () => ({
   },
 }));
 
+jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => {
@@ -82,6 +84,14 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     expect(await screen.findByText('No messages yet. Say hello.')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: peer.displayName })).toBeOnTheScreen();
     expect(screen.getByLabelText(`Message ${peer.displayName}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('sets the phone’s clock for Talk’s dark ground, whatever the screen before it left', async () => {
+    const server = talkServer();
+    setStatusBarStyle('dark');
+    await open(server);
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith('light');
     await finish(server);
   });
 

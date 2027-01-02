@@ -17,7 +17,7 @@ import { geographyWorld, type GeographyWorld } from '../support/geography-world.
 import type { FixturePerson } from '../support/fixtures.js';
 import { workerDryRuns } from '../support/dry-run.js';
 import { recordingPerson } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { loadSize, topicId, type LoadSize } from './config.js';
 import {
   dirtyOnly,
@@ -29,8 +29,10 @@ import {
 } from './formation.js';
 import { capturing, explain, slowest, summarise, timed, type Captured } from './measure.js';
 import { explainBlock, table, verdict, type PathResult } from './report.js';
-import { analyzeAll, inflatePlaces, readStarter, seedHistory, seedLibrary, type LibraryCounts } from './seed.js';
+import { analyzeAll, inflatePlaces, readTemplate, seedHistory, seedLibrary, type LibraryCounts } from './seed.js';
 import { SCENE_CAPABILITIES, workerParts } from './worker.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * The load test of #674's design target (slice 4.4): 10,000+ topics, 100,000+ assets, one reader with thousands of topics of history and
@@ -38,7 +40,7 @@ import { SCENE_CAPABILITIES, workerParts } from './worker.js';
  * nothing about speed (a budget that is missed is a finding in the report, not a red test), only that each path ran and answered.
  * See README.md for what is synthetic. Run with `pnpm --filter @knowscroll/integration-tests test:load`.
  */
-const CAPABILITIES = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const CAPABILITIES = { ...scrollCapabilities, documentSchemas: ['scroll-document.v4', 'reel-document.v1'] };
 type UseCases = Awaited<ReturnType<typeof scrollUseCases>>;
 type DryRun = (universeId: string) => Promise<{ readonly kind: string; readonly refusal?: string }>;
 const log = (line: string) => {
@@ -104,21 +106,12 @@ describe('load test: the design target (#674, slice 4.4)', () => {
     const seeding = seedDb.db;
     const t0 = performance.now();
 
-    // The template Scroll: the real compiled starter Scroll, admitted through the real import, then withdrawn from the library.
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-load-template';
-    source.publication.explanationUnitId = 'load-template';
-    const imported = await world.c.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('LOAD_TEMPLATE_REFUSED');
-    const starter = await readStarter(seeding, imported.assetId);
+    // The template Scroll: a test story, stored as a release stores one, then withdrawn from the library.
+    const imported = await storeStory(world.database.db, { unit: 'load-template' });
+    const template = await readTemplate(seeding, imported.assetId);
     await sql`update content.assets set status = 'withdrawn' where id = ${imported.assetId}::uuid`.execute(seeding);
 
-    library = await seedLibrary(seeding, size, starter, log);
+    library = await seedLibrary(seeding, size, template, log);
     facts['library'] = library;
     facts['seedLibrarySeconds'] = (performance.now() - t0) / 1000;
     log(`library: ${JSON.stringify(library)}`);
@@ -333,7 +326,7 @@ describe('load test: the design target (#674, slice 4.4)', () => {
   // Covers (#745): every hand is ranked on the request, since the worker prepares a buffer only after an activation
   // ----------------------------------------------------------------------------------------------------------------
   it('covers: one hand after another for the heavy reader, none of them opened', async () => {
-    const covers = { ...CAPABILITIES, documentSchemas: [...CAPABILITIES.documentSchemas, 'offer-cover.v1'] };
+    const covers = { ...CAPABILITIES, documentSchemas: [...CAPABILITIES.documentSchemas, 'offer-cover.v3'] };
     const opened = await direct.navigate(heavy.authority, {
       commandId: randomUUID(),
       target: { kind: 'discover' },

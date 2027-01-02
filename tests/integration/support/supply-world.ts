@@ -3,7 +3,6 @@ import { catalogueOf } from './catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import type { CreateContentRequest } from '@knowscroll/contracts';
 import { makeEnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import {
@@ -13,9 +12,8 @@ import {
 } from '@knowscroll/backend/infrastructure/postgres';
 import { FENCE_PERSONAL_RECORDING } from '@knowscroll/backend/modules/identity';
 import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identity/nest-providers';
-import { contentProviders, makeReadLibraryPassages } from '@knowscroll/backend/modules/content/nest-providers';
+import { contentProviders } from '@knowscroll/backend/modules/content/nest-providers';
 import { experienceEvidenceReadProviders } from '@knowscroll/backend/modules/experience/nest-providers';
-import { READ_LIBRARY_PASSAGES } from '@knowscroll/backend/modules/content';
 import { READ_EXPLORATION_SNAPSHOT } from '@knowscroll/backend/modules/personal-context';
 import {
   CREATE_CONTENT_REQUEST,
@@ -27,26 +25,16 @@ import { SUPPLY_PORTS, supplyProviders } from '@knowscroll/backend/modules/suppl
 import { createTestDatabase, type TestDatabase } from './database.js';
 import { fixtureModel } from './fixture-model.js';
 import { recordingEntries } from './recording-harness.js';
-import type { FixtureScenario } from './fixture-model-port.js';
-import { fixtureProductionWorker } from './production-worker.js';
 import { buildFromProviders } from './providers.js';
 import { seedPerson, type FixturePerson } from './fixtures.js';
 import { scrollUseCases } from './scroll.js';
-import { orrinResearchFor } from './scroll-v2.js';
-import { orrinV3 } from './scroll-v3.js';
-import { runCommissionedJob } from './v1-recipe-world.js';
+import { runCommissionedJob } from './commissioned-story.js';
+import { answerOfStory } from './story-model.js';
+import { fixtureStoryWorker, type StoryAnswer } from './story-worker.js';
 import type { ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { bothFormats } from './capabilities.js';
 
-const capabilities = {
-  ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v3', 'reel-document.v1'],
-};
-
-/** What the fixture writer answers: the labelled Orrin Scroll in the document v3 reply shape, until a test sets another scenario. */
-export const validWriterAnswer = (): FixtureScenario => ({
-  kind: 'success',
-  text: JSON.stringify(orrinV3()),
-});
+const capabilities = bothFormats;
 
 /**
  * Quartermaster's Create over a real PostgreSQL database and pg-boss, with a labelled fixture model
@@ -57,10 +45,8 @@ export async function supplyWorld(purpose: string) {
   const database: TestDatabase<Database> = await createTestDatabase<Database>(purpose);
   await sql`update reasoning.production_scopes set enabled=true where id='scroll-supply'`.execute(database.db);
   const content = await scrollUseCases(database);
-  let writer: () => FixtureScenario = validWriterAnswer;
-  const production = fixtureProductionWorker(database, () => writer(), {
-    research: (url) => Promise.resolve(orrinResearchFor(url)),
-  });
+  let writer: StoryAnswer = answerOfStory;
+  const production = fixtureStoryWorker(database, { answer: (user) => writer(user) });
   const matchModel = fixtureModel(() => ({ kind: 'success', text: JSON.stringify({ topicId: null, facetId: null }) }), {
     label: 'supply-match-CI-fixture',
   });
@@ -81,17 +67,14 @@ export async function supplyWorld(purpose: string) {
     [
       CONFIG,
       {
+        makesStories: true,
         supplyCreateDailyCap: 10,
         supplyPlannerCreateDailyCap: 10,
-        supplyAskDailyCap: 20,
-        supplyAskPersonDailyCap: 5,
-        madeToOrderEnabled: true,
       },
     ],
     [FENCE_PERSONAL_RECORDING, fencePersonalRecording],
     [READ_EXPLORATION_SNAPSHOT, content.readExploration],
     ...recordingEntries(database.db, matchModel, RECORDING),
-    [READ_LIBRARY_PASSAGES, makeReadLibraryPassages(database.db)],
     ...identityScopeOwnerProviders().map((provider) => [provider.provide, provider.useValue] as const),
     ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
     ...standingValues(database.db),
@@ -136,7 +119,7 @@ export async function supplyWorld(purpose: string) {
     production,
     seedPerson: () => seedPerson(database.db),
     /** Chooses what the Scroll writer answers from now on. */
-    answerWriterWith(scenario: () => FixtureScenario) {
+    answerWriterWith(scenario: StoryAnswer) {
       writer = scenario;
     },
     async ask(person: FixturePerson, request: CreateContentRequest): Promise<string> {

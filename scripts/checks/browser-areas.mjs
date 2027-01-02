@@ -10,7 +10,7 @@
 
 /** An area is the spec files whose names start with one of these. */
 export const AREAS = {
-  universe: ['universe-', 'space-gallery', 'visit-', 'rooms-sky-', 'simpler-', 'friends-'],
+  universe: ['universe-', 'space-gallery', 'visit-', 'rooms-sky-', 'friends-', 'encounter-top-bar-'],
   rooms: ['rooms-', 'reader-back-'],
   talk: [
     'talk-',
@@ -27,28 +27,19 @@ export const AREAS = {
   ],
   reader: [
     'ask-',
-    'blocks-',
-    'challenge-',
     'covers-',
     'desktop-',
-    'document-v3-',
     'encounter-',
     'feedback-',
-    'folio-reader-',
     'keep-',
-    'live-pictures',
     'made-to-order-',
-    'payoff-',
     'quick-answer-',
     'reader-',
     'recording-',
-    'scroll-ending-',
-    'scroll-fidelity-',
     'scroll-keep-',
-    'scroll-motion-',
     'scroll-reader-',
+    'scroll-reading-',
     'share-',
-    'simpler-',
     // These open Explore, a Scroll or a Reel on their way.
     'rooms-reels-',
     'talk-banner-',
@@ -66,7 +57,6 @@ export const AREAS = {
     // These open the account or the sign-in screens on their way.
     'covers-',
     'friends-',
-    'live-pictures',
     'reader-back-',
     'recording-',
     'talk-banner-',
@@ -74,12 +64,7 @@ export const AREAS = {
   ],
   /** The specs of the gallery export. */
   gallery: [
-    'folio-gallery',
-    'folio-v3-',
     'gallery-',
-    'picture-styles',
-    'scroll-blocks',
-    'scroll-gallery',
     'space-gallery',
     'talk-gallery',
   ],
@@ -155,7 +140,6 @@ export const FOLDERS = {
   'features/requests': ['reader'],
   'features/rooms': ['rooms'],
   'features/saved': ['reader'],
-  'features/scenarios': ['talk'],
   'features/scroll': ['reader'],
   'features/sharing': ['talk', 'reader'],
   'features/talk-search': ['talk'],

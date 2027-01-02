@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { AccountScope } from '@knowscroll/client-core';
+import type { ReaderPlace } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { createRequestSession } from '../requests/request-session';
-import { positionIds, type OpenedScrollFolio } from './scroll-session';
+import { stopToAsk, type OpenedScroll } from './scroll-session';
 
 /**
  * Ask from here on a Scroll's own address (`/scroll/<id>`), where there is no encounter. It is the same Ask as Explore's
@@ -11,10 +12,9 @@ import { positionIds, type OpenedScrollFolio } from './scroll-session';
  * exposure (a direct encounter has no experience session), which the server checks like any other. The session lives as
  * long as this reader, so a question that is still being made is announced here when it is ready.
  *
- * `currentStop` names the stop on screen when Ask opens (the beat, for a v3 Scroll); the last one stands in at the end of
- * the Scroll.
+ * `currentPlace` says where the reader is when Ask opens.
  */
-export function useDirectAsk(scope: AccountScope, scroll: OpenedScrollFolio, currentStop: () => string | undefined) {
+export function useDirectAsk(scope: AccountScope, scroll: OpenedScroll, currentPlace: () => ReaderPlace | undefined) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { exposureId, assetId, assetRevision } = scroll;
@@ -44,12 +44,11 @@ export function useDirectAsk(scope: AccountScope, scroll: OpenedScrollFolio, cur
   useEffect(() => () => session.visible(false), [session]);
   const ask = useCallback(
     (stopId: string | undefined) => {
-      const anchor = stopId ?? positionIds(scroll).at(-1);
-      if (anchor === undefined || !session.show('ask', { stopId: anchor })) return false;
+      if (stopId === undefined || !session.show('ask', { stopId })) return false;
       setOpen(true);
       return true;
     },
-    [session, scroll],
+    [session],
   );
   return {
     session,
@@ -59,10 +58,10 @@ export function useDirectAsk(scope: AccountScope, scroll: OpenedScrollFolio, cur
     openReady: useCallback(async () => {
       if (await session.openReady()) session.dismissNotice();
     }, [session]),
-    /** Ask from the stop on screen. */
-    openAsk: useCallback(() => ask(currentStop()), [ask, currentStop]),
+    /** Ask from the paragraph on screen. */
+    openAsk: useCallback(() => ask(stopToAsk(scroll, currentPlace())), [ask, scroll, currentPlace]),
     /**
-     * "Make it a full Scroll" under a Quick answer: Ask from here at the stop, with the answer's question (or the selected
+     * "Make it a full Scroll" under a Quick answer: Ask from here at the paragraph, with the answer's question (or the selected
      * words) as the first draft the person may change (D-244, D-253).
      */
     openAbout: useCallback(

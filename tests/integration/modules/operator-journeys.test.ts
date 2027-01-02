@@ -3,13 +3,12 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readJourneyFor } from '@knowscroll/backend/modules/operator/nest-providers';
 import type { Journey } from '@knowscroll/backend/modules/operator';
-import {
-  SCROLL_PRODUCTION_V3_VERSION,
-  TOPICS,
-} from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import type { FixturePerson } from '../support/fixtures.js';
-import { supplyWorld, validWriterAnswer, type SupplyWorld } from '../support/supply-world.js';
-import { markLibraryV1 } from '../support/scroll-v2.js';
+import { supplyWorld, type SupplyWorld } from '../support/supply-world.js';
+import { lendRecipesToCreate } from '../support/commissioned-story.js';
+import { answerOfStory } from '../support/story-model.js';
 
 /**
  * The journey inspector over real records (#248, D-044): a request that was joined to a shared
@@ -18,9 +17,7 @@ import { markLibraryV1 } from '../support/scroll-v2.js';
  * the Scroll writer and the matcher are labelled CI fixture models, not provider output.
  */
 describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
-  // Create commissions only v1 recipes (D-138): this file follows a request through Create on a library of v1 recipes; the job it starts is the
-  // real document v3 job, run by `runCommissionedJob` (support/v1-recipe-world.ts, #818).
-  const restoreLibrary = markLibraryV1();
+  const restoreLibrary = lendRecipesToCreate();
   afterAll(restoreLibrary);
   let world: SupplyWorld;
   let asker: FixturePerson;
@@ -43,8 +40,7 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
         .selectFrom('ops.production_runs')
         .select('production_run_id')
         .where('recipe_key', '=', recipe)
-        // The run the fixture model wrote for, not the row that records its end under the v1 production version (`runCommissionedJob`).
-        .where('policy_version', '=', SCROLL_PRODUCTION_V3_VERSION)
+        .where('policy_version', '=', STORY_PRODUCTION_VERSION)
         .executeTakeFirstOrThrow()
     ).production_run_id ?? '';
 
@@ -57,8 +53,8 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
     await world.runProduction('transformer-architecture');
     await world.resolveRequest(asker, requestId);
     await world.resolveRequest(joiner, joinerRequestId);
-    askerExposureId = await world.meet(asker, TOPICS['transformer-architecture'].assetId);
-    joinerExposureId = await world.meet(joiner, TOPICS['transformer-architecture'].assetId);
+    askerExposureId = await world.meet(asker, RECIPES['transformer-architecture'].assetId);
+    joinerExposureId = await world.meet(joiner, RECIPES['transformer-architecture'].assetId);
 
     // A recipe whose writer's answer is refused by the validator.
     world.answerWriterWith(() => ({ kind: 'success', text: 'not a Scroll document at all' }));
@@ -68,7 +64,7 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
     world.answerWriterWith(() => ({ kind: 'gateway_timeout' }));
     await world.ask(await world.seedPerson(), world.catalogueRequest('earth.greenhouse-effect'));
     await world.runProduction('greenhouse');
-    world.answerWriterWith(validWriterAnswer);
+    world.answerWriterWith(answerOfStory);
   }, 120_000);
   afterAll(async () => {
     await world.close();
@@ -119,7 +115,7 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
   });
 
   it('answers an asset ID with its shared steps only, never what people did with it', async () => {
-    const journey = await journeyOf(TOPICS['transformer-architecture'].assetId);
+    const journey = await journeyOf(RECIPES['transformer-architecture'].assetId);
     expect(journey.subject).toBe('asset');
     expect(stages(journey)).toContain('content.asset_admitted');
     expect(stages(journey).filter((stage) => stage.startsWith('experience.'))).toEqual([]);

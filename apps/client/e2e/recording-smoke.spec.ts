@@ -1,19 +1,14 @@
 import { expect, test } from '@playwright/test';
-import sourceDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
-import { computeIntegrity, parseDocument } from '@knowscroll/scroll-model';
+import sample from '@knowscroll/scroll-model/fixtures/manchester.json';
 import type { RecordingObservationBatchRequest, SetRecordingPolicy } from '@knowscroll/contracts';
+import { act, reader } from './story-page';
 import { answerAccess } from './access-answer';
 
 /** Production export + authored HTTP fixtures. No real backend, growth or native/device claim. */
 test('Pause unknown retry, necessary paused Save, and fresh activation after Resume', async ({ page }) => {
   const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
   const scope = { accountId: id(1), privacyEpoch: 1 };
-  const parsed = parseDocument({ ...sourceDocument, assetId: id(3) });
-  if (parsed.kind !== 'valid') throw new Error('Authored canonical Scroll fixture');
-  const document = {
-    ...parsed.document,
-    integrity: { ...parsed.document.integrity, sha256: computeIntegrity(parsed.document) },
-  };
+  const document = { ...sample, assetId: id(3) };
   let generation = 1;
   let loseReply = true;
   let saved = false;
@@ -208,8 +203,8 @@ test('Pause unknown retry, necessary paused Save, and fresh activation after Res
   expect(sets[1]).toEqual(sets[0]);
   await expect(page.getByText(/1 group of unuploaded activity was discarded/)).toBeVisible();
   await page.goto(`/scroll/${id(3)}`);
-  await expect(page.getByTestId('scroll-article')).toBeVisible();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(reader(page)).toBeVisible();
+  await act(page, 'Save');
   await expect.poll(() => actions.length).toBe(1);
   expect(actions[0]?.recordingGeneration).toBe(2);
   expect(activations[0]?.recordingGeneration).toBe(2);
@@ -218,7 +213,7 @@ test('Pause unknown retry, necessary paused Save, and fresh activation after Res
   await page.getByRole('button', { name: 'Resume recording', exact: true }).click();
   await expect(recordingSwitch).toBeChecked();
   await page.goto(`/scroll/${id(3)}`);
-  await expect(page.getByTestId('scroll-article')).toBeVisible();
+  await expect(reader(page)).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect.poll(() => observations.length).toBeGreaterThan(0);
   expect(activations.at(-1)?.recordingGeneration).toBe(3);

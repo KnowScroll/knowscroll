@@ -1,5 +1,6 @@
 import type { Provider } from '@nestjs/common';
 import {
+  assetAudienceProviders,
   catalogueProviders,
   contentProviders,
   contentRenderProviders,
@@ -31,6 +32,7 @@ export const contentWiring: Provider[] = [
   // The topic catalogue (D-419), read by every module that names a topic: rooms, scenes, supply, geography and the Composer.
   ...catalogueProviders({ database: DATABASE }),
   ...contentRenderProviders({ database: DATABASE }),
+  ...assetAudienceProviders({ database: DATABASE }),
   // A system's Reels and Scrolls (#697) read the shared library outside any transaction; the worker mounts the rest of it.
   {
     provide: READ_LIBRARY_FINDS,
@@ -60,9 +62,3 @@ export const contentWiring: Provider[] = [
       }),
   },
 ];
-
-/**
- * The operator command's use case (`dist/operator.js content import-editorial`), over its own
- * database handle. Re-exported here because only composition roots choose concrete implementations.
- */
-export { importEditorialScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';

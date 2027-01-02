@@ -1,8 +1,5 @@
-/**
- * The snippet columns Talk's and rooms' message tables share, read back as Content's anchor. It sits beside `public.ts`
- * because it parses settings with scroll-model, which `domain/` and `application/` do not import.
- */
-import { BlockStateSnapshot } from '@knowscroll/scroll-model';
+/** The snippet columns Talk's and rooms' message tables share, read back as Content's anchor. */
+import { z } from 'zod';
 import type { StoredSnippetAnchor } from '../content/public.js';
 
 interface SnippetColumns {
@@ -21,6 +18,9 @@ interface SnippetColumns {
   settings: unknown;
   settings_description: string | null;
 }
+
+/** What is still read of the settings a block of an old Scroll was sent with (D-536). */
+const StoredSettings = z.object({ personalIncluded: z.boolean() });
 
 /** The checked anchor back from its row; a row the schema forbids (a broken check) reads as none. */
 export function snippetOf(row: SnippetColumns): StoredSnippetAnchor | undefined {
@@ -43,14 +43,16 @@ export function snippetOf(row: SnippetColumns): StoredSnippetAnchor | undefined 
       quoteHash: row.quote_hash,
     };
   if (row.kind === 'scroll_block' && row.block_id !== null && row.block_type !== null && row.block_version !== null) {
-    const stored = row.settings === null ? undefined : BlockStateSnapshot.safeParse(row.settings);
+    const settings = StoredSettings.safeParse(row.settings).data;
     return {
       kind: 'scroll_block',
       blockId: row.block_id,
       blockType: row.block_type,
       blockVersion: row.block_version,
       label: row.block_label ?? '',
-      ...(stored?.success ? { settings: { snapshot: stored.data, description: row.settings_description ?? '' } } : {}),
+      ...(settings === undefined
+        ? {}
+        : { settings: { description: row.settings_description ?? '', personalIncluded: settings.personalIncluded } }),
     };
   }
   return undefined;

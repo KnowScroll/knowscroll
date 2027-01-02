@@ -5,31 +5,14 @@ import type { ResearchPage } from '../../../infrastructure/research/public-pages
 import type { RoleReceipt } from './types.js';
 import { isGeneratedRecipeKey } from '../domain/library/generated.js';
 import { takeIsRefused } from '../domain/library/serving.js';
-import {
-  MAX_TAKE_NUMBER,
-  MAX_TAKES_PER_RECIPE,
-  productionVersionOf,
-  scrollV3PlanOf,
-  type WriterArm,
-} from './topics.js';
+import { MAX_TAKE_NUMBER, MAX_TAKES_PER_RECIPE, STORY_PRODUCTION_VERSION } from './topics.js';
 
 /**
- * A job's state as far as takes and the recipe's standing are concerned. A job whose Scroll the review
- * gate rejected is final for its take like a rejected one, so the next take may start (D-138). The
- * query must name the job table `run`.
+ * A job's state as far as the next take is concerned (D-138, D-197): a job whose Scroll the review gate rejected is final for its take like a
+ * rejected one, one whose Scroll is still held for review is `held`, because nobody has decided it yet, and one whose Scroll the operator
+ * released stays `published`: it may be made again. The query must name the job table `run`.
  */
-export const jobStateForTakes = sql<string>`case when run.state = 'published' and exists (
-  select 1 from content.revision_reviews review
-  where review.asset_id = run.asset_id and review.revision = run.asset_revision and review.state = 'rejected')
-  then 'rejected' else run.state end`;
-
-/**
- * A job's state as far as a regenerated take is concerned (D-197): like `jobStateForTakes`, and a
- * published job whose Scroll is still held for review is `held`, because nobody has decided it yet. A
- * published job whose Scroll the operator released stays `published`: it may be regenerated. The query
- * must name the job table `run`.
- */
-export const jobStateForRegeneration = sql<string>`case
+const jobStateForRegeneration = sql<string>`case
   when run.state = 'published' and exists (
     select 1 from content.revision_reviews review
     where review.asset_id = run.asset_id and review.revision = run.asset_revision and review.state = 'rejected')
@@ -40,6 +23,9 @@ export const jobStateForRegeneration = sql<string>`case
     then 'held'
   else run.state end`;
 
+/** The session lock of a recipe's story: whoever makes it or carries it in holds it, so there is one at a time. */
+export const storyLockOf = (key: string): string => `content.story:${key}`;
+
 export type CreateJobResult =
   | { readonly kind: 'job'; readonly row: ProductionRow; readonly created: boolean }
   /** A take above 1 may start only after every earlier take was rejected. */
@@ -49,7 +35,7 @@ export type ProductionStage = 'research' | 'writer';
 
 export interface ProductionRow {
   readonly id: string;
-  /** The recipe key: a library recipe's, or `order-…` for a Scroll ordered from code. */
+  /** The recipe key. */
   readonly topic: string;
   readonly policy_version: string;
   /** Which attempt at the recipe at this version this job is (1 to {@link MAX_TAKE_NUMBER}; a refused take keeps its number, D-439). */
@@ -69,12 +55,18 @@ export interface ProductionRow {
 /** The private production store. SQL is parameterised; source material is never logged or returned by a client port. */
 export function productionStore(db: Kysely<Database>) {
   return {
-    /** The recipe's latest take at the current version, of the writer arm's own version (MiniMax's unless named, D-477). */
-    async read(topic: string, arm: WriterArm = 'minimax'): Promise<ProductionRow | undefined> {
+    /** The recipe's latest take at the current version. */
+    async read(topic: string): Promise<ProductionRow | undefined> {
       return (
-        await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${productionVersionOf(topic, arm)} order by take desc limit 1`.execute(
+        await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${STORY_PRODUCTION_VERSION} order by take desc limit 1`.execute(
           db,
         )
+      ).rows[0];
+    },
+    /** The job that names this run, whichever recipe it is of. */
+    async ofWriterRun(tx: Transaction<Database>, runId: string): Promise<ProductionRow | undefined> {
+      return (
+        await sql<ProductionRow>`select * from content.scroll_production_runs where writer_run_id=${runId}`.execute(tx)
       ).rows[0];
     },
     async lock(tx: Transaction<Database>, id: string): Promise<ProductionRow> {
@@ -87,9 +79,8 @@ export function productionStore(db: Kysely<Database>) {
     /**
      * The job of one take, created if it does not exist. Take 1 always may be; a later take only when
      * every earlier take exists and was rejected (never after an unknown attempt), decided here under the
-     * transaction so two senders cannot both start it. A v2 library recipe's later take may also follow a
-     * take whose Scroll an operator released: that is a regeneration (D-197). It never follows a held
-     * one. At most three takes count per recipe and version, which is what bounds paid regeneration; a take refused with
+     * transaction so two senders cannot both start it. A later take may also follow a take whose Scroll an
+     * operator released: that is a regeneration (D-197). It never follows a held one. At most three takes count per recipe and version, which is what bounds paid regeneration; a take refused with
      * `asset_conflict` on an asset that is not withdrawn does not count (D-439), keeps its number and is followed by the next one,
      * and no take number passes {@link MAX_TAKE_NUMBER}.
      */
@@ -99,9 +90,8 @@ export function productionStore(db: Kysely<Database>) {
       assetId: string,
       generation: number,
       take: number,
-      arm: WriterArm = 'minimax',
     ): Promise<CreateJobResult> {
-      const version = productionVersionOf(topic, arm);
+      const version = STORY_PRODUCTION_VERSION;
       // The table holds at most MAX_TAKE_NUMBER takes per recipe and version (a check constraint): a later one is refused here first.
       if (!Number.isInteger(take) || take < 1 || take > MAX_TAKE_NUMBER) return { kind: 'take_refused' };
       const read = async () =>
@@ -113,18 +103,16 @@ export function productionStore(db: Kysely<Database>) {
       const existing = await read();
       if (existing) return { kind: 'job', row: existing, created: false };
       if (take > 1) {
-        // A document v3 recipe may be taken again after a published take: the new Scroll is held, the served one stays.
-        const regenerates = scrollV3PlanOf(topic) !== undefined;
-        const stateOfEarlier = regenerates ? jobStateForRegeneration : jobStateForTakes;
         const earlier = (
           await sql<{
             state: string;
             outcomes: readonly { role?: string; kind?: string; code?: string }[];
-          }>`select ${stateOfEarlier} as state, run.outcomes from content.scroll_production_runs run where run.topic=${topic} and run.policy_version=${version} and run.take<${take}`.execute(
+          }>`select ${jobStateForRegeneration} as state, run.outcomes from content.scroll_production_runs run where run.topic=${topic} and run.policy_version=${version} and run.take<${take}`.execute(
             tx,
           )
         ).rows;
-        const mayFollow = (state: string) => state === 'rejected' || (regenerates && state === 'published');
+        // A recipe may be taken again after a published take: the new Scroll is held, the served one stays.
+        const mayFollow = (state: string) => state === 'rejected' || state === 'published';
         if (earlier.length !== take - 1 || !earlier.every((job) => mayFollow(job.state)))
           return { kind: 'take_refused' };
         // A take refused with `asset_conflict` on an asset that is not withdrawn does not count toward the three (D-439).
@@ -149,9 +137,8 @@ export function productionStore(db: Kysely<Database>) {
       return { kind: 'job', row: raced, created: false };
     },
     /**
-     * Makes `runId` the job's writer run. The answer check's repair is a writer run of its own (D-198);
-     * when its answer is the one stored, the job names it, so the provenance, the receipts and the
-     * ledger agree on which run wrote the Scroll. Called in the transaction that stores it.
+     * Makes `runId` the job's writer run: the run whose plan was followed, so that the provenance, the receipts and the ledger agree on which run
+     * stands for the Scroll. Called in the transaction that stores it.
      */
     async useWriterRun(tx: Transaction<Database>, id: string, runId: string): Promise<void> {
       await sql`update content.scroll_production_runs set writer_run_id=${runId} where id=${id} and state='writer'`.execute(

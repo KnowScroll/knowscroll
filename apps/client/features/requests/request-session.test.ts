@@ -380,7 +380,7 @@ describe('Ask from here (D1) in the request consumer', () => {
     h.session.submit();
   };
 
-  it('sends the question with the exact source, the stop it came from and the recording generation, and nothing else', async () => {
+  it('sends the question with the exact source, the paragraph it came from and the recording generation, and nothing else', async () => {
     const h = requestHarness();
     try {
       askFromHere(h);
@@ -459,7 +459,7 @@ describe('Ask from here (D1) in the request consumer', () => {
     }
   });
 
-  it('moves an unsent question to the stop the person is on now, and refuses a source that changed under it', async () => {
+  it('moves an unsent question to the paragraph the person is on now, and refuses a source that changed under it', async () => {
     const h = requestHarness();
     try {
       h.session.show('ask', stop);

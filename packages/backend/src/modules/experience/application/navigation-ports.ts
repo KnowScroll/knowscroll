@@ -146,7 +146,7 @@ export interface NavigationPorts extends CommandPorts {
   /** The person's top interest topics, planned units and roll-ups; read only when the policy reads lanes (v3, D-420). */
   readonly readInterestContext?: ReadInterestContext;
   readonly readExactEncounter: ReadExactEncounter;
-  /** The exact read that commits an offer, with the cover a declaring client draws (`offer-cover.v1`). */
+  /** The exact read that commits an offer, with the cover a declaring client draws (`offer-cover.v3`). */
   readonly readOfferEncounter: ReadOfferEncounter;
   /**
    * Cover outcomes (#745), routing state and never evidence. Each write is dropped unless recording is on at

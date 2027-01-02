@@ -1,22 +1,13 @@
-import {
-  parseDocument,
-  parseDocumentV2,
-  parseDocumentV3,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-} from '@knowscroll/scroll-model';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf, withTransaction } from '../../../infrastructure/postgres/personal-scope.js';
-import { readingFactsOf } from './scroll-compiler.js';
 import { notUnderReview } from './review-gate-sql.js';
 import type { AssetKind } from '../domain/provenance.js';
-import { ReadingFactsUnavailableError, type ReadingFacts } from '../domain/reading-facts.js';
-import { readingFactsOfV2 } from './reading-facts-v2.js';
-import { readingFactsOfV3 } from './reading-facts-v3.js';
+import type { ReadingFacts } from '../domain/reading-facts.js';
+import { storeParagraphMaps } from './paragraph-map-store.js';
 import { ReadingFactsSchema } from './reading-facts-schema.js';
-import type { AdmissionTx, ImportEditorialScrollPorts, LockedAsset } from '../application/ports.js';
+import type { AdmissionTx, AdmittedRevision, LockedAsset } from '../application/ports.js';
 import type { AssetForAction, OpenableAsset } from '../public.js';
 
 /**
@@ -75,7 +66,7 @@ export async function findOpenableAsset(scope: PersonalScopeTx, assetId: string)
 /**
  * Reads the stored reading facts of one Scroll revision inside the caller's personal transaction,
  * validated on read (an unknown version is not cast to the latest shape). `undefined` when the
- * revision does not exist.
+ * revision does not exist or its facts are of no shape this code knows: then nothing is counted from it.
  */
 export async function readScrollReadingFacts(
   scope: PersonalScopeTx,
@@ -85,29 +76,12 @@ export async function readScrollReadingFacts(
   const row = await transactionOf(scope)
     .selectFrom('content.asset_revisions as revision')
     .innerJoin('content.assets as asset', 'asset.id', 'revision.asset_id')
-    .select(['revision.reading_facts', 'revision.document'])
+    .select('revision.reading_facts')
     .where('revision.asset_id', '=', assetId)
     .where('revision.revision', '=', revision)
     .executeTakeFirst();
   if (row === undefined) return undefined;
-  const parsed = ReadingFactsSchema.safeParse(row.reading_facts);
-  if (parsed.success) return parsed.data;
-  // A facts-version rollout must not strand existing exposures. The immutable admitted document
-  // contains everything needed to derive the current view; operators can persist it on re-import.
-  const stored = row.document as { schemaVersion?: unknown } | null;
-  if (stored?.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) {
-    const v2 = parseDocumentV2(row.document);
-    if (v2.kind !== 'valid') throw new ReadingFactsUnavailableError();
-    return readingFactsOfV2(v2.document);
-  }
-  if (stored?.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    const v3 = parseDocumentV3(row.document);
-    if (v3.kind !== 'valid') throw new ReadingFactsUnavailableError();
-    return readingFactsOfV3(v3.document);
-  }
-  const document = parseDocument(row.document);
-  if (document.kind !== 'valid') throw new ReadingFactsUnavailableError();
-  return readingFactsOf(document.document);
+  return ReadingFactsSchema.safeParse(row.reading_facts).data;
 }
 
 /** One stored revision's consumer document, read outside any personal transaction. */
@@ -156,14 +130,19 @@ export async function inAdmissionTransaction<T>(
   }
 }
 
+/** What storing a revision of shared content needs: its transaction, the asset as it is now, and the write. */
+export interface AdmissionStore {
+  readonly inAdmission: <T>(work: (tx: AdmissionTx) => Promise<T>) => Promise<T>;
+  readonly lockAsset: (tx: AdmissionTx, assetId: string) => Promise<LockedAsset>;
+  readonly storeRevision: (tx: AdmissionTx, admitted: AdmittedRevision) => Promise<void>;
+}
+
 /**
  * The admission store's transaction and write ports over one database. Admission is shared-content
  * bookkeeping with no personal root to lock: imports of one asset serialise on a transaction-scoped
  * advisory lock instead, so two imports never both create the asset or the same revision.
  */
-export function makeAdmissionStore(
-  db: Kysely<Database>,
-): Pick<ImportEditorialScrollPorts, 'inAdmission' | 'lockAsset' | 'storeRevision' | 'refreshReadingFacts'> {
+export function makeAdmissionStore(db: Kysely<Database>): AdmissionStore {
   return {
     inAdmission: (work) => withTransaction(db, 'content.admission', (trx) => inAdmissionTransaction(trx, work)),
 
@@ -195,17 +174,6 @@ export function makeAdmissionStore(
         latestRevision: Math.max(asset.revision, latest.latest),
         documentSha256: stored?.document_sha256,
       };
-    },
-
-    async refreshReadingFacts(tx, assetId, revision, facts): Promise<boolean> {
-      const result = await admissionTransaction(tx)
-        .updateTable('content.asset_revisions')
-        .set({ reading_facts: JSON.stringify(facts) })
-        .where('asset_id', '=', assetId)
-        .where('revision', '=', revision)
-        .where(sql<boolean>`reading_facts is distinct from ${JSON.stringify(facts)}::jsonb`)
-        .executeTakeFirst();
-      return result.numUpdatedRows > 0n;
     },
 
     async storeRevision(tx, admitted): Promise<void> {
@@ -254,6 +222,12 @@ export function makeAdmissionStore(
           provenance: JSON.stringify(compiled.provenance),
         })
         .execute();
+      await storeParagraphMaps(trx, {
+        assetId: admitted.assetId,
+        revision: admitted.revision,
+        document: compiled.document,
+        provenance: compiled.provenance,
+      });
       if (admitted.held === true)
         await trx
           .insertInto('content.revision_reviews')

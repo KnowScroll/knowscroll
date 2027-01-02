@@ -8,6 +8,7 @@ import {
   type DiscoveryLanes,
 } from '../domain/discovery-lanes.js';
 import { distance, notOrdered, rotationCursor } from './discovery-sql.js';
+import { isReadable } from './readable-sql.js';
 import type { ReadDiscoveryCandidates } from '../public.js';
 import type { CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
 
@@ -39,7 +40,7 @@ const discovery = sql`join content.discovery_revisions d on d.asset_id=r.asset_i
 /** Admitted, renderable-kind candidates in the person's languages; with a met list, only the explanations not in it (the unseen band). */
 function eligibleOf(q: Query, metUnitIds: readonly string[] | undefined) {
   const unseenOnly = metUnitIds === undefined ? sql`` : sql`and r.explanation_unit_id <> all(${metUnitIds}::text[])`;
-  return sql`a.status='admitted' and ${notOrdered} and r.language=any(${q.languages}::text[]) and a.kind=any(${q.formats}::text[]) ${unseenOnly}`;
+  return sql`a.status='admitted' and ${isReadable('r.document_version')} and ${notOrdered} and r.language=any(${q.languages}::text[]) and a.kind=any(${q.formats}::text[]) ${unseenOnly}`;
 }
 
 /** The topics of the encounter the person is on, or the sibling topics: primary before supporting, then the rotation. */
@@ -183,7 +184,7 @@ export async function laneAssetIds(
     ? sql`union all
     (select r.asset_id,-1 as band,0 as priority,0 as role_rank,0::float8 as rot,'source'::text as lane
       from content.asset_revisions r join content.assets a on a.id=r.asset_id and a.revision=r.revision
-      where a.status='admitted' and ${notOrdered} and r.language=any(${q.languages}::text[]) and a.kind=any(${q.formats}::text[])
+      where a.status='admitted' and ${isReadable('r.document_version')} and ${notOrdered} and r.language=any(${q.languages}::text[]) and a.kind=any(${q.formats}::text[])
         and r.explanation_unit_id=any(${always}::text[]) limit 4)`
     : sql``;
   const unseenBand = metUnitIds === undefined ? sql`` : sql`union all ${laneRows(q, lanes, cursor, 0, metUnitIds)}`;

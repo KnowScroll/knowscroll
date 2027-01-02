@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { SHARE_PICTURE_SIZE } from '@knowscroll/backend/modules/content';
 import type { DirectConversationRef, ShareableContentProjectionSchema } from '@knowscroll/contracts';
 
 type Content = z.infer<typeof ShareableContentProjectionSchema>;
@@ -12,7 +13,12 @@ export type LandingState =
 
 export interface LandingOptions {
   readonly signedIn: boolean;
+  /** The absolute address of the picture on the page and beside the link in other apps; a Scroll made before D-533 and a Reel have none. */
+  readonly picture?: string;
 }
+
+/** The exact revision a visitor of the link gets: after a correction the current one, never the one that was shared. */
+export const servedRevision = (content: Content) => (content.status === 'available' ? content.target : content.current);
 
 const escapeMap: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -43,6 +49,8 @@ a{color:var(--accent)}
 .poster{position:relative;display:grid;place-items:center;aspect-ratio:1/1;max-height:22rem;margin:0 6px 1.75rem 0;background:var(--accent);border:2px solid var(--ink);border-radius:1.5rem;box-shadow:6px 6px 0 var(--ink)}
 .poster svg{width:46%;height:auto}
 .poster .chip{position:absolute;left:.75rem;bottom:.75rem;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:999px;padding:.1rem .6rem;font:600 .75rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;text-transform:uppercase}
+.cover{margin:0 6px 1.75rem 0;border:2px solid var(--ink);border-radius:1.5rem;box-shadow:6px 6px 0 var(--ink);overflow:hidden;background:var(--ink);color:var(--paper)}
+.cover img{display:block;width:100%;height:auto}
 h1{font-size:1.65rem;line-height:1.2;letter-spacing:-.02em;margin:.25rem 0 .75rem}
 .kicker{margin:0;color:var(--ink2);font-size:.9rem}
 .summary{color:var(--ink2);margin:0 0 1.5rem}
@@ -54,8 +62,12 @@ h1{font-size:1.65rem;line-height:1.2;letter-spacing:-.02em;margin:.25rem 0 .75re
 .note{color:var(--ink2);margin:1.5rem 0 0}
 `;
 
+/** The picture has the title drawn in it, so it is the heading of the page. Where it does not load, the title is read in its place. */
+const cover = (address: string, title: string) =>
+  `<h1 class="cover"><img src="${escape(address)}" width="${String(SHARE_PICTURE_SIZE.width)}" height="${String(SHARE_PICTURE_SIZE.height)}" alt="${escape(title)}"></h1>`;
+
 /**
- * A drawn stand-in for the poster (H02): the shared Reel or Scroll as a cobalt card with its kind. The
+ * A drawn stand-in for the poster (H02), for a Reel and for a Scroll that has no picture: a cobalt card with its kind. The
  * page never carries the media or a person's name, so the card is the same for every link of a kind.
  */
 function poster(word: string): string {
@@ -98,7 +110,10 @@ ${options.body}
 `;
 }
 
-function contentBody(content: Content, extra: { kicker?: string; actions: string; note?: string }): string {
+function contentBody(
+  content: Content,
+  extra: { kicker?: string; actions: string; note?: string; picture: string | undefined },
+): string {
   const current = content.status === 'available' ? content.metadata : content.current.metadata;
   const word = kindWord(content);
   const corrected =
@@ -106,12 +121,27 @@ function contentBody(content: Content, extra: { kicker?: string; actions: string
       ? `<p class="label">Updated</p>\n<p class="kicker">This ${word} was updated after it was shared.</p>\n`
       : '';
   const kicker = extra.kicker ?? (content.status === 'available' ? word : '');
+  const kickerLine = kicker ? `<p class="kicker">${escape(kicker)}</p>\n` : '';
+  const head =
+    extra.picture === undefined
+      ? `${poster(word)}${kickerLine}<h1>${escape(current.title)}</h1>`
+      : `${cover(extra.picture, current.title)}\n${kickerLine}`;
   return `<section lang="${escape(current.language)}">
-${corrected}${poster(word)}${kicker ? `<p class="kicker">${escape(kicker)}</p>\n` : ''}<h1>${escape(current.title)}</h1>
+${corrected}${head}
 <p class="summary">${escape(current.summary)}</p>
 </section>
 <div class="actions">${extra.actions}</div>${extra.note ? `\n<p class="note">${extra.note}</p>` : ''}`;
 }
+
+/** A messenger draws the preview at once when it knows the size, and a screen reader gets the title in place of the picture. */
+const pictureTags = (address: string, title: string): readonly string[] => [
+  `<meta property="og:image" content="${escape(address)}">`,
+  `<meta property="og:image:type" content="image/jpeg">`,
+  `<meta property="og:image:width" content="${String(SHARE_PICTURE_SIZE.width)}">`,
+  `<meta property="og:image:height" content="${String(SHARE_PICTURE_SIZE.height)}">`,
+  `<meta property="og:image:alt" content="${escape(`The cover of “${title}”`)}">`,
+  `<meta name="twitter:card" content="summary_large_image">`,
+];
 
 /**
  * The share landing as a small server-rendered page: it works without scripts and without the
@@ -150,6 +180,7 @@ export function renderLanding(state: LandingState, options: LandingOptions): str
       signedIn: options.signedIn,
       body: contentBody(state.content, {
         kicker: 'Shared in your conversation',
+        picture: options.picture,
         actions: `${primary}<a class="button" href="${conversationPath(state.conversation)}">Reply in Talk</a>`,
       }),
     });
@@ -159,12 +190,14 @@ export function renderLanding(state: LandingState, options: LandingOptions): str
     `<meta property="og:type" content="website">`,
     `<meta property="og:title" content="${escape(current.title)}">`,
     `<meta property="og:description" content="${escape(current.summary.slice(0, 200))}">`,
+    ...(options.picture === undefined ? [] : pictureTags(options.picture, current.title)),
   ].join('\n');
   return page({
     title: `${current.title} · KnowScroll`,
     meta: `${meta}\n`,
     signedIn: options.signedIn,
     body: contentBody(state.content, {
+      picture: options.picture,
       actions: options.signedIn ? primary : `${primary}<a class="button" href="/welcome">Sign in to keep it</a>`,
     }),
   });

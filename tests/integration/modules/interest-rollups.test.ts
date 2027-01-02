@@ -8,7 +8,8 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * Long-term interest storage and reads for Composer policy v3 (#674, slice 4.2, D-420): `log_weight`, the system and person
@@ -31,12 +32,9 @@ describe('interest roll-ups and the top-K read (real PostgreSQL, authored CI fix
     database = await createTestDatabase<Database>('interest_rollups');
     c = await scrollUseCases(database, { recording: true, composerPolicy: 'v3' });
     for (const topic of topics) {
-      const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-      source.assetId = randomUUID();
-      source.publication.explanationUnitId = `ci-interest-${topic.replace('.', '-')}-${randomUUID()}`;
-      const imported = await c.importScroll(source);
-      if (imported.kind !== 'imported') throw new Error(`CI authored fixture refused: ${imported.reason}`);
-      await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', imported.assetId).execute();
+      const imported = await storeStory(database.db, {
+        unit: `ci-interest-${topic.replace('.', '-')}-${randomUUID()}`,
+      });
       await database.db
         .insertInto('content.encounter_topics')
         .values({

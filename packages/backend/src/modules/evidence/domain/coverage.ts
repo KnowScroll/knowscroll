@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SCROLL_QUALIFICATION_POLICIES, SCROLL_QUALIFICATION_POLICY_V0, SHARED_CLOCK_FACTS_VERSION } from './policy.js';
+import { countsScrollReading, SCROLL_POLICY_NAMES, SCROLL_QUALIFICATION_POLICY as policy } from './policy.js';
 import { intervalsLength, intersectIntervals, mergeIntervals, type Interval } from './intervals.js';
 import {
   REEL_QUALIFICATION_POLICY_V0,
@@ -7,6 +7,12 @@ import {
   REEL_SUMMARY_VERSION,
   REEL_WATCHED_POLICY,
 } from './reel-summary.js';
+
+/** The names a stored reading or watching may carry in each clock domain. New rows carry the first of each kind. */
+export const READABLE_POLICY_NAMES = {
+  legacy: [...SCROLL_POLICY_NAMES.legacy, REEL_QUALIFICATION_POLICY_V0.version],
+  session: [...SCROLL_POLICY_NAMES.session, REEL_RECORDING_QUALIFICATION_POLICY.version],
+} as const satisfies Record<'legacy' | 'session', readonly string[]>;
 
 export const OBSERVED_COVERAGE_POLICY = 'observed-static-coverage.v1' as const;
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -64,7 +70,7 @@ export const ObservedCoverageSchema = z
         explanationUnitId: Ref,
         framing: z.literal('factual'),
         framingSha256: Hash,
-        readingFactsVersion: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+        readingFactsVersion: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
         readingFactsSha256: Hash,
         catalogueVersion: z.literal('content-concepts.v1'),
         catalogueSha256: Hash,
@@ -103,7 +109,8 @@ export const ReadingCoverageSummarySchema = z.strictObject({
   seenWeight: z.number().nonnegative(),
   totalWeight: z.number().positive(),
   dwellRatio: z.number().min(0).max(1),
-  interactions: z.array(z.strictObject({ blockId: Ref, interaction: Ref })).max(480),
+  /** Empty since no Scroll has anything to use (D-536); what older rows say here is not read. */
+  interactions: z.array(z.unknown()).max(480),
   coverageEvents: z.number().int().nonnegative(),
   dwellEvents: z.number().int().nonnegative(),
   instrumentationVersion: z.number().int().nonnegative(),
@@ -129,8 +136,7 @@ interface CoverageFacts {
   readonly reelDurationMs?: number;
   readonly totalWeight: number;
   readonly estimatedReadingMs: number;
-  readonly blocks: readonly { readonly id: string; readonly type: string }[];
-  readonly nested: readonly { readonly id: string }[];
+  readonly blocks: readonly { readonly id: string }[];
 }
 interface CoverageHeadInput {
   readonly mapping: {
@@ -144,16 +150,7 @@ interface CoverageHeadInput {
     }[];
   };
 }
-/**
- * The unit kinds a coverage locator may name, by reading-facts version: prose blocks of a v1 document,
- * read stops of a v2 document, beats of a document v3. Content's `coverageLocatorTypes` is the rule; a
- * test keeps the two equal.
- */
-export const ELIGIBLE_BY_FACTS_VERSION: Readonly<Record<number, readonly string[]>> = {
-  2: ['paragraph', 'quote', 'callout'],
-  3: ['stop'],
-  4: ['beat'],
-};
+/** The bindings of a Scroll's mapping whose every required paragraph was read. What a mapping may name was proved when it was admitted. */
 export function observedBindings(
   evidence: CoverageEvidence,
   facts: CoverageFacts,
@@ -161,12 +158,9 @@ export function observedBindings(
   hash: (value: unknown) => string,
 ) {
   const summary = ReadingCoverageSummarySchema.safeParse(evidence.summary);
-  const policy =
-    SCROLL_QUALIFICATION_POLICIES.find((known) => known.version === evidence.policyVersion) ??
-    SCROLL_QUALIFICATION_POLICY_V0;
   if (
     !summary.success ||
-    evidence.policyVersion !== policy.version ||
+    !countsScrollReading(evidence.policyVersion, facts.v) ||
     evidence.qualification !== 'qualified' ||
     evidence.q < policy.minQ ||
     evidence.coverage < policy.minCoverage ||
@@ -178,25 +172,12 @@ export function observedBindings(
     summary.data.seenBlocks.some((id) => !facts.blocks.some((b) => b.id === id)) ||
     summary.data.totalWeight !== facts.totalWeight ||
     evidence.estimatedReadingMs !== facts.estimatedReadingMs ||
-    ELIGIBLE_BY_FACTS_VERSION[facts.v] === undefined ||
-    // A document v3's beats count only on the shared clock, and nothing else is read on it (#761).
-    (facts.v === SHARED_CLOCK_FACTS_VERSION) !== (policy.clock === 'shared') ||
     facts.reelDurationMs !== undefined ||
     hash(facts) !== head.mapping.readingFactsSha256
   )
     return undefined;
   const seen = new Set(summary.data.seenBlocks);
-  return head.mapping.bindings.filter((binding) =>
-    binding.requiredBlockIds.every((id) => {
-      const block = facts.blocks.find((b) => b.id === id);
-      return (
-        seen.has(id) &&
-        block !== undefined &&
-        ELIGIBLE_BY_FACTS_VERSION[facts.v]?.includes(block.type) === true &&
-        !facts.nested.some((b) => b.id === id)
-      );
-    }),
-  );
+  return head.mapping.bindings.filter((binding) => binding.requiredBlockIds.every((id) => seen.has(id)));
 }
 
 export const ReelCoverageSummarySchema = z.strictObject({

@@ -12,11 +12,11 @@ import { NotInterestedRow } from '../feedback/feedback-parts';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { RequestPanel } from '../requests/request-panel';
 import { GrabHandle, sheetFrame } from '../requests/sheet-parts';
-import { isScrollFolio } from '../scroll/scroll-session';
 import { continuationIntent, continuationLabel, type ReadyContinuation } from './continuation-intent';
 import { EncounterOverlay } from './encounter-overlay';
 import type { EncounterEntry } from './encounter-history';
 import type { EncounterSession, EncounterState } from './encounter-session';
+import { moveFromReel } from './reel-moves';
 
 /**
  * The bottom sheet every encounter overlay shares: grab handle, title, Close, then its content.
@@ -212,10 +212,10 @@ function MoreSheet({ state, session }: { readonly state: EncounterState; readonl
           <MenuRow
             icon="arrowDown"
             label="Previous subject"
-            disabled={idle}
+            disabled={idle || !session.canBack()}
             onPress={() => {
               close();
-              session.navigate({ mode: 'vertical', direction: 'previous' });
+              moveFromReel(session, entry, 'topic-before');
             }}
           />
         ) : null}
@@ -339,11 +339,7 @@ export function EncounterSheets({
         <RequestPanel
           session={session.requests}
           onClose={() => session.setOverlay(false)}
-          ask={
-            state.entry.kind === 'scroll' && isScrollFolio(state.entry.scroll)
-              ? { scroll: state.entry.scroll }
-              : undefined
-          }
+          ask={state.entry.kind === 'scroll' ? { scroll: state.entry.scroll } : undefined}
         />
       ) : owner === 'share' ? (
         <ShareSheet state={state} session={session} />

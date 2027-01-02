@@ -161,6 +161,6 @@ export function makeBriefGaps(p: GapBriefPorts): BriefGaps {
   return async (signal) => {
     if (!p.enabled || p.growthDailyCap <= 0) return { kind: 'disabled' };
     // One pass at a time: a second one (another process, a redelivery that outlived its claim) finds the lock held and does nothing.
-    return (await p.lock.exclusively(() => pass(signal))) ?? { kind: 'busy' };
+    return (await p.lock.exclusively((held) => pass(AbortSignal.any([signal, held])))) ?? { kind: 'busy' };
   };
 }

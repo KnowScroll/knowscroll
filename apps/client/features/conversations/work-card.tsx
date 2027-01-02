@@ -68,8 +68,6 @@ export interface WorkCardProps {
   readonly card: ConversationContentProjection;
   readonly note?: string | undefined;
   readonly found?: string | undefined;
-  /** The challenge this card carries, drawn under its buttons (D-245). */
-  readonly challenge?: ReactNode;
   /** Starts a thread about it with the other person. Absent when none can be started. */
   readonly onTogether?: (() => void) | undefined;
 }
@@ -80,7 +78,7 @@ export interface WorkCardProps {
  * encounter begins; reading it together makes a thread for the same two people, and starts nothing for either of them.
  * A corrected one opens the updated version; a withdrawn one stays in the chat as a quiet note.
  */
-export function WorkCard({ card, note, found, challenge, onTogether }: WorkCardProps) {
+export function WorkCard({ card, note, found, onTogether }: WorkCardProps) {
   const router = useRouter();
   if (card.status === 'unavailable')
     return (
@@ -120,7 +118,6 @@ export function WorkCard({ card, note, found, challenge, onTogether }: WorkCardP
           />
         )}
       </View>
-      {challenge}
     </WorkPaper>
   );
 }

@@ -95,7 +95,7 @@ const DEFAULT_EFFORT = 'low';
  *   sending → `ModelNotSentError`; a timeout, reset or interrupted read after the request may have
  *   left → `ModelOutcomeUnknownError`. Error bodies are read (bounded) only for a sanitised error
  *   type; messages, headers and URLs from the provider are never kept.
- * - Streaming (D-485), only for a port configured with `stream` (the live-picture writer's): `encode` adds `stream: true`, the one deadline
+ * - Streaming (D-485), only for a port configured with `stream` (the steps that write a story): `encode` adds `stream: true`, the one deadline
  *   becomes an idle limit (reset by every byte) plus an overall ceiling, and the answer is assembled from the server-sent events
  *   (`messages/stream.ts`) into the same reply. After the request left, an idle stall, the ceiling, a cut connection or a body that ends
  *   before `message_stop` is `ModelOutcomeUnknownError`, exactly as for a timeout (never resent, D-031); an error event is a conclusive rejection.

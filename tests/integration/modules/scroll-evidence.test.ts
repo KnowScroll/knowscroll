@@ -8,21 +8,21 @@ import { SCOPE_NOTICE_CHANNEL, ScopeNoticeSchema, type ScopeNotice } from '@know
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { recordingPolicyFor } from '@knowscroll/backend/modules/identity/nest-providers';
 import { projectScrollReadingQueue } from '@knowscroll/backend/modules/evidence';
-import { coverageOf, parseDocument } from '@knowscroll/scroll-model';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { activatedAgo, coverage, dwell, event, openActive, type OpenedFixture } from '../support/observations.js';
-import { admitStarter, scrollUseCases } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 
 describe('projection and §8 qualification of a Scroll reading (real database)', () => {
   let database: TestDatabase<Database>;
   let useCases: Awaited<ReturnType<typeof scrollUseCases>>;
-  let starter: { assetId: string; revision: number };
+  let starter: StoredStory;
   let blocks: string[];
   beforeAll(async () => {
     database = await createTestDatabase<Database>('scroll_evidence');
     useCases = await scrollUseCases(database);
-    starter = await admitStarter(useCases.importScroll);
+    starter = await storeStory(database.db);
     const facts = await database.db
       .selectFrom('content.asset_revisions')
       .select('reading_facts')
@@ -75,7 +75,7 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
 
   it('retains a committed legacy qualification after toggles without replaying old work as current growth', async () => {
     const { person, exposure } = await reader();
-    await ingest(person, [event(exposure, coverage(blocks, 4000)), event(exposure, dwell([0, 68000]))]);
+    await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 92_000]))]);
     expect(await project(person, exposure)).toMatchObject({ kind: 'applied', revision: 1, qualification: 'qualified' });
     const before = await evidence(person, exposure);
     const policy = recordingPolicyFor(database.db, { lockTimeoutMs: 5000 });
@@ -105,44 +105,37 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
 
   it('qualifies a full reading: code-set weights, the versioned policy and the §8 formula', async () => {
     const { person, exposure } = await reader();
-    await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 68_000]))]);
+    await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 92_000]))]);
     const result = await project(person, exposure);
     expect(result).toMatchObject({ kind: 'applied', revision: 1, qualification: 'qualified' });
     const [row] = await evidence(person, exposure);
     expect(row).toMatchObject({
       revision: 1,
       input_watermark: 2,
-      policy_version: 'scroll-qualification.v0',
+      policy_version: 'scroll-qualification.shared.v1',
       qualification: 'qualified',
       coverage: 1,
-      active_dwell_ms: 68_000,
+      active_dwell_ms: 92_000,
       asset_id: starter.assetId,
       asset_revision: starter.revision,
       privacy_epoch: 1,
     });
-    // q = 0.5 · 1 + 0.5 · (68 s / the document's estimated reading time)
-    expect(row?.q).toBeCloseTo(0.5 + (0.5 * 68_000) / (row?.estimated_reading_ms ?? 1), 3);
+    // q = 0.5 · 1 + 0.5 · (92 s / the document's estimated reading time)
+    expect(row?.q).toBeCloseTo(0.5 + (0.5 * 92_000) / (row?.estimated_reading_ms ?? 1), 3);
     expect(row?.summary).toMatchObject({ v: 1, reasons: [], sequenceGaps: 0, coverageEvents: 1, dwellEvents: 1 });
     expect(await universeRevision(person)).toBe(1);
   });
 
-  it("weights coverage by the document's block weights, as scroll-model's coverageOf does", async () => {
+  it('weights coverage by the words of each paragraph', async () => {
     const { person, exposure } = await reader();
-    const seen = [blocks[0] ?? '', blocks[3] ?? '', blocks[6] ?? '', 'violet-eye-cones'];
-    await ingest(person, [event(exposure, coverage(seen, 3_000)), event(exposure, dwell([0, 12_000]))]);
+    const seen = ['p1', 'p4', 'p7'];
+    await ingest(person, [event(exposure, coverage(seen, 4_000)), event(exposure, dwell([0, 12_000]))]);
     await project(person, exposure);
-    const stored = await database.db
-      .selectFrom('content.asset_revisions')
-      .select('document')
-      .where('asset_id', '=', starter.assetId)
-      .executeTakeFirstOrThrow();
-    const parsed = parseDocument(stored.document);
-    if (parsed.kind !== 'valid') throw new Error('stored document invalid');
-    const expected = coverageOf(parsed.document, seen).fraction;
+    const words = new Map(starter.document.paragraphs.map((p) => [p.id, p.text.split(/\s+/u).length]));
+    const sum = (ids: Iterable<string>) => [...ids].reduce((total, id) => total + (words.get(id) ?? 0), 0);
     const [row] = await evidence(person, exposure);
-    expect(row?.coverage).toBeCloseTo(expected, 4);
-    // A nested block counted for the disclosure that owns it.
-    expect((row?.summary as { seenBlocks: string[] }).seenBlocks).toContain('violet-eye');
+    expect(row?.coverage).toBeCloseTo(sum(seen) / sum(words.keys()), 4);
+    expect((row?.summary as { seenBlocks: string[] }).seenBlocks).toEqual(seen);
     expect(row?.qualification).toBe('not_qualified');
   });
 
@@ -183,7 +176,7 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
     const enough = await reader();
     await ingest(enough.person, [
       event(enough.exposure, coverage(blocks, 4_000), { sessionId: session, deviceSequence: 1 }),
-      event(enough.exposure, dwell([0, 68_000]), { sessionId: session, deviceSequence: 3 }),
+      event(enough.exposure, dwell([0, 92_000]), { sessionId: session, deviceSequence: 3 }),
     ]);
     await project(enough.person, enough.exposure);
     expect((await evidence(enough.person, enough.exposure))[0]?.qualification).toBe('qualified');
@@ -229,25 +222,6 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
     expect(row?.active_dwell_ms).toBe(10_000);
     expect((row?.summary as { seenBlocks: string[] }).seenBlocks).toEqual([first]);
     expect(row?.qualification).toBe('not_qualified');
-  });
-
-  it('counts a deliberate interaction once per block and kind, however often it is reported', async () => {
-    const { person, exposure } = await reader();
-    const interaction = (kind: 'expanded' | 'collapsed') =>
-      event(exposure, { kind: 'scroll.block_interaction', payload: { blockId: 'violet-eye', kind, atMs: 1_000 } });
-    await ingest(person, [
-      interaction('expanded'),
-      interaction('expanded'),
-      interaction('collapsed'),
-      event(exposure, coverage([blocks[0] ?? ''], 1_000)),
-      event(exposure, dwell([0, 1_000])),
-    ]);
-    await project(person, exposure);
-    const [row] = await evidence(person, exposure);
-    expect((row?.summary as { interactions: unknown[] }).interactions).toEqual([
-      { blockId: 'violet-eye', interaction: 'collapsed' },
-      { blockId: 'violet-eye', interaction: 'expanded' },
-    ]);
   });
 
   it('is a no-op on redelivery, and a new observation makes the next revision at the new watermark', async () => {
@@ -347,7 +321,7 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
       kind: 'read',
       diagnostics: { revision: 0, observations: { count: 0 }, evidence: undefined },
     });
-    await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 68_000]))]);
+    await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 92_000]))]);
     await project(person, exposure);
     const after = await useCases.readEvidenceDiagnostics(person.authority, exposure.exposureId);
     expect(after).toMatchObject({
@@ -360,7 +334,7 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
           revision: 1,
           inputWatermark: 2,
           qualification: 'qualified',
-          policyVersion: 'scroll-qualification.v0',
+          policyVersion: 'scroll-qualification.shared.v1',
         },
       },
     });
@@ -386,7 +360,7 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
       () => undefined,
     );
     try {
-      await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 68_000]))]);
+      await ingest(person, [event(exposure, coverage(blocks, 4_000)), event(exposure, dwell([0, 92_000]))]);
       await expect
         .poll(async () => (await evidence(person, exposure)).length, { timeout: 30_000, interval: 250 })
         .toBe(1);

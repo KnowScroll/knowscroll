@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { DecompressionStream } from 'node:stream/web';
 import { TextDecoder, TextEncoder } from 'node:util';
 import { gzipSync } from 'node:zlib';

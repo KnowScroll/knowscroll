@@ -12,12 +12,12 @@ import {
   readExactEncounter,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { RECIPES, RECIPE_KEYS } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { claimsOf, resultFor, seedTwinProvenance } from '../support/cutroom-v2-twin.js';
+import { resultFor } from '../support/cutroom-v2-twin.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { makeClip, measureMp4, startFakeCutroomV2, type FakeCutroomV2 } from '../support/fake-cutroom-v2.js';
 import { seedPerson } from '../support/fixtures.js';
-import { seedDocumentV3 } from '../support/scroll-v3.js';
-import { textCapabilities } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
+import { bothFormats, scrollCapabilities } from '../support/capabilities.js';
 
 /**
  * A Reel ordered from cutroom-v2 (#912, #906), as Explore sees it: offered beside its twin Scroll as one explanation unit in two
@@ -26,14 +26,11 @@ import { textCapabilities } from '../support/scroll.js';
 const ffprobe =
   ['/usr/bin/ffprobe', '/opt/homebrew/bin/ffprobe', '/usr/local/bin/ffprobe'].find((path) => existsSync(path)) ??
   'ffprobe';
-/** The recipe of scroll-model's labelled document v3 fixture, `seasons`: its twin is stored as a real, servable Scroll. */
+/** Its twin is stored as a real, servable Scroll. */
 const recipeKey = RECIPE_KEYS.find((key) => key === 'seasons')!;
 const recipe = RECIPES[recipeKey];
 /** A client that renders both formats: the text family and Reels. */
-const capabilities = {
-  ...textCapabilities,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3', 'reel-document.v1'],
-};
+const capabilities = bothFormats;
 
 describe('a Reel made by cutroom-v2, as Explore sees it', () => {
   let database: TestDatabase<Database>;
@@ -52,12 +49,7 @@ describe('a Reel made by cutroom-v2, as Explore sees it', () => {
 
   it('is offered beside its twin Scroll as one explanation unit in two formats, each ready to switch to', async () => {
     const db = database.db;
-    await db
-      .insertInto('content.assets')
-      .values({ id: recipe.assetId, revision: 1, kind: 'scroll', status: 'admitted' })
-      .execute();
-    await seedDocumentV3(db, 'seasons-v3-ci', { assetId: recipe.assetId, revision: 1, unit: recipe.explanationUnitId });
-    await seedTwinProvenance(db, recipe.assetId, claimsOf(8));
+    await storeStory(db, { assetId: recipe.assetId, unit: recipe.explanationUnitId });
     const clipPath = join(root, 'clip.mp4');
     await makeClip(clipPath, 21);
     const clip = await measureMp4(clipPath, ffprobe);
@@ -118,7 +110,7 @@ describe('a Reel made by cutroom-v2, as Explore sees it', () => {
       readDiscoveryCandidates(scope, {
         languages: ['en'],
         formats: ['reel', 'scroll'],
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
         limit: 100,
       }),
     );

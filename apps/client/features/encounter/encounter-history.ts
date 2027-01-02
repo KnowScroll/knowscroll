@@ -1,9 +1,20 @@
 import type { AccountScope, ReelRecorder, ScrollRecorder } from '@knowscroll/client-core';
 import type { EncounterOffer, ExposureContextResponse, ReelDocument } from '@knowscroll/contracts';
-import type { ReelLocalPosition, ScrollLocalPosition } from '@knowscroll/ui';
-import type { AnyOpenedScroll } from '../scroll/scroll-session';
+import type { ReelLocalPosition } from '@knowscroll/ui';
+import type { OpenedScroll } from '../scroll/scroll-session';
+
+/** The paragraph a person was at, on this device only: never an observation or a URL field. */
+interface ScrollLocalPosition {
+  readonly assetId: string;
+  readonly revision: number;
+  readonly blockId: string;
+  /** Pixels below the top of the paragraph. */
+  readonly offsetWithinBlock: number;
+}
 
 export type PrivatePosition = { kind: 'scroll'; value: ScrollLocalPosition } | ({ kind: 'reel' } & ReelLocalPosition);
+/** What a surface says when it is asked where the person is. The cover of a Scroll is a place in it, and none to come back to later. */
+export type CapturedPlace = PrivatePosition | { readonly kind: 'cover' };
 export type EncounterEntry = {
   readonly offer: EncounterOffer;
   readonly exposureId: string;
@@ -21,12 +32,18 @@ export type EncounterEntry = {
   started: boolean;
   suspended: boolean;
   disposed: boolean;
-  /** Opened from a cover of this hand (#745): Back returns to that cover while the hand can still be opened. */
+  /** Opened from this cover of a hand, or come after it: Back returns to that cover. */
   fromCover?: { readonly handId: string; readonly index: number };
   /** Bound only while the actual renderer is mounted. Capture happens before pause/unmount. */
-  surface?: { capture(): PrivatePosition | undefined; pause(): void };
+  surface?: { capture(): CapturedPlace | undefined; pause(): void };
 } & (
-  | { kind: 'scroll'; scroll: AnyOpenedScroll; recorder: ScrollRecorder }
+  | {
+      kind: 'scroll';
+      scroll: OpenedScroll;
+      recorder: ScrollRecorder;
+      /** The person has asked for the pictures in words. A sheet that closes builds the reader again, and it stays so. */
+      textVersion?: boolean;
+    }
   | {
       kind: 'reel';
       document: ReelDocument;
@@ -42,6 +59,11 @@ const resumeKey = (assetId: string, revision: number) => `encounter.resume.${ass
 /** Private retained-entry state only; late callbacks cannot repopulate a disposed scope. */
 export function retainReelMuted(scope: Pick<AccountScope, 'active'>, entry: EncounterEntry, muted: boolean) {
   if (scope.active && !entry.disposed && entry.kind === 'reel') entry.muted = muted;
+}
+
+/** Kept with the entry only: another visit to the same Scroll starts without it. */
+export function retainTextVersion(entry: Extract<EncounterEntry, { kind: 'scroll' }>, on: boolean) {
+  entry.textVersion = on;
 }
 
 export function writeResume(
@@ -96,12 +118,16 @@ export function createEncounterHistory(
   const capture = () => {
     const entry = current();
     if (!entry || ended) return;
-    const position = entry.surface?.capture();
-    if (scope.active && position) {
-      entry.position = position;
-      onCapture?.(entry, position);
-      if (!entry.keepOrigin) writeResume(scope, entry.offer.assetId, entry.offer.assetRevision, position);
+    const place = entry.surface?.capture();
+    if (!scope.active || !place) return;
+    if (place.kind === 'cover') {
+      // It opens at its cover again. A place from earlier reading stays on the device: seeing the cover is not reading.
+      entry.position = undefined;
+      return;
     }
+    entry.position = place;
+    onCapture?.(entry, place);
+    if (!entry.keepOrigin) writeResume(scope, entry.offer.assetId, entry.offer.assetRevision, place);
   };
   const park = () => {
     const entry = current();

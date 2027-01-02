@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope, FeedbackTarget, VisitSession, VisitState } from '@knowscroll/client-core';
 import { space, spacing } from '@knowscroll/design-tokens';
@@ -9,6 +8,7 @@ import { Button, printedSurface, Skeleton, Text, useDisplay } from '@knowscroll/
 import { useAccountScope } from '../../providers/account-scope';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
+import { useStatusIcons } from '../shell/status-icons';
 import { createCrossingDirector, handedOver } from '../universe/crossing/crossing-director';
 import { crossingSeconds } from '../universe/crossing/crossing-frame';
 import { requestHomeFall } from '../universe/crossing/home-fall';
@@ -196,9 +196,9 @@ function Visit({
   const mapState = useSyncExternalStore(map.subscribe, map.getState, map.getState);
   const [foreground, setForeground] = useState(false);
   const [reporting, setReporting] = useState<FeedbackTarget>();
+  useStatusIcons('light');
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('light');
       const active = (value: boolean) => {
         map.setForeground(value);
         visit.setForeground(value);

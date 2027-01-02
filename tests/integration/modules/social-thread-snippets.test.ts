@@ -1,19 +1,13 @@
 /** Snippets, episodes and erasure of content threads over real PostgreSQL. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  buildBlockStateSnapshot,
-  defaultBlockState,
-  findBlock,
-  projectText,
-  quoteHash,
-  type ScrollDocument,
-} from '@knowscroll/scroll-model';
+import { momentAnchorOf, quoteHash, type Scroll } from '@knowscroll/scroll-model';
 import { DELETED_ACCOUNT_LABEL, type ContentThreadRef, type SnippetAnchor } from '@knowscroll/contracts';
 import { eraseCurrentAccount, personalStores } from '@knowscroll/backend/erasure-registry';
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { storyEvidence } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   befriend,
@@ -24,16 +18,8 @@ import {
   withdraw,
   type Friend,
 } from '../support/talk.js';
-import {
-  activateFor,
-  addReelRevision,
-  addScrollRevision,
-  declareSeries,
-  seedReel,
-  seedScroll,
-  type SeededAsset,
-  type SeededScroll,
-} from '../support/thread-fixtures.js';
+import { activateFor, addReelRevision, declareSeries, seedReel, type SeededAsset } from '../support/thread-fixtures.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 
 const version = 'content-thread.v1' as const;
 const socialErasure = personalStores.find((declaration) => declaration.module === 'social')!;
@@ -43,10 +29,10 @@ function unwrap<T>(result: { kind: 'ok'; value: T } | { kind: 'refused'; code: s
   return result.value;
 }
 
-const blockOf = (document: ScrollDocument, id: string) => {
-  const found = findBlock(document, id);
-  if (found === null) throw new Error(`CI fixture has no block ${id}`);
-  return found.block;
+/** One paragraph of a Scroll as a shared passage: the whole of it, with a hash of its words and never the words. */
+const passageOf = (document: Scroll, id = 'p4') => {
+  const quote = document.paragraphs.find((paragraph) => paragraph.id === id)!.text;
+  return { quote, anchor: momentAnchorOf({ stopId: id, quote }) };
 };
 
 describe('thread snippets and episodes (real PostgreSQL)', () => {
@@ -92,8 +78,8 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
     readonly aRef: ContentThreadRef;
     readonly bRef: ContentThreadRef;
     readonly reel: SeededAsset;
-    readonly attention: SeededScroll;
-    readonly weight: SeededScroll;
+    readonly attention: StoredStory;
+    readonly weight: StoredStory;
   }
 
   /** Asha and Ravi in a thread on a three-part series: a Reel, then two Scrolls. */
@@ -102,8 +88,8 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
     const b = await seedFriend(database.db, cases.friends);
     await befriend(cases.friends, a, b);
     const reel = await seedReel(database.db, { durationMs: 30_000, title: 'The edge' });
-    const attention = await seedScroll(database.db, 'attention-slowly');
-    const weight = await seedScroll(database.db, 'weight-other-worlds');
+    const attention = await storeStory(database.db);
+    const weight = await storeStory(database.db);
     await declareSeries(database.db, `ci-series-${randomUUID()}`, [reel, attention, weight]);
     const created = unwrap(
       await threads().create(a.authority, {
@@ -156,7 +142,7 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
       expect((await ready(b, bRef)).episodes.map((episode) => episode.visited)).toEqual([false, false, false]);
 
       // A corrected unit says so, a withdrawn one says so, and nothing is substituted.
-      await addScrollRevision(database.db, attention.assetId, 2, attention.document);
+      await storeStory(database.db, { replaces: attention });
       await withdraw(database.db, weight.assetId);
       expect((await ready(a, aRef)).episodes.map((episode) => [episode.part, episode.state])).toEqual([
         [1, 'ready'],
@@ -169,7 +155,7 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
       const a = await seedFriend(database.db, cases.friends);
       const b = await seedFriend(database.db, cases.friends);
       await befriend(cases.friends, a, b);
-      const scroll = await seedScroll(database.db, 'weight-other-worlds');
+      const scroll = await storeStory(database.db);
       const created = unwrap(
         await threads().create(a.authority, {
           version,
@@ -244,189 +230,40 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
   });
 
   describe('a Scroll passage', () => {
-    function passageOf(document: ScrollDocument, id = 'crowd-p1') {
-      const text = projectText(blockOf(document, id))!;
-      const start = 'Read this: '.length;
-      const end = text.indexOf('tired.') + 'tired.'.length;
-      return { text, start, end, quote: text.slice(start, end) };
-    }
-
     it('is validated against the exact text and shows its quote', async () => {
       const { a, b, aRef, bRef, attention } = await seriesThread();
-      const { start, end, quote } = passageOf(attention.document);
-      const anchor: SnippetAnchor = {
-        kind: 'scroll_passage',
-        blockId: 'crowd-p1',
-        start,
-        end,
-        quoteHash: quoteHash(quote),
-      };
+      const { anchor, quote } = passageOf(attention.document);
       unwrap(await sendSnippet(a, aRef, exact(attention), anchor));
       const message = (await ready(b, bRef)).messages[0];
       expect(message).toMatchObject({
-        body: { snippet: { kind: 'scroll_passage', blockId: 'crowd-p1', quote, content: { status: 'available' } } },
+        body: { snippet: { kind: 'scroll_passage', blockId: 'p4', quote, content: { status: 'available' } } },
       });
     });
 
-    it('refuses a quote that does not match, a bad range, and a block that is not text', async () => {
+    it('refuses a quote that does not match, a bad range, and a part that is not a paragraph', async () => {
       const { a, aRef, attention } = await seriesThread();
-      const { start, end, quote } = passageOf(attention.document);
-      const passage = (patch: Partial<Extract<SnippetAnchor, { kind: 'scroll_passage' }>>): SnippetAnchor => ({
-        kind: 'scroll_passage',
-        blockId: 'crowd-p1',
-        start,
-        end,
-        quoteHash: quoteHash(quote),
-        ...patch,
-      });
+      const { anchor } = passageOf(attention.document);
+      const { end } = anchor;
+      const passage = (patch: Partial<typeof anchor>): SnippetAnchor => ({ ...anchor, ...patch });
       const invalid = refused('invalid_input');
       expect(await sendSnippet(a, aRef, exact(attention), passage({ quoteHash: quoteHash('something else') }))).toEqual(
         invalid,
       );
       expect(await sendSnippet(a, aRef, exact(attention), passage({ end: 100_000 }))).toEqual(invalid);
-      expect(await sendSnippet(a, aRef, exact(attention), passage({ start: end, end: start }))).toEqual(invalid);
-      expect(await sendSnippet(a, aRef, exact(attention), passage({ blockId: 'no-such-block' }))).toEqual(invalid);
-      expect(await sendSnippet(a, aRef, exact(attention), passage({ blockId: 'it-diagram' }))).toEqual(invalid);
+      expect(await sendSnippet(a, aRef, exact(attention), passage({ start: end, end: 0 }))).toEqual(invalid);
+      expect(await sendSnippet(a, aRef, exact(attention), passage({ blockId: 'no-such' }))).toEqual(invalid);
+      expect(await sendSnippet(a, aRef, exact(attention), passage({ blockId: 'stage-1' }))).toEqual(invalid);
       expect((await ready(a, aRef)).latestMessageSequence).toBe(0);
     });
 
     it('stops showing its quote when the content is withdrawn, while the card stays', async () => {
       const { a, b, aRef, bRef, attention } = await seriesThread();
-      const { start, end, quote } = passageOf(attention.document);
-      unwrap(
-        await sendSnippet(a, aRef, exact(attention), {
-          kind: 'scroll_passage',
-          blockId: 'crowd-p1',
-          start,
-          end,
-          quoteHash: quoteHash(quote),
-        }),
-      );
+      const { anchor, quote } = passageOf(attention.document);
+      unwrap(await sendSnippet(a, aRef, exact(attention), anchor));
       await withdraw(database.db, attention.assetId);
       const card = (await ready(b, bRef)).messages[0];
       expect(card).toMatchObject({ body: { snippet: { kind: 'scroll_passage', content: { status: 'unavailable' } } } });
       expect(JSON.stringify(card)).not.toContain(quote);
-    });
-  });
-
-  describe('a block and its settings', () => {
-    const block = (document: ScrollDocument, id: string) => blockOf(document, id);
-
-    it('shares the block alone, with settings, or with the sender’s own values only when confirmed', async () => {
-      const { a, b, aRef, bRef, attention, weight } = await seriesThread();
-      const sim = block(attention.document, 'length-sim');
-      const base = {
-        kind: 'scroll_block' as const,
-        blockId: 'length-sim',
-        blockType: sim.type,
-        blockVersion: sim.version,
-      };
-
-      // No settings: the card says they are not included.
-      unwrap(await sendSnippet(a, aRef, exact(attention), base));
-      // Settings of a block with no personal values travel as set.
-      const snapshot = buildBlockStateSnapshot(sim, { type: 'simulation', params: { len: 4096 } });
-      if (snapshot.kind !== 'snapshot') throw new Error('CI snapshot');
-      unwrap(await sendSnippet(a, aRef, exact(attention), { ...base, settings: { snapshot: snapshot.snapshot } }));
-      // The diagram state travels the same way.
-      const diagram = block(attention.document, 'it-diagram');
-      const frame = defaultBlockState(diagram);
-      if (!frame) throw new Error('CI diagram has no state');
-      const diagramSnapshot = buildBlockStateSnapshot(diagram, frame);
-      if (diagramSnapshot.kind !== 'snapshot') throw new Error('CI diagram snapshot');
-      unwrap(
-        await sendSnippet(a, aRef, exact(attention), {
-          kind: 'scroll_block',
-          blockId: 'it-diagram',
-          blockType: diagram.type,
-          blockVersion: diagram.version,
-          settings: { snapshot: diagramSnapshot.snapshot },
-        }),
-      );
-      const cards = (await ready(b, bRef)).messages.map((message) =>
-        message.status === 'available' && message.body.kind === 'snippet' ? message.body.snippet : undefined,
-      );
-      expect(cards[0]).toMatchObject({ kind: 'scroll_block', blockType: 'simulation', settings: { included: false } });
-      expect(cards[1]).toMatchObject({ settings: { included: true, personalIncluded: false } });
-      expect(JSON.stringify(cards[1])).toContain('4,096');
-      expect(cards[2]).toMatchObject({ blockType: 'diagram', settings: { included: true } });
-      expect(cards[0]).toMatchObject({ label: 'Sentence length and the work of attention' });
-
-      // A value the sender entered themselves is left out unless they include it and confirm.
-      const personal = block(weight.document, 'weight-sim');
-      const personalBase = {
-        kind: 'scroll_block' as const,
-        blockId: 'weight-sim',
-        blockType: personal.type,
-        blockVersion: personal.version,
-      };
-      const withValue = buildBlockStateSnapshot(
-        personal,
-        { type: 'simulation', params: { weightKg: 75 } },
-        { includePersonal: true },
-      );
-      const withoutValue = buildBlockStateSnapshot(personal, { type: 'simulation', params: { weightKg: 75 } });
-      if (withValue.kind !== 'snapshot' || withoutValue.kind !== 'snapshot') throw new Error('CI snapshots');
-      expect(withoutValue.snapshot).toEqual({ state: { type: 'simulation', params: {} }, personalIncluded: false });
-      expect(
-        await sendSnippet(a, aRef, exact(weight), { ...personalBase, settings: { snapshot: withValue.snapshot } }),
-      ).toEqual(refused('invalid_input'));
-      expect(
-        await sendSnippet(a, aRef, exact(weight), {
-          ...personalBase,
-          settings: { snapshot: withValue.snapshot, confirmPersonal: false },
-        }),
-      ).toEqual(refused('invalid_input'));
-      unwrap(
-        await sendSnippet(a, aRef, exact(weight), {
-          ...personalBase,
-          settings: { snapshot: withoutValue.snapshot },
-        }),
-      );
-      unwrap(
-        await sendSnippet(a, aRef, exact(weight), {
-          ...personalBase,
-          settings: { snapshot: withValue.snapshot, confirmPersonal: true },
-        }),
-      );
-      const last = (await ready(b, bRef)).messages.at(-1);
-      expect(last).toMatchObject({
-        body: { snippet: { settings: { included: true, personalIncluded: true } } },
-      });
-      // The snapshot that left the value out says so, and the value is not on the wire.
-      const second = (await ready(b, bRef)).messages.at(-2);
-      expect(second).toMatchObject({ body: { snippet: { settings: { included: true, personalIncluded: false } } } });
-    });
-
-    it('refuses settings that do not fit the block', async () => {
-      const { a, aRef, attention } = await seriesThread();
-      const sim = block(attention.document, 'length-sim');
-      const base = {
-        kind: 'scroll_block' as const,
-        blockId: 'length-sim',
-        blockType: sim.type,
-        blockVersion: sim.version,
-      };
-      const invalid = refused('invalid_input');
-      const bad = (params: Record<string, number>) => ({
-        snapshot: { state: { type: 'simulation' as const, params }, personalIncluded: false },
-      });
-      expect(await sendSnippet(a, aRef, exact(attention), { ...base, settings: bad({ len: 4097 }) })).toEqual(invalid);
-      expect(await sendSnippet(a, aRef, exact(attention), { ...base, settings: bad({ unknown: 1 }) })).toEqual(invalid);
-      expect(await sendSnippet(a, aRef, exact(attention), { ...base, blockType: 'diagram' })).toEqual(invalid);
-      expect(await sendSnippet(a, aRef, exact(attention), { ...base, blockVersion: 9 })).toEqual(invalid);
-      // A block with no state cannot carry settings.
-      const paragraph = block(attention.document, 'crowd-p1');
-      expect(
-        await sendSnippet(a, aRef, exact(attention), {
-          kind: 'scroll_block',
-          blockId: 'crowd-p1',
-          blockType: paragraph.type,
-          blockVersion: paragraph.version,
-          settings: bad({}),
-        }),
-      ).toEqual(invalid);
-      expect((await ready(a, aRef)).latestMessageSequence).toBe(0);
     });
   });
 
@@ -437,16 +274,8 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
       const moment = unwrap(
         await sendSnippet(a, aRef, exact(reel), { kind: 'reel_range', startMs: 5_000, endMs: 12_000 }),
       );
-      const text = projectText(blockOf(attention.document, 'crowd-p1'))!;
-      const passage = unwrap(
-        await sendSnippet(a, aRef, exact(attention), {
-          kind: 'scroll_passage',
-          blockId: 'crowd-p1',
-          start: 0,
-          end: 9,
-          quoteHash: quoteHash(text.slice(0, 9)),
-        }),
-      );
+      const { anchor, quote } = passageOf(attention.document);
+      const passage = unwrap(await sendSnippet(a, aRef, exact(attention), anchor));
       expect(unwrap(await open(b, bRef, moment.messageId))).toMatchObject({
         status: 'ready',
         content: { kind: 'reel', assetId: reel.assetId, assetRevision: 1, title: 'The edge' },
@@ -457,7 +286,7 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
       expect(unwrap(await open(b, bRef, passage.messageId))).toMatchObject({
         status: 'ready',
         content: { kind: 'scroll', assetId: attention.assetId },
-        anchor: { kind: 'scroll_passage', blockId: 'crowd-p1', start: 0, end: 9, quote: text.slice(0, 9) },
+        anchor: { kind: 'scroll_passage', blockId: 'p4', start: 0, end: quote.length, quote },
       });
       expect(await consumptionRows(database.db)).toBe(before);
     });
@@ -499,64 +328,39 @@ describe('thread snippets and episodes (real PostgreSQL)', () => {
       });
     });
 
-    it('follows a corrected Scroll only through the explicit mapping, and says when it did', async () => {
+    it('follows a corrected Scroll only through the kept map of its paragraphs, and says when it did', async () => {
       const { a, b, aRef, bRef, attention } = await seriesThread();
-      const paragraph = blockOf(attention.document, 'crowd-p1');
-      const text = projectText(paragraph)!;
-      const end = text.indexOf('tired.') + 'tired.'.length;
-      const start = 'Read this: '.length;
-      const quote = text.slice(start, end);
-      const anchor = unwrap(
-        await sendSnippet(a, aRef, exact(attention), {
-          kind: 'scroll_passage',
-          blockId: 'crowd-p1',
-          start,
-          end,
-          quoteHash: quoteHash(quote),
-        }),
-      );
-      const edit = (change: (sections: ScrollDocument['sections']) => void) => {
-        const sections = structuredClone(attention.document.sections);
-        change(sections);
-        return sections;
-      };
-      const spansOf = (sections: ScrollDocument['sections']) => {
-        const target = sections.flatMap((section) => section.blocks).find((candidate) => candidate.id === 'crowd-p1');
-        if (target?.type !== 'paragraph') throw new Error('CI paragraph');
-        return target.data.spans;
-      };
+      const { anchor, quote } = passageOf(attention.document);
+      const sent = unwrap(await sendSnippet(a, aRef, exact(attention), anchor));
+      const told = (text: string) =>
+        attention.document.paragraphs.map((paragraph) =>
+          paragraph.id === 'p4' ? { kind: 'told' as const, id: 'p4', text, strong: [] } : paragraph,
+        );
 
-      // Revision 2 leaves the block as it was: the anchor holds, on the new revision.
-      await addScrollRevision(database.db, attention.assetId, 2, attention.document);
-      expect(unwrap(await open(b, bRef, anchor.messageId))).toMatchObject({
+      // Revision 2 leaves the paragraph as it was: the anchor holds, on the new revision.
+      const second = await storeStory(database.db, { replaces: attention });
+      expect(unwrap(await open(b, bRef, sent.messageId))).toMatchObject({
         status: 'ready',
         content: { assetRevision: 2 },
-        anchor: { kind: 'scroll_passage', start, end },
+        anchor: { kind: 'scroll_passage', start: 0, end: quote.length },
         mapped: false,
       });
-      // Revision 3 adds a sentence after the quote: the quote is found again, and the card says it moved.
-      await addScrollRevision(
-        database.db,
-        attention.assetId,
-        3,
-        attention.document,
-        edit((sections) => spansOf(sections).push({ text: ' It then walked on.' })),
-      );
-      expect(unwrap(await open(b, bRef, anchor.messageId))).toMatchObject({
+      // Revision 3 tells the same from the same passage and adds a sentence: the paragraph is found again, and the card says it moved.
+      const longer = `${quote} It then walked on.`;
+      const third = await storeStory(database.db, {
+        replaces: second,
+        parts: { paragraphs: told(longer) },
+        evidence: storyEvidence(attention.document.paragraphs),
+      });
+      expect(unwrap(await open(b, bRef, sent.messageId))).toMatchObject({
         status: 'ready',
         content: { assetRevision: 3 },
-        anchor: { kind: 'scroll_passage', start, end },
+        anchor: { kind: 'scroll_passage', blockId: 'p4', start: 0, end: longer.length },
         mapped: true,
       });
-      // Revision 4 rewrites the paragraph: the moment is gone, and the card offers the current Scroll.
-      await addScrollRevision(
-        database.db,
-        attention.assetId,
-        4,
-        attention.document,
-        edit((sections) => spansOf(sections).splice(0, spansOf(sections).length, { text: 'Rewritten from scratch.' })),
-      );
-      expect(unwrap(await open(b, bRef, anchor.messageId))).toMatchObject({
+      // Revision 4 tells something else there: the moment is gone, and the card offers the current Scroll.
+      await storeStory(database.db, { replaces: third, parts: { paragraphs: told('Rewritten from scratch.') } });
+      expect(unwrap(await open(b, bRef, sent.messageId))).toMatchObject({
         status: 'changed',
         current: { kind: 'scroll', assetId: attention.assetId, assetRevision: 4 },
       });

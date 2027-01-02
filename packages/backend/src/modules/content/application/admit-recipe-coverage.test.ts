@@ -25,11 +25,11 @@ function targetOf(blockCount: number): CoverageTarget {
     explanationUnitId: recipe.explanationUnitId,
     framing: 'factual',
     framingSha256: digest('framing'),
-    readingFactsVersion: 2,
+    readingFactsVersion: 5,
     readingFactsSha256: digest('facts'),
     blocks: Array.from({ length: blockCount }, (_, index) => ({
       id: `block-${String(index)}`,
-      type: 'paragraph',
+      type: 'story-paragraph',
       nested: false,
       truthSupported: true,
     })),

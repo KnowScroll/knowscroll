@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  canonicalSha256,
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-} from '@knowscroll/scroll-model';
+import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { seedSnapshot } from './catalogue/seed.js';
 import { LIBRARY_SYSTEMS } from './library/index.js';
 import {
@@ -17,7 +12,6 @@ import {
   categoriesOfTopic,
   decideAutoRelease,
   isCatalogueTopic,
-  proseOf,
   raiseRisk,
   releasesLeftToday,
   type AutoReleaseFacts,
@@ -38,15 +32,13 @@ const ORDINARY_TEXT = 'Orrin leans in its orbit, so a beam from its star strikes
 /** Facts of a Scroll the policy releases; each test spoils one. */
 const releasable: AutoReleaseFacts = {
   assetStatus: 'held',
-  documentVersion: SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  servedDocumentVersion: null,
   topicId: 'earth.seasons',
   topicApproved: true,
   risk: { riskClass: 'ordinary', categories: [], reasons: [] },
   documentReadable: true,
   coverageMapped: true,
-  answerCheck: 'passed',
-  supportCheck: { kind: 'checked', verdict: 'passed' },
+  factsChecked: true,
+  picturesRight: true,
 };
 
 describe('the name of a policy decision', () => {
@@ -175,7 +167,7 @@ describe('the words of a Scroll', () => {
 });
 
 describe('whether the policy may release a Scroll', () => {
-  it('releases a new Scroll in an approved topic that is ordinary, readable, mapped, answer-checked and supported', () => {
+  it('releases a new Scroll in an approved topic that is ordinary, readable, mapped and checked against its sources', () => {
     expect(decideAutoRelease(releasable)).toEqual({ kind: 'release' });
   });
 
@@ -187,14 +179,8 @@ describe('whether the policy may release a Scroll', () => {
     ['topic_not_approved', { topicApproved: false }],
     ['unreadable', { documentReadable: false }],
     ['unmapped', { coverageMapped: false }],
-    ['answer_check_not_passed', { answerCheck: 'repaired' }],
-    ['answer_check_not_passed', { answerCheck: 'unchecked' }],
-    ['answer_check_not_passed', { answerCheck: 'flagged' }],
-    ['answer_check_not_passed', { answerCheck: 'none' }],
-    ['no_support_check', { supportCheck: { kind: 'none' } }],
-    ['stale_support_check', { supportCheck: { kind: 'stale' } }],
-    ['support_unchecked', { supportCheck: { kind: 'unchecked' } }],
-    ['support_flagged', { supportCheck: { kind: 'checked', verdict: 'flagged' } }],
+    ['facts_not_checked', { factsChecked: false }],
+    ['pictures_in_doubt', { picturesRight: false }],
   ];
 
   it.each(holds)('holds with %s', (reason, spoil) => {
@@ -218,105 +204,10 @@ describe('whether the policy may release a Scroll', () => {
   });
 });
 
-describe('a document v3 that replaces a served Scroll (D-435, decisions 6 and 9 on #771)', () => {
-  const v3: Partial<AutoReleaseFacts> = { assetStatus: 'admitted', documentVersion: SCROLL_DOCUMENT_V3_SCHEMA_VERSION };
-  const over = (served: string): AutoReleaseFacts => ({ ...releasable, ...v3, servedDocumentVersion: served });
-
-  it.each([SCROLL_DOCUMENT_SCHEMA_VERSION, SCROLL_DOCUMENT_V2_SCHEMA_VERSION])(
-    'is released over a served %s when every other check passes',
-    (served) => {
-      expect(decideAutoRelease(over(served))).toEqual({ kind: 'release' });
-    },
-  );
-
-  it.each([SCROLL_DOCUMENT_SCHEMA_VERSION, SCROLL_DOCUMENT_V2_SCHEMA_VERSION])(
-    'is still held by every other rule over a served %s, in the same order',
-    (served) => {
-      const sensitive = { riskClass: 'sensitive', categories: ['law'], reasons: ['keyword'] } as const;
-      const others: readonly (readonly [string, Partial<AutoReleaseFacts>])[] = [
-        ['no_topic', { topicId: null }],
-        ['sensitive', { risk: sensitive }],
-        ['topic_not_approved', { topicApproved: false }],
-        ['unreadable', { documentReadable: false }],
-        ['unmapped', { coverageMapped: false }],
-        ['answer_check_not_passed', { answerCheck: 'repaired' }],
-        ['no_support_check', { supportCheck: { kind: 'none' } }],
-        ['stale_support_check', { supportCheck: { kind: 'stale' } }],
-        ['support_unchecked', { supportCheck: { kind: 'unchecked' } }],
-        ['support_flagged', { supportCheck: { kind: 'checked', verdict: 'flagged' } }],
-      ];
-      for (const [reason, spoil] of others)
-        expect(decideAutoRelease({ ...over(served), ...spoil })).toEqual({ kind: 'hold', reason });
-      expect(decideAutoRelease({ ...over(served), risk: sensitive, topicApproved: false })).toEqual({
-        kind: 'hold',
-        reason: 'sensitive',
-      });
-    },
-  );
-
-  it('is held replaces_served over a served document v3: no decision covers releasing one again without a person', () => {
-    expect(decideAutoRelease(over(SCROLL_DOCUMENT_V3_SCHEMA_VERSION))).toEqual({
-      kind: 'hold',
-      reason: 'replaces_served',
-    });
-  });
-
-  it('is held replaces_served when the served revision is not known, and over a withdrawn asset', () => {
-    expect(decideAutoRelease({ ...over(SCROLL_DOCUMENT_V2_SCHEMA_VERSION), servedDocumentVersion: null })).toEqual({
-      kind: 'hold',
-      reason: 'replaces_served',
-    });
-    expect(decideAutoRelease({ ...over(SCROLL_DOCUMENT_V2_SCHEMA_VERSION), assetStatus: 'withdrawn' })).toEqual({
-      kind: 'hold',
-      reason: 'replaces_served',
-    });
-  });
-
-  it('does not extend to a document v2: a v2 over a served v2 (or a served v1) is held replaces_served as before', () => {
-    for (const served of [SCROLL_DOCUMENT_V2_SCHEMA_VERSION, SCROLL_DOCUMENT_SCHEMA_VERSION])
-      expect(
-        decideAutoRelease({
-          ...releasable,
-          assetStatus: 'admitted',
-          documentVersion: SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-          servedDocumentVersion: served,
-        }),
-      ).toEqual({ kind: 'hold', reason: 'replaces_served' });
-  });
-});
-
-describe('the words of a document', () => {
-  it('are every string of its fields, joined by line breaks, except the identity, version, measure and integrity values', () => {
-    const document = {
-      schemaVersion: 'scroll-document.v2',
-      assetId: '00000000-2024-4000-8000-000000000000',
-      title: 'A title',
-      stops: [{ id: 's1', blocks: [{ type: 'line', text: 'A line.' }], options: ['One', 'Two'], answer: 1 }],
-      measures: { version: 'm.v2', stops: [{ stopId: 's1' }] },
-      integrity: { sha256: 'a'.repeat(64) },
-    };
-    expect(proseOf(document)).toBe('A title\nline\nA line.\nOne\nTwo');
-  });
-
-  it('keep a line however it begins, and find nothing in a value that is not a string or an object', () => {
-    expect(proseOf({ line: 'Answer check: legal?' })).toBe('Answer check: legal?');
-    expect(proseOf(null)).toBe('');
-    expect(proseOf(42)).toBe('');
-    expect(proseOf([])).toBe('');
-  });
-});
-
 describe('the holds that cannot change', () => {
   it('are holds the policy can give, and never one that a later approval or check could clear', () => {
     for (const hold of PERMANENT_HOLDS) expect(AUTO_RELEASE_HOLDS).toContain(hold);
-    for (const hold of [
-      'topic_not_approved',
-      'no_support_check',
-      'stale_support_check',
-      'support_unchecked',
-      'unmapped',
-      'replaces_served',
-    ] as const)
+    for (const hold of ['topic_not_approved', 'unmapped', 'replaces_served'] as const)
       expect(PERMANENT_HOLDS).not.toContain(hold);
   });
 });

@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import type { AccountScope } from '@knowscroll/client-core';
-import { useAccountScope } from './account-scope';
 
 const noSubscription = () => () => undefined;
 const noPolicy = () => undefined;
@@ -27,10 +26,4 @@ export function useRecordingPausedIn(scope: AccountScope | undefined): boolean {
 /** Whether recording is known to be on, for a sentence that is only true then. */
 export function useRecordingOnIn(scope: AccountScope | undefined): boolean {
   return useRecordingIn(scope) === true;
-}
-
-/** As `useRecordingPausedIn`, for a screen that is inside the account provider. */
-export function useRecordingPaused(): boolean {
-  const { state } = useAccountScope();
-  return useRecordingPausedIn(state.status === 'signed_in' ? state.scope : undefined);
 }

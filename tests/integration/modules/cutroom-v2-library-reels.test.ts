@@ -17,6 +17,7 @@ import {
   type FakeCutroomV2,
   type FakeMp4,
 } from '../support/fake-cutroom-v2.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * A Reel for every library Scroll (#1063, D-517): the worker's library ordering picks the oldest admitted factual Scroll that has no Reel,
@@ -128,6 +129,14 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
     expect(posted()).toBe(2);
   });
 
+  it('orders one for a story too, from the claims its paragraphs rest on', async () => {
+    const recipe = RECIPES[keys[0]!];
+    await storeStory(db(), { assetId: recipe.assetId, unit: recipe.explanationUnitId, topicId: recipe.topicId });
+    expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'ordered', recipeKey: keys[0] });
+    expect(await publishNewest()).toMatchObject({ kind: 'followed', outcome: { kind: 'published' } });
+    expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'none' });
+  });
+
   it('skips a Scroll that has a Reel, an old Cutroom one as well, and orders the next', async () => {
     const [held, second, third] = await twins(3);
     await insertCutroomV2Reel(
@@ -171,14 +180,14 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
     expect(await ledger().latestOfRecipe(thinKey)).toBeUndefined();
   });
 
-  it('leaves out a Scroll that is withdrawn, held at the review gate, or not a factual document', async () => {
+  it('leaves out a Scroll that is withdrawn, held at the review gate, or in a format of the past', async () => {
     const [withdrawn, held, other, whole] = await twins(4);
     await sql`update content.assets set status = 'withdrawn' where id = ${withdrawn!.recipe.assetId}::uuid`.execute(
       db(),
     );
     await sql`insert into content.revision_reviews (asset_id, revision, state)
       values (${held!.recipe.assetId}::uuid, 1, 'held')`.execute(db());
-    await sql`update content.asset_revisions set document = jsonb_set(document, '{framing,kind}', '"story"')
+    await sql`update content.asset_revisions set document_version = 'scroll-document.v3'
       where asset_id = ${other!.recipe.assetId}::uuid`.execute(db());
     expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'ordered', recipeKey: whole!.key });
     await publishNewest();

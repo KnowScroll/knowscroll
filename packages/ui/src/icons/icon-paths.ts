@@ -70,8 +70,6 @@ export const iconShapes = {
   volumeOff: [path('M4 9.5v5h4l5 4v-13l-5 4z'), path('M17 9.5l4.5 5M21.5 9.5l-4.5 5')],
   reel: [path('M7 4l13 8-13 8z', true)],
   scroll: [path('M5 6h14M5 12h14M5 18h9')],
-  // The call before a part of a thread: a target.
-  callIt: [circle(12, 12, 8.5), circle(12, 12, 4), circle(12, 12, 1, true)],
   // To read the next part of a thread.
   book: [path('M3.5 5.5c3-1 6-1 8.5 1v13c-2.5-2-5.5-2-8.5-1z'), path('M20.5 5.5c-3-1-6-1-8.5 1v13c2.5-2 5.5-2 8.5-1z')],
   // Status.
@@ -109,11 +107,9 @@ export const iconShapes = {
   // Talk v-3: asking somebody else in, and who can read what.
   personAdd: [circle(9.5, 8, 3.5), path('M2.5 20c.9-3.5 3.6-5.5 7-5.5s6.1 2 7 5.5'), path('M19 8.5v6M16 11.5h6')],
   eye: [path('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'), circle(12, 12, 3)],
-  // The play layer's spark (the V3 Scrolls dock and reveal); the v2.1 export has no star.
+  // The v2.1 export has no star.
   star: [path('M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3-5.6-3.1-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z', true)],
-  // The V3 Ask pill's four-point sparkle (G1, P3): the dock's Ask about this.
-  sparkle: [path('M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z', true)],
-  // Scroll blocks (E03 Copy): from the export's copy icon.
+  // From the export's copy icon.
   copy: [{ kind: 'rect', x: 8, y: 8, width: 12, height: 12, rx: 2 }, path('M16 8V4H4v12h4')],
   // Talk (T3): answering a message, and reporting one.
   reply: [path('M9 6L4 11l5 5'), path('M4 11h9a7 7 0 0 1 7 7v1')],

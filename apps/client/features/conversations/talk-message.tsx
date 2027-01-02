@@ -1,6 +1,5 @@
 import { quoteView, shownReactions, type QuotableMessage, type ReactionWish } from '@knowscroll/client-core';
 import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
-import type { ReactNode } from 'react';
 import { ChatMessage, type ChatMessageBody } from './chat-message';
 
 /** One message that is not removed: what the quote, the reactions and the menu are built from. */
@@ -27,8 +26,6 @@ export interface TalkMessageProps {
   /** Reports another person's message; absent for your own. */
   readonly onReport?: ((message: AvailableTalkMessage) => void) | undefined;
   readonly onJump: (sequence: number) => void;
-  /** Rows a screen adds to the menu after Copy (a thread's What if…). */
-  readonly extraRows?: ((close: () => void) => ReactNode) | undefined;
 }
 
 /** The words a person copies from a message: its text, or the note of a card. */
@@ -50,7 +47,7 @@ function ownRef(all: readonly QuotableMessage[], ownPersonId: string | undefined
 
 /** One message of a direct chat or a thread. */
 export function TalkMessage(props: TalkMessageProps) {
-  const { message, all, mine, group = false, ownPersonId, open, onReport, extraRows } = props;
+  const { message, all, mine, group = false, ownPersonId, open, onReport } = props;
   return (
     <ChatMessage
       sequence={message.sequence}
@@ -69,7 +66,6 @@ export function TalkMessage(props: TalkMessageProps) {
       onReact={open ? (kind, present) => props.onReact(message, kind, present) : undefined}
       onReport={onReport === undefined ? undefined : () => onReport(message)}
       onJump={props.onJump}
-      rows={extraRows === undefined ? undefined : ({ close }) => extraRows(close)}
     />
   );
 }

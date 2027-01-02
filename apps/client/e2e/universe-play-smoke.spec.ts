@@ -213,6 +213,15 @@ test('a press on a station flies the ship to its side, then opens the room', asy
   await expect(page).toHaveURL(new RegExp(MEMBER_ROOM_ID), { timeout: 5_000 });
 });
 
+/**
+ * Presses L four times and says how far to the right the third planet then is. The keys let go of the sun 0.7 s after the last press: somebody who
+ * pressed once and then looked again and again would, on a slow machine, only see it at home. So every look presses again.
+ */
+async function rightOfWithSun(page: Page, before: { readonly x: number }): Promise<number> {
+  for (let press = 0; press < 4; press += 1) await page.keyboard.press('l');
+  return (await centreOf(planetButton(page, 3))).x - before.x;
+}
+
 test.describe('a desktop, 1440 x 900', () => {
   const size = { width: 1440, height: 900 };
 
@@ -252,9 +261,8 @@ test.describe('a desktop, 1440 x 900', () => {
       return Math.max(...now.map((at, index) => Math.hypot(at.x - before[index]!.x, at.y - before[index]!.y)));
     };
     await page.getByTestId('voyage-stage').focus();
-    for (let press = 0; press < 4; press += 1) await page.keyboard.press('l');
     // Four presses of 22 points: the planets go with their sun, as one.
-    await expect.poll(async () => (await centreOf(planetButton(page, 3))).x - before[1]!.x).toBeGreaterThan(80);
+    await expect.poll(() => rightOfWithSun(page, before[1]!)).toBeGreaterThan(80);
     await expect.poll(away).toBeLessThan(2);
     await page.keyboard.press('p');
     await expect.poll(away).toBeGreaterThan(20);

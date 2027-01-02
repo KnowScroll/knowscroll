@@ -10,7 +10,8 @@ How the monorepo is laid out, built, checked and packaged. Architecture: bluepri
 | `apps/worker` | `@knowscroll/worker` | `nest build` (tsc) | `dist/main.js` (pg-boss consumers, no listener) |
 | `apps/client` | `@knowscroll/client` | `expo export --platform web` | `dist/` static SPA (`web.output: "single"`) |
 | `packages/contracts` | `@knowscroll/contracts` | tsc | `dist/` |
-| `packages/scroll-model` | `@knowscroll/scroll-model` | tsc | `dist/` (entries `.`, `./producer`, `./internal`) |
+| `packages/scroll-model` | `@knowscroll/scroll-model` | tsc | `dist/` (entries `.`, `./stage`, `./producer`, `./internal`) |
+| `packages/scroll-stage` | `@knowscroll/scroll-stage` | tsc | `dist/`: draws the stage of a Scroll, for the client and for the worker |
 | `packages/backend` | `@knowscroll/backend` | tsc | `dist/` |
 | `migrations` | `@knowscroll/migrations` | tsc | `dist/` + the reviewed `*.sql` files |
 | `packages/design-tokens` | `@knowscroll/design-tokens` | (sources only) | tokens and the bundled fonts |
@@ -116,6 +117,7 @@ against dev unless an issue authorises a focused local run.
 | `clients-never-import-scroll-producer-fixtures` | client code never reaches scroll-model's `fixtures/producer/` (drafts, claims, sources) |
 | `scroll-model-public-entry-is-self-contained` | scroll-model's public modules never reach its `internal/` or `producer/` code |
 | `scroll-model-is-portable`, `scroll-model-depends-on-zod-only` | scroll-model uses no Node built-ins and no third party but Zod outside tests |
+| `scroll-stage-draws-only` | `scroll-stage` imports the `./stage` entry of scroll-model and nothing else |
 | `clients-never-import-backend` | `apps/client` and the client packages (`client-core`, `ui`, `design-tokens`, `scroll-model`, `scene-core`) never import backend code, apps or migrations |
 | `apps-never-import-each-other`, `packages-never-import-apps` | as named |
 | `no-circular` | no import cycles |

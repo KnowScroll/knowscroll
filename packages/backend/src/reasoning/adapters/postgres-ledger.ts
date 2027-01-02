@@ -209,8 +209,8 @@ export function makeAttemptLedger(db: Kysely<Database>): AttemptLedger {
       };
     },
 
-    async canStartRun(scope, roleId) {
-      return canStartRoleRun(transactionOf(scope), roleId);
+    async canStartRun(scope, roleId, failuresPerDay) {
+      return canStartRoleRun(transactionOf(scope), roleId, failuresPerDay);
     },
 
     async reserve(scope, reservation) {

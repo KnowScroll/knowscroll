@@ -1,33 +1,24 @@
 import { AxeBuilder } from './axe';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import broadStreet from '@knowscroll/scroll-model/fixtures/broad-street-v3-ci.json';
-import { beatsOfV3, coverFrameOfV3, describePicture, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import document from '@knowscroll/scroll-model/fixtures/manchester.json';
+import { coverOf, readingMinutesOf, Scroll } from '@knowscroll/scroll-model';
 import { signedInAccount } from './account-fixture';
 import { id } from './encounter-fixture';
 
 /**
  * The operator's review of held Scrolls (#780), in the production export over labelled HTTP fixtures (no backend): from the
- * Operator screen's link to the list, one held Scroll's cover and essay drawn by the real renderer, Sources, the checks in
+ * Operator screen's link to the list, one held Scroll drawn by the real reader, from its cover to its end, Sources, the checks in
  * words, Reject (which needs a reason) and Release (which returns to the list), in Light and Dark at a phone's and a desktop's
- * size, each with the accessibility scan the other specs use. The held document is the labelled CI fixture
- * `broad-street-v3-ci`; the answers are authored here, so this proves what the page sends and shows, not what the server
+ * size, each with the accessibility scan the other specs use. The held document is the
+ * sample story `manchester`; the answers are authored here, so this proves what the page sends and shows, not what the server
  * decides (`tests/integration/modules/operator-review.test.ts` is the server). Set `KS_REVIEW_SHOTS` to a folder to keep a
  * screenshot of each step.
  */
-const document = broadStreet as unknown as ScrollDocumentV3;
-const frame = coverFrameOfV3(document);
-if (frame === undefined) throw new Error('the fixture shows a picture');
-const coverWords = describePicture(frame.picture, frame.state);
-// The cover draws the picture whole; the essay draws it as its first beat shows it. The same picture, in the state each draws it in (D-482).
-const firstShown = beatsOfV3(document).find((beat) => beat.show?.picture === frame.picture.id)?.show;
-if (firstShown === undefined) throw new Error('a beat of the fixture shows the cover picture');
-const essayWords = describePicture(frame.picture, firstShown.state);
-
 const ASSET = id(700);
 const OTHER = id(701);
-const FIRST_BEAT = 'b1';
-const FIRST_QUOTE = 'The first cases came on the last night of August.';
-const END_QUOTE = 'The pump handle was removed.';
+const FIRST_PARAGRAPH = 'p1';
+const FIRST_QUOTE = 'The coach carried the week’s money.';
+const END_QUOTE = 'The bank opened in 1772.';
 
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
@@ -78,47 +69,37 @@ const listItem = (assetId: string, title: string) => ({
   assetId,
   revision: 1,
   title,
-  kicker: 'Fixture',
-  documentVersion: 'scroll-document.v3',
   heldAt: '2026-11-21T09:30:00.000Z',
-  recipe: 'broad-street',
-  topic: 'earth.cholera',
+  recipe: 'the-coach-road',
+  topic: 'history.cotton',
   coverage: 'mapped',
   readingMinutes: 3,
-  answerCheck: null,
-  supportCheck: 'flagged',
 });
 
 const show = {
   assetId: ASSET,
   revision: 1,
   heldAt: '2026-11-21T09:30:00.000Z',
-  recipe: 'broad-street',
-  topic: 'earth.cholera',
+  recipe: 'the-coach-road',
+  topic: 'history.cotton',
   coverage: 'mapped',
   document,
-  cover: { version: 'offer-cover.v2', kicker: 'Fixture', readingMinutes: 3, readStops: 13, figure: frame },
+  cover: {
+    version: 'offer-cover.v3',
+    readingMinutes: readingMinutesOf(Scroll.parse(document)),
+    paragraphs: document.paragraphs.length,
+    picture: coverOf(Scroll.parse(document)),
+  },
   parts: [
-    { partId: FIRST_BEAT, passages: [{ quote: FIRST_QUOTE, source: 'A labelled fixture page' }] },
-    { partId: 'a1', passages: [{ quote: 'The plan was drawn by hand.', source: 'Another fixture page' }] },
-    { partId: 'takeaway', passages: [{ quote: END_QUOTE, source: 'A labelled fixture page' }] },
+    { partId: FIRST_PARAGRAPH, passages: [{ quote: FIRST_QUOTE, source: 'A labelled fixture page' }] },
+    { partId: 'p2', passages: [{ quote: 'The road was watched at night.', source: 'Another fixture page' }] },
+    { partId: 'title', passages: [{ quote: END_QUOTE, source: 'A labelled fixture page' }] },
   ],
-  answerCheck: null,
-  supportCheck: {
-    verdict: 'flagged',
-    checker: 'library-support.v1',
-    policy: 'library-support-policy.v1',
-    code: null,
-    counts: { sentences: 40, supported: 36, unsupported: 1, unclear: 1, noClaim: 2 },
-    attention: [
-      {
-        partId: 'b2',
-        field: 'paragraph',
-        n: 7,
-        outcome: 'unsupported',
-        text: 'Five hundred people died in ten days.',
-        problem: 'The passages give a smaller count.',
-      },
+  pictureCheck: {
+    checker: 'a labelled fixture',
+    verdicts: [
+      { partId: FIRST_PARAGRAPH, verdict: 'good', why: '', advice: '' },
+      { partId: 'p2', verdict: 'false', why: 'The men carry no box.', advice: 'Give them the box.' },
     ],
   },
 };
@@ -201,19 +182,17 @@ async function seriousViolations(page: Page) {
     .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
 }
 
-const scroller = (page: Page) => page.getByTestId('folio-scroller');
-const cover = (page: Page) => page.getByTestId('essay-cover');
+const reader = (page: Page) => page.getByTestId('story-reader');
 
-/** Opens the held Scroll from the list and waits for its cover. */
+/** Opens the held Scroll from the list and waits for its reader, which opens on the cover. */
 async function openHeld(page: Page) {
   await page.getByTestId(`review-row-${ASSET}`).click();
-  await expect(cover(page)).toBeVisible();
+  await expect(reader(page)).toBeVisible();
 }
 
-/** Reads on from the cover, and brings the decision panel into view at the end of the essay. */
+/** Brings the decision panel, at the end of the Scroll, into view. */
 async function readToTheEnd(page: Page) {
-  await page.getByTestId('essay-cover-read').click();
-  await expect(scroller(page)).toBeVisible();
+  await expect(reader(page)).toBeVisible();
   await page.getByTestId('review-release').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('review-release')).toBeVisible();
 }
@@ -221,7 +200,7 @@ async function readToTheEnd(page: Page) {
 for (const appearance of appearances) {
   for (const { label, name, viewport } of viewports) {
     test.describe(`in ${appearance} at ${label}`, () => {
-      test('goes from the Operator screen to the list, a cover and the essay, and Sources shows what a part cites', async ({
+      test('goes from the Operator screen to the list and the Scroll, and Sources shows what a part cites', async ({
         page,
       }) => {
         await serveReview(page);
@@ -231,46 +210,43 @@ for (const appearance of appearances) {
         await expect(page).toHaveURL(/\/operator\/review$/u);
         await expect(page.getByRole('heading', { level: 1, name: 'Held Scrolls' })).toBeVisible();
         await expect(page.getByTestId(`review-row-${ASSET}`)).toBeVisible();
-        await expect(page.getByText('Support: flagged').first()).toBeVisible();
+        await expect(page.getByText('Coverage: mapped').first()).toBeVisible();
         expect(await seriousViolations(page)).toEqual([]);
         await shot(page, 'list', name, appearance);
 
         await openHeld(page);
         await expect(page).toHaveURL(new RegExp(`/operator/review/${ASSET}/1$`, 'u'));
-        // The cover as Explore draws it: its words, its picture by the general renderer, its place in the hand.
-        await expect(cover(page).getByRole('heading', { level: 1, name: document.title })).toBeVisible();
-        await expect(
-          page.getByTestId('essay-cover-figure').getByRole('img', { name: coverWords, exact: true }),
-        ).toBeVisible();
-        await expect(cover(page).getByText('1 OF 2')).toBeVisible();
+        // It opens on its cover as a reader's does: its words and its picture.
+        await expect(reader(page).getByRole('heading', { level: 1, name: document.title })).toBeVisible();
+        await expect(reader(page).getByTestId('story-picture').first()).toHaveAttribute('data-ready', 'true');
         // The checks are at the top in plain words: open where there is room, as chips on a phone until they are unfolded.
-        await expect(page.getByTestId('review-findings')).toContainText('Support');
+        await expect(page.getByTestId('review-findings')).toContainText('Coverage');
+        await expect(page.getByTestId('review-findings')).toContainText(/1 in doubt|shows something false/);
         expect(await seriousViolations(page)).toEqual([]);
         await shot(page, 'cover', name, appearance);
-        const unfold = page.getByRole('button', { name: 'Unfold the checks' });
+        const unfold = page.getByRole('button', { name: 'Unfold the facts' });
         if ((await unfold.count()) > 0) await unfold.click();
-        await expect(page.getByTestId('review-finding-support')).toContainText('Support check: flagged');
-        await expect(page.getByTestId('review-sentences')).toContainText('Five hundred people died in ten days.');
+        await expect(page.getByTestId('review-finding-topic')).toContainText('Topic: history.cotton.');
+        // The one picture in doubt, with its paragraph and the reason, and not the good one.
+        await expect(page.getByTestId('review-finding-picture-p2')).toContainText(
+          /Paragraph 2: .+\s*The picture shows something false: The men carry no box\./,
+        );
+        await expect(page.getByTestId(`review-finding-picture-${FIRST_PARAGRAPH}`)).toHaveCount(0);
         expect(await seriousViolations(page)).toEqual([]);
         await shot(page, 'cover-checks', name, appearance);
 
-        await page.getByTestId('essay-cover-read').click();
-        await expect(scroller(page)).toBeVisible();
-        await expect(cover(page)).toHaveCount(0);
-        await expect(scroller(page).getByRole('heading', { level: 1, name: document.title })).toBeVisible();
-        await expect(scroller(page).getByRole('img', { name: essayWords, exact: true }).first()).toBeAttached();
         // No sources until they are asked for.
-        await expect(page.getByTestId(`review-sources-${FIRST_BEAT}`)).toHaveCount(0);
+        await expect(page.getByTestId(`review-sources-${FIRST_PARAGRAPH}`)).toHaveCount(0);
         await page.getByTestId('review-sources-toggle').click();
-        const sources = page.getByTestId(`review-sources-${FIRST_BEAT}`);
+        const sources = page.getByTestId(`review-sources-${FIRST_PARAGRAPH}`);
+        await sources.scrollIntoViewIfNeeded();
         await expect(sources).toBeVisible();
         await expect(sources).toContainText(FIRST_QUOTE);
         await expect(sources).toContainText('A labelled fixture page');
         // A source is a quotation and the title of its page, never an address.
         await expect(sources).not.toContainText('http');
         expect(await seriousViolations(page)).toEqual([]);
-        await sources.scrollIntoViewIfNeeded();
-        await shot(page, 'essay-sources', name, appearance);
+        await shot(page, 'sources', name, appearance);
 
         await page.getByTestId('review-release').scrollIntoViewIfNeeded();
         await expect(page.getByTestId('review-sources-rest')).toContainText(END_QUOTE);
@@ -331,7 +307,6 @@ test.describe('the decisions and the pages around them', () => {
     const served = await serveReview(page);
     await start(page, phone, 'light');
     await page.goto(`/operator/review/${ASSET}/1`);
-    await expect(cover(page)).toBeVisible();
     await readToTheEnd(page);
     await page.getByTestId('review-reject').click();
     await page.getByTestId('review-reject-reason').fill('The second picture says the opposite.');

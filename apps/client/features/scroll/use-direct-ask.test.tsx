@@ -1,13 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import type { ContentRequestStatus } from '@knowscroll/contracts';
-import { DisplayProvider } from '@knowscroll/ui';
-import pictureDocument from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
-import { beatsOfV3, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import { DisplayProvider, type ReaderPlace } from '@knowscroll/ui';
 import { RequestNotice } from '../encounter/encounter-notices';
 import { id } from '../encounter/encounter-session.fixture';
 import { requestHarness } from '../requests/request-session.fixture';
-import type { OpenedScrollFolio } from './scroll-session';
+import { openedSample } from './opened-scroll.fixture';
 import { SLOW_READ_EVERY_MS } from '../requests/request-session';
 import { useDirectAsk } from './use-direct-ask';
 
@@ -24,21 +22,18 @@ jest.mock('../../platform/command-id', () => ({
   newCommandId: () => `0199a000-0000-7000-8000-${String(++mockCounter).padStart(12, '0')}`,
 }));
 
-/** A labelled fixture Scroll: only the fields the hook reads. */
-const scroll = {
-  exposureId: id(4),
-  assetId: id(5),
-  assetRevision: 2,
-  document: { stops: [{ id: 'stop-one' }, { id: 'stop-two' }] },
-} as unknown as OpenedScrollFolio;
+/** The labelled sample Scroll, opened by its own address. */
+const scroll = { ...openedSample, exposureId: id(4), assetId: id(5) };
+const paragraphs = scroll.document.paragraphs.map((paragraph) => paragraph.id);
 
 const harness = requestHarness();
 let latest: ReturnType<typeof useDirectAsk>;
-/** The Scroll and the place on screen the probe asks from; a test changes them before it mounts. */
-let asked: { scroll: OpenedScrollFolio; place: string | undefined } = { scroll, place: 'stop-one' };
+const second: ReaderPlace = { kind: 'paragraph', stopId: paragraphs[1]! };
+/** Where the reader is when the probe asks; a test changes it before it mounts. */
+let place: ReaderPlace = second;
 
 function Probe() {
-  const direct = useDirectAsk(harness.scope, asked.scroll, () => asked.place);
+  const direct = useDirectAsk(harness.scope, scroll, () => place);
   useEffect(() => {
     latest = direct;
   });
@@ -123,22 +118,9 @@ describe('Ask on a Scroll’s own address (D-262)', () => {
   });
 });
 
-describe('Ask on a document v3 Scroll’s own address', () => {
-  const document3 = pictureDocument as unknown as ScrollDocumentV3;
-  const beats = beatsOfV3(document3);
-  const scroll3 = {
-    exposureId: id(4),
-    assetId: id(5),
-    assetRevision: 2,
-    document: document3,
-  } as unknown as OpenedScrollFolio;
-  const shown = beats[1]!.id;
-
-  beforeEach(() => {
-    asked = { scroll: scroll3, place: shown };
-  });
+describe('where a question on a Scroll’s own address is anchored', () => {
   afterEach(() => {
-    asked = { scroll, place: 'stop-one' };
+    place = second;
   });
 
   async function opened() {
@@ -149,30 +131,30 @@ describe('Ask on a document v3 Scroll’s own address', () => {
     );
   }
 
-  it('anchors the question to the beat on screen', async () => {
+  it('anchors the question to the paragraph on screen', async () => {
     await opened();
     await act(() => {
       expect(latest.openAsk()).toBe(true);
     });
     expect(latest.open).toBe(true);
-    expect(latest.session.getState().anchor).toEqual({ stopId: shown });
+    expect(latest.session.getState().anchor).toEqual({ stopId: paragraphs[1] });
   });
 
-  it('anchors it to the last beat at the end of the Scroll, where none is on screen', async () => {
-    asked = { scroll: scroll3, place: undefined };
+  it('anchors it to the first paragraph on the cover', async () => {
+    place = { kind: 'cover' };
     await opened();
     await act(() => {
       expect(latest.openAsk()).toBe(true);
     });
-    expect(latest.session.getState().anchor).toEqual({ stopId: beats.at(-1)!.id });
+    expect(latest.session.getState().anchor).toEqual({ stopId: paragraphs[0] });
   });
 
-  it('opens “Make it a full Scroll” at the beat a Quick answer was asked at, with the words as the first draft', async () => {
+  it('opens “Make it a full Scroll” at the paragraph a Quick answer was asked at, with the words as the first draft', async () => {
     await opened();
     await act(() => {
-      latest.openAbout(beats[0]!.id, 'a tilted axis');
+      latest.openAbout(paragraphs[0]!, 'a tilted axis');
     });
-    expect(latest.session.getState().anchor).toEqual({ stopId: beats[0]!.id });
+    expect(latest.session.getState().anchor).toEqual({ stopId: paragraphs[0]! });
     expect(latest.session.getState().text).toBe('Tell me more about “a tilted axis”');
   });
 });

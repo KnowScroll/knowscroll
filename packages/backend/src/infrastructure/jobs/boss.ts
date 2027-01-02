@@ -26,7 +26,7 @@ export function createBoss(settings: DatabaseSettings, role: BossRole, diagnosti
     connectionString: settings.url,
     application_name: `${settings.applicationName}-jobs`,
     schema: JOB_SCHEMA,
-    max: role === 'consumer' ? Math.max(2, settings.poolMax) : 2,
+    max: role === 'consumer' ? Math.min(5, Math.max(2, settings.poolMax)) : 2,
     // An unreachable database fails start() instead of hanging it.
     connectionTimeoutMillis: 10_000,
     migrate: role === 'install',
@@ -74,6 +74,7 @@ export async function applyQueueDeclarations(
     }
     const options: Omit<Queue, 'name' | 'policy' | 'partition' | 'deadLetter'> = {
       expireInSeconds: queue.policy.expireInSeconds,
+      ...(queue.policy.heartbeatSeconds === undefined ? {} : { heartbeatSeconds: queue.policy.heartbeatSeconds }),
       retryLimit: queue.policy.retryLimit,
       retryDelay: queue.policy.retryDelaySeconds,
       retryBackoff: queue.policy.retryBackoff,

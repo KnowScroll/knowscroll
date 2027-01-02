@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CALL_VIEW_MS,
   MIN_UNIT_VIEW_MS,
   planReelWatch,
   planScrollReading,
@@ -12,10 +11,9 @@ import {
 } from './reading-plan.js';
 
 const units: readonly ReadingUnit[] = [
-  { id: 'stop-1', kind: 'read', nominalMs: 40_000 },
-  { id: 'stop-2', kind: 'read', nominalMs: 30_000 },
-  { id: 'call-1', kind: 'call', nominalMs: 10_000 },
-  { id: 'stop-3', kind: 'read', nominalMs: 200 },
+  { id: 'p1', nominalMs: 40_000 },
+  { id: 'p2', nominalMs: 30_000 },
+  { id: 'p3', nominalMs: 200 },
 ];
 
 const total = (intervals: readonly Interval[]) => intervals.reduce((sum, [from, to]) => sum + (to - from), 0);
@@ -24,29 +22,18 @@ describe('canary Scroll reading plan', () => {
   it('reads each unit one after another for its share of the time its words take', () => {
     const plan = planScrollReading(units, 0.5);
     expect(plan.segments.map((segment) => [segment.unitId, segment.fromMs, segment.toMs])).toEqual([
-      ['stop-1', 0, 20_000],
-      ['stop-2', 20_000, 35_000],
-      ['call-1', 35_000, 35_000 + CALL_VIEW_MS],
-      ['stop-3', 35_000 + CALL_VIEW_MS, 35_000 + CALL_VIEW_MS + MIN_UNIT_VIEW_MS],
+      ['p1', 0, 20_000],
+      ['p2', 20_000, 35_000],
+      ['p3', 35_000, 35_000 + MIN_UNIT_VIEW_MS],
     ]);
-    expect(plan.durationMs).toBe(35_000 + CALL_VIEW_MS + MIN_UNIT_VIEW_MS);
+    expect(plan.durationMs).toBe(35_000 + MIN_UNIT_VIEW_MS);
   });
 
-  it('shows a unit for at least the floor above the 500 ms policy minimum, and a stop for more than 40% of its words', () => {
+  it('shows a unit for at least the floor above the 500 ms policy minimum, and a paragraph for more than 40% of its words', () => {
     const plan = planScrollReading(units, 0.5);
     for (const segment of plan.segments) expect(segment.toMs - segment.fromMs).toBeGreaterThan(500);
-    const stop = plan.segments[0]!;
-    expect((stop.toMs - stop.fromMs) / 40_000).toBeGreaterThan(0.4);
-  });
-
-  it('locks a call in, then reveals it, inside the time it is on screen', () => {
-    const plan = planScrollReading(units, 1);
-    const call = plan.segments.find((segment) => segment.unitId === 'call-1')!;
-    expect(plan.interactions.map((interaction) => interaction.kind)).toEqual(['locked', 'revealed']);
-    for (const interaction of plan.interactions) {
-      expect(interaction.atMs).toBeGreaterThan(call.fromMs);
-      expect(interaction.atMs).toBeLessThanOrEqual(call.toMs);
-    }
+    const first = plan.segments[0]!;
+    expect((first.toMs - first.fromMs) / 40_000).toBeGreaterThan(0.4);
   });
 
   it('tiles time: the windows of consecutive reports together say exactly what the plan says, once', () => {
@@ -61,7 +48,6 @@ describe('canary Scroll reading plan', () => {
       for (const block of window.coverage)
         perUnit.set(block.unitId, (perUnit.get(block.unitId) ?? 0) + total(block.intervalsMs));
     for (const segment of plan.segments) expect(perUnit.get(segment.unitId)).toBe(segment.toMs - segment.fromMs);
-    expect(everything.flatMap((window) => window.interactions)).toEqual(plan.interactions);
     expect(total(everything.flatMap((window) => window.dwell))).toBe(plan.durationMs);
   });
 
@@ -70,8 +56,8 @@ describe('canary Scroll reading plan', () => {
     const window = readingWindow(plan, 5_000, 25_000);
     expect(window.dwell).toEqual([[5_000, 25_000]]);
     expect(window.coverage).toEqual([
-      { unitId: 'stop-1', intervalsMs: [[5_000, 20_000]] },
-      { unitId: 'stop-2', intervalsMs: [[20_000, 25_000]] },
+      { unitId: 'p1', intervalsMs: [[5_000, 20_000]] },
+      { unitId: 'p2', intervalsMs: [[20_000, 25_000]] },
     ]);
   });
 
@@ -80,7 +66,6 @@ describe('canary Scroll reading plan', () => {
     expect(readingWindow(plan, plan.durationMs, plan.durationMs + 15_000)).toEqual({
       coverage: [],
       dwell: [],
-      interactions: [],
     });
   });
 });

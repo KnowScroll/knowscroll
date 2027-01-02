@@ -10,7 +10,7 @@ export default defineConfig({
     // checks.yml also runs this package separately from the other backend-job unit suites.
     fileParallelism: false,
     maxWorkers: 1,
-    // Property tests validate generated documents, each simulation on a 256-point grid.
+    // Property tests check many generated texts.
     testTimeout: 60_000,
   },
 });

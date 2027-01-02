@@ -35,7 +35,6 @@ export const DRAINED_QUEUES = [
 export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'supply.resolve-request': "waits on Create's model production; a Planner demand that starts it is counted, not run",
   'content.produce-scroll': 'model production; no provider is called and no money is spent',
-  'content.produce-answer': 'model production',
   'supply.answer-quick-answer': "a quick answer is a person's own ask, not reading activity",
   'supply.purge-quick-answers': 'maintenance sweep on a timer',
   'geography.sweep-quiet': 'scheduled: places go quiet after 30 days, which the lab does not wait for',
@@ -45,9 +44,6 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'geography.backfill-groups': 'one-off backfill after a deploy',
   'scenes.expire-formation': 'formation presentations are made by a person opening the map, not by reading',
   'scenes.recover-formation': 'formation presentations are made by a person opening the map, not by reading',
-  'scenarios.suggest-draft': "scenarios are a person's own what-if asks",
-  'scenarios.write-answer': "scenarios are a person's own what-if asks",
-  'scenarios.resolve-branches': "scenarios are a person's own what-if asks",
   'rooms.contribute': 'rooms and their residents are driven by room activity',
   'rooms.cast-due': 'rooms and their residents are driven by room activity',
   'rooms.cast-pass': 'rooms and their residents are driven by room activity',
@@ -71,10 +67,6 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'operator.watchdog': "hourly read-only health check (D-411): reads ops views, writes nothing, on no reader's path",
   'content.sweep-release-policy':
     'sweep that applies the release policy to held library Scrolls (D-418); the lab runs no production or review',
-  'content.check-library-support':
-    'support check of a held library Scroll (D-415); the lab runs no production or review',
-  'content.sweep-library-support':
-    'sweep that checks held library Scrolls (D-415); the lab runs no production or review',
   'supply.scan-gaps': 'scheduled gap scan (D-414); off unless KS_SUPPLY_GROWTH_ENABLED=1; no reader activity',
   'supply.brief-gap':
     'scheduled gap briefing and commissioning (D-414); off unless KS_SUPPLY_GROWTH_ENABLED=1; calls a model; the lab runs no production',

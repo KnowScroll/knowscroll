@@ -1,0 +1,2433 @@
+[
+  {
+    "key": "lamp",
+    "dek": "One line in a steamer's log. Then a long wait.",
+    "questions": [
+      "Why could the relief ship not sail on 20 December?",
+      "Who was Edwin Ashby?",
+      "Were the keepers ever found?"
+    ],
+    "paragraphs": [
+      {
+        "kind": "told",
+        "id": "p1",
+        "text": "On 15 December 1900 the steamer Marlin was sailing from Port Amery to Sallow Quay. In poor weather, someone aboard wrote in the log that the light was not working.",
+        "strong": ["not working"]
+      },
+      {
+        "kind": "told",
+        "id": "p2",
+        "text": "So on 18 December, when the Marlin docked at Sallow Quay, word went to the Coast Lamp Board.",
+        "strong": ["word went"]
+      },
+      {
+        "kind": "told",
+        "id": "p3",
+        "text": "The relief ship Petrel was due to leave Ardnish, on Harra, on 20 December, to tend the light. The weather was too bad, and she could not sail.",
+        "strong": ["could not sail"]
+      },
+      {
+        "kind": "told",
+        "id": "p4",
+        "text": "It was noon on 26 December before she reached the island.",
+        "strong": ["noon on 26 December"]
+      },
+      {
+        "kind": "told",
+        "id": "p5",
+        "text": "The landing was bare. The flagpole had no flag, the provision boxes were missing, and no keeper came down from the light to meet them.",
+        "strong": ["no keeper came down"]
+      },
+      {
+        "kind": "told",
+        "id": "p6",
+        "text": "Captain Tom Rennick sounded the whistle and fired a flare. Nobody answered.",
+        "strong": ["Nobody answered"]
+      },
+      {
+        "kind": "told",
+        "id": "p7",
+        "text": "A boat took Alec Rowan, the relief keeper, ashore alone. At the lighthouse he found the entrance gate and the main door both shut.",
+        "strong": ["ashore alone"]
+      },
+      {
+        "kind": "told",
+        "id": "p8",
+        "text": "Inside, the beds were unmade and the clock had run down. But the lamps had been cleaned and refilled. A set of oilskins was found. That suggested one keeper had gone out without them.",
+        "strong": ["clock had run down", "gone out without them"]
+      },
+      {
+        "kind": "told",
+        "id": "p9",
+        "text": "There was no sign of any keeper, inside the light or out on the island.",
+        "strong": ["no sign of any keeper"]
+      },
+      {
+        "kind": "told",
+        "id": "p10",
+        "text": "On 26 December Rennick wrote to the Board. The clocks had stopped, he said, and the accident must have happened about a week before.",
+        "strong": ["about a week"]
+      },
+      {
+        "kind": "quote",
+        "id": "p11",
+        "text": "Poor fellows they must have been blown over the cliffs or drowned trying to secure a crane.",
+        "by": "Captain Rennick, in his telegram to the Coast Lamp Board"
+      },
+      {
+        "kind": "told",
+        "id": "p12",
+        "text": "Edwin Ashby, a superintendent of the Board, arrived on 29 December to look into what had happened to the keepers who kept the light. He had recruited all three men himself.",
+        "strong": ["recruited all three men"]
+      },
+      {
+        "kind": "told",
+        "id": "p13",
+        "text": "He studied the clothes left behind and reached his own view. Two keepers, he thought, had gone down to the west landing, and the third had gone out in heavy rain, in his shirt sleeves.",
+        "strong": ["gone out in heavy rain"]
+      },
+      {
+        "kind": "told",
+        "id": "p14",
+        "text": "He believed the two had gone down to secure a box of ropes, after duty at the light ended at dinner on the 15th. An extra large sea had come up the rock and swept them away.",
+        "strong": ["swept them away"]
+      },
+      {
+        "kind": "told",
+        "id": "p15",
+        "text": "But the west landing was damaged. A box lay broken, and a rock of more than a ton had been moved. On the cliff top, turf had been torn away.",
+        "strong": ["more than a ton", "torn away"]
+      },
+      {
+        "kind": "told",
+        "id": "p16",
+        "text": "Ashby wrote that some of the damage was hard to believe unless you saw it. The keepers themselves were nowhere to be found.",
+        "strong": ["nowhere to be found"]
+      },
+      {
+        "kind": "told",
+        "id": "p17",
+        "text": "Teller left behind a wife and four children. Bray left a wife and two children. The name of the light stayed tarnished for many years.",
+        "strong": ["wife and four children"]
+      },
+      {
+        "kind": "told",
+        "id": "p18",
+        "text": "But the light still had to burn. The Petrel sailed back to Harra, and Rowan and three volunteer seamen stayed behind to keep the lamp lit.",
+        "strong": ["keep the lamp lit"]
+      }
+    ],
+    "cited": [
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+      "p7",
+      "p8",
+      "p9",
+      "p10",
+      "p11",
+      "p12",
+      "p13",
+      "p14",
+      "p15",
+      "p16",
+      "p17",
+      "p18"
+    ],
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "lighthouse",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "cliff",
+          "light": "dusk",
+          "weather": "clear",
+          "things": {
+            "lighthouse": {
+              "is": "lighthouse",
+              "state": "dark"
+            },
+            "ship": {
+              "is": "boat",
+              "look": "steamer",
+              "state": "afloat",
+              "sign": "MARLIN"
+            }
+          },
+          "beats": [
+            {
+              "shot": "meet",
+              "left": "ship",
+              "right": "lighthouse",
+              "p": "p1",
+              "weather": "rain"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "letter": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "letter",
+              "p": "p2",
+              "now": {
+                "letter": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "cliff",
+          "light": "day",
+          "weather": "rain",
+          "things": {
+            "lighthouse": {
+              "is": "lighthouse",
+              "state": "dark"
+            },
+            "hesperus": {
+              "is": "boat",
+              "look": "steamer",
+              "state": "afloat",
+              "sign": "PETREL"
+            },
+            "flag": {
+              "is": "flag",
+              "state": "down"
+            },
+            "moore": {
+              "is": "person",
+              "look": "man",
+              "state": "standing"
+            },
+            "gate": {
+              "is": "gate",
+              "state": "closed"
+            },
+            "fire": {
+              "is": "fire",
+              "state": "out"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "lighthouse",
+              "p": "p3",
+              "weather": "storm"
+            },
+            {
+              "shot": "meet",
+              "left": "hesperus",
+              "right": "lighthouse",
+              "p": "p4",
+              "weather": "clear"
+            },
+            {
+              "shot": "alone",
+              "main": "flag",
+              "p": "p5"
+            },
+            {
+              "shot": "line-up",
+              "things": ["hesperus", "fire", "lighthouse"],
+              "p": "p6",
+              "now": {
+                "fire": "burning"
+              },
+              "light": "dusk"
+            },
+            {
+              "shot": "wide",
+              "things": ["moore", "gate", "lighthouse"],
+              "p": "p7",
+              "now": {
+                "moore": "walking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "dusk",
+          "weather": "clear",
+          "things": {
+            "bed": {
+              "is": "bed",
+              "state": "made"
+            },
+            "clock": {
+              "is": "clock",
+              "look": "grandfather-clock",
+              "state": "running"
+            },
+            "lamp": {
+              "is": "lamp",
+              "look": "oil",
+              "state": "dark"
+            },
+            "coat": {
+              "is": "coat",
+              "look": "oilskin",
+              "state": "hanging"
+            }
+          },
+          "beats": [
+            {
+              "shot": "line-up",
+              "things": ["bed", "clock", "lamp"],
+              "p": "p8",
+              "now": {
+                "bed": "unmade",
+                "clock": "stopped",
+                "lamp": "lit"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "cliff",
+          "light": "dusk",
+          "weather": "clear",
+          "things": {
+            "lighthouse": {
+              "is": "lighthouse",
+              "state": "dark"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "lighthouse",
+              "p": "p9",
+              "light": "night"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "paper": {
+              "is": "paper",
+              "look": "page",
+              "state": "blank"
+            },
+            "muirhead": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "walking"
+            },
+            "coat": {
+              "is": "coat",
+              "look": "oilskin",
+              "state": "hanging"
+            },
+            "keepers": {
+              "is": "crowd",
+              "look": "workers",
+              "state": "standing",
+              "count": 3
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "paper",
+              "p": "p10",
+              "now": {
+                "paper": "written"
+              }
+            },
+            {
+              "shot": "quote",
+              "p": "p11"
+            },
+            {
+              "shot": "wide",
+              "things": ["muirhead", "keepers"],
+              "p": "p12",
+              "now": {
+                "muirhead": "standing"
+              }
+            },
+            {
+              "shot": "meet",
+              "left": "keepers",
+              "right": "coat",
+              "p": "p13",
+              "now": {
+                "keepers": "walking"
+              },
+              "weather": "rain"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "cliff",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "lighthouse": {
+              "is": "lighthouse",
+              "state": "dark"
+            },
+            "wave": {
+              "is": "wave",
+              "state": "breaking"
+            },
+            "crate": {
+              "is": "crate",
+              "state": "closed"
+            },
+            "rock": {
+              "is": "rock",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "wave",
+              "p": "p14",
+              "weather": "rain"
+            },
+            {
+              "shot": "meet",
+              "left": "crate",
+              "right": "rock",
+              "p": "p15",
+              "now": {
+                "crate": "broken",
+                "rock": "split"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "lighthouse",
+              "p": "p16",
+              "light": "night"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "widow1": {
+              "is": "portrait",
+              "look": "woman",
+              "state": "calm"
+            },
+            "kids1": {
+              "is": "crowd",
+              "look": "people",
+              "state": "standing",
+              "count": 4
+            },
+            "widow2": {
+              "is": "portrait",
+              "look": "woman",
+              "state": "calm"
+            },
+            "boy1": {
+              "is": "person",
+              "look": "boy",
+              "state": "standing"
+            },
+            "girl1": {
+              "is": "person",
+              "look": "girl",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "wide",
+              "things": ["widow1", "kids1", "widow2", "boy1", "girl1"],
+              "p": "p17"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "cliff",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "lighthouse": {
+              "is": "lighthouse",
+              "state": "dark"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "lighthouse",
+              "p": "p18",
+              "now": {
+                "lighthouse": "lit"
+              }
+            }
+          ]
+        }
+      ],
+      "drawings": []
+    },
+    "title": "The clocks were stopped"
+  },
+  {
+    "key": "page",
+    "dek": "A student put a web page up for sale one tiny square at a time, then waited to see who would buy.",
+    "questions": [
+      "How much money did the Thousand Square Page make?",
+      "Is the Thousand Square Page still online?",
+      "Who sent the threats, and did Orrin pay them?"
+    ],
+    "paragraphs": [
+      {
+        "kind": "told",
+        "id": "p1",
+        "text": "On 26 August 2005 Sam Orrin, a student, put a web page online. It was a grid of a million tiny squares, and each one was for sale for a dollar.",
+        "strong": ["for a dollar"]
+      },
+      {
+        "kind": "told",
+        "id": "p2",
+        "text": "He was about to start a business course at the University of Brindle. He was worried about a student loan that could take years to repay.",
+        "strong": ["student loan"]
+      },
+      {
+        "kind": "told",
+        "id": "p3",
+        "text": "So he decided to sell a million pixels on the site for $1 each. Buyers would add their own image, logo or advert, and could link to their own site. One pixel is too small to see, so buyers bought them in blocks.",
+        "strong": ["sell a million pixels"]
+      },
+      {
+        "kind": "told",
+        "id": "p4",
+        "text": "But at first the only way people heard of it was word of mouth. Three days in, a friend's music website bought a block.",
+        "strong": ["word of mouth"]
+      },
+      {
+        "kind": "told",
+        "id": "p5",
+        "text": "So once the page had made $1,000, Orrin sent out a press release. The WBN picked it up. The Tally wrote about it twice that September. By the end of the month the page had taken $250,000.",
+        "strong": ["WBN picked it up", "had taken $250,000"]
+      },
+      {
+        "kind": "told",
+        "id": "p6",
+        "text": "Two months in, buyers kept coming, and more than 500,900 pixels were sold. By New Year's Eve, almost all of the page had gone.",
+        "strong": []
+      },
+      {
+        "kind": "told",
+        "id": "p7",
+        "text": "So Orrin put the last 1,000 pixels up for auction on BidHall. He said it was the fairest thing to do.",
+        "strong": ["auction on BidHall"]
+      },
+      {
+        "kind": "told",
+        "id": "p8",
+        "text": "Bids climbed as high as $160,109.99, but many were hoaxes. Orrin phoned the bidders, found they were not serious, and removed them at the last minute. The winner was an online store that sold diet products.",
+        "strong": ["many were hoaxes", "diet products"]
+      },
+      {
+        "kind": "told",
+        "id": "p9",
+        "text": "But on 7 January 2006 an e-mail came from a group called The Dim Circle. It asked for $5,000, or the page would be attacked.",
+        "strong": ["asked for $5,000"]
+      },
+      {
+        "kind": "told",
+        "id": "p10",
+        "text": "Orrin thought it was a hoax, so he ignored it. A week later a second e-mail came, with a bigger demand. Again he ignored it.",
+        "strong": ["ignored it", "bigger demand"]
+      },
+      {
+        "kind": "told",
+        "id": "p11",
+        "text": "Extra traffic and e-mails swamped the page until it crashed.",
+        "strong": ["until it crashed"]
+      },
+      {
+        "kind": "quote",
+        "id": "p12",
+        "text": "What is happening to my website is like terrorism. If you pay them, new attacks will start,",
+        "by": "Sam Orrin"
+      },
+      {
+        "kind": "told",
+        "id": "p13",
+        "text": "Orrin refused to pay.",
+        "strong": []
+      },
+      {
+        "kind": "told",
+        "id": "p14",
+        "text": "Still, the page was offline for a week, until the host added anti-DDoS filtering. Police in Hollin and a federal bureau were called in. They believed the attack came from Veska.",
+        "strong": ["offline for a week"]
+      },
+      {
+        "kind": "told",
+        "id": "p15",
+        "text": "The page came back, and the sale had grossed $1,037,100.",
+        "strong": ["came back"]
+      },
+      {
+        "kind": "told",
+        "id": "p16",
+        "text": "He had promised customers the page would stay online for at least five years. By 2017 only the front page still worked. The grid is still online, and many of its links have rotted. Yet several thousand people look at it every day.",
+        "strong": ["only the front page", "its links have rotted"]
+      }
+    ],
+    "cited": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15", "p16"],
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "homepage",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "homepage": {
+              "is": "screen",
+              "state": "off",
+              "sign": "MILLION"
+            },
+            "student": {
+              "is": "person",
+              "look": "man",
+              "state": "sitting"
+            },
+            "debt": {
+              "is": "paper",
+              "look": "page",
+              "state": "blank",
+              "sign": "STUDENT LOAN"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "homepage",
+              "p": "p1",
+              "now": {
+                "homepage": "on"
+              }
+            },
+            {
+              "shot": "in-hand",
+              "main": "debt",
+              "p": "p2",
+              "now": {
+                "debt": "written"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "homepage",
+              "p": "p3",
+              "now": {
+                "homepage": "empty"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "street",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "screen": {
+              "is": "screen",
+              "state": "off",
+              "sign": "MUSIC SITE"
+            },
+            "crowd": {
+              "is": "crowd",
+              "look": "people",
+              "state": "standing",
+              "count": 3
+            },
+            "news": {
+              "is": "paper",
+              "look": "newspaper",
+              "state": "blank",
+              "sign": "WBN"
+            }
+          },
+          "beats": [
+            {
+              "shot": "approach",
+              "main": "screen",
+              "from": "crowd",
+              "p": "p4",
+              "now": {
+                "screen": "few"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "news",
+              "p": "p5",
+              "now": {
+                "news": "written",
+                "crowd": 60
+              }
+            },
+            {
+              "shot": "many",
+              "main": "crowd",
+              "p": "p6",
+              "number": "500,900",
+              "now": {
+                "crowd": 100
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "homepage": {
+              "is": "screen",
+              "state": "half",
+              "sign": "BIDHALL"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "homepage",
+              "p": "p7",
+              "now": {
+                "homepage": "on"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "homepage",
+              "p": "p8",
+              "number": "$160,109.99",
+              "now": {
+                "homepage": "on"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "tew": {
+              "is": "person",
+              "look": "man",
+              "state": "sitting"
+            },
+            "first": {
+              "is": "letter",
+              "state": "sealed"
+            },
+            "second": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "first",
+              "p": "p9",
+              "now": {
+                "first": "open"
+              }
+            },
+            {
+              "shot": "wide",
+              "things": ["tew", "first", "second"],
+              "p": "p10",
+              "now": {
+                "tew": "sitting",
+                "second": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "homepage": {
+              "is": "screen",
+              "state": "on"
+            },
+            "second": {
+              "is": "letter",
+              "state": "open"
+            },
+            "hand": {
+              "is": "hand",
+              "state": "holding"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "homepage",
+              "p": "p11",
+              "now": {
+                "homepage": "broken"
+              }
+            },
+            {
+              "shot": "quote",
+              "p": "p12"
+            },
+            {
+              "shot": "alone",
+              "main": "hand",
+              "p": "p13",
+              "now": {
+                "hand": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "map",
+          "land": "inland",
+          "light": "night",
+          "places": {
+            "home": {
+              "name": "Hollin",
+              "where": "middle",
+              "as": "town"
+            },
+            "russia": {
+              "name": "Veska",
+              "where": "east",
+              "far": true,
+              "as": "city"
+            }
+          },
+          "beats": [
+            {
+              "p": "p14",
+              "show": ["home", "russia"],
+              "now": {
+                "home": "lit"
+              },
+              "travel": {
+                "by": "signal",
+                "from": "russia",
+                "to": "home"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "homepage": {
+              "is": "screen",
+              "state": "broken"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "homepage",
+              "p": "p15",
+              "now": {
+                "homepage": "on"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "homepage": {
+              "is": "screen",
+              "state": "on"
+            },
+            "links": {
+              "is": "paper",
+              "look": "page",
+              "state": "blank"
+            }
+          },
+          "beats": [
+            {
+              "shot": "wide",
+              "things": ["homepage", "links"],
+              "p": "p16",
+              "now": {
+                "links": "torn",
+                "homepage": "few"
+              }
+            }
+          ]
+        }
+      ],
+      "drawings": []
+    },
+    "title": "The last thousand pixels"
+  },
+  {
+    "key": "fleet",
+    "dek": "Off Marl, Oren's ships wait on open water while the weather makes up its mind.",
+    "questions": [
+      "Why is the tide higher when the Moon is full?",
+      "Did Oren's fleet get back to Hesse?",
+      "Why did the islanders keep attacking the Veyran camp?"
+    ],
+    "paragraphs": [
+      {
+        "kind": "told",
+        "id": "p1",
+        "text": "A Veyran transport rides at anchor off the Marl coast. On the hills above the shore, island forces are gathering.",
+        "strong": ["rides at anchor"]
+      },
+      {
+        "kind": "told",
+        "id": "p2",
+        "text": "It is late summer, and Oren has already tried to land once. The massed islanders on the heights put him off.",
+        "strong": ["put him off"]
+      },
+      {
+        "kind": "told",
+        "id": "p3",
+        "text": "So the fleet sat at anchor for nine hours, waiting for supply ships. The officers met to talk it over. Then the fleet sailed along the coast to an open beach.",
+        "strong": ["open beach"]
+      },
+      {
+        "kind": "told",
+        "id": "p4",
+        "text": "His cavalry came in sight of the beach. Then storms scattered the horsemen and drove them back to Hesse.",
+        "strong": ["drove them back"]
+      },
+      {
+        "kind": "told",
+        "id": "p5",
+        "text": "But food on the beach began to run short, and the stores were thinning. Then a storm came in with high tides, and Oren was caught off guard.",
+        "strong": ["run short", "caught off guard"]
+      },
+      {
+        "kind": "told",
+        "id": "p6",
+        "text": "The Moon pulls on the sea. The Sun pulls on it too. At full moon the Earth sits between the Moon and the Sun, so their pulls add together.",
+        "strong": ["pulls on the sea", "pulls add together"]
+      },
+      {
+        "kind": "told",
+        "id": "p7",
+        "text": "The water bulges a little more, so high tides rise higher and low tides fall lower. This happens at full moon and at new moon, twice each month.",
+        "strong": ["rise higher"]
+      },
+      {
+        "kind": "told",
+        "id": "p8",
+        "text": "The high water comes up over the sand, and the warships lying there fill with sea.",
+        "strong": ["fill with sea"]
+      },
+      {
+        "kind": "told",
+        "id": "p9",
+        "text": "Ships still out at sea are slammed against each other. Some ships are wrecked, and many more lose their rigging or other vital gear. Without it, the way home is in danger.",
+        "strong": ["slammed against each other", "lose their rigging", "way home"]
+      },
+      {
+        "kind": "told",
+        "id": "p10",
+        "text": "The islanders see what this means. Keep Oren here through winter, and he may be starved into giving up.",
+        "strong": ["starved into giving up"]
+      },
+      {
+        "kind": "told",
+        "id": "p11",
+        "text": "Then they ambush a legion out foraging near the camp. The rest of the Veyran force comes up, and the islanders pull back.",
+        "strong": ["ambush a legion"]
+      },
+      {
+        "kind": "told",
+        "id": "p12",
+        "text": "After several days of storms, the islanders return with a bigger force, aimed at the camp. This time they are beaten in a bloody rout. Horsemen from friendly islanders help, and the Veyrans scorch the land.",
+        "strong": ["bloody rout"]
+      },
+      {
+        "kind": "told",
+        "id": "p13",
+        "text": "The summer is nearly gone, and the legions are in no state to winter on the Marl coast.",
+        "strong": ["in no state to winter"]
+      },
+      {
+        "kind": "told",
+        "id": "p14",
+        "text": "So Oren pulls back across the Strait. He takes only the ships that can be patched with wreckage from the others.",
+        "strong": ["patched with wreckage"]
+      },
+      {
+        "kind": "told",
+        "id": "p15",
+        "text": "Only the ships that can be patched with wreckage go with him, and they cross back over the Strait.",
+        "strong": ["cross back over the Strait"]
+      }
+    ],
+    "cited": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15"],
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "transport",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "sea",
+          "light": "dawn",
+          "weather": "clear",
+          "things": {
+            "transport": {
+              "is": "boat",
+              "look": "sail",
+              "state": "afloat"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "transport",
+              "p": "p1",
+              "light": "day"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "cliff",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "british": {
+              "is": "crowd",
+              "look": "soldiers",
+              "state": "standing",
+              "count": 40
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "british",
+              "p": "p2",
+              "now": {
+                "british": "walking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "map",
+          "land": "open-sea",
+          "light": "day",
+          "places": {
+            "anchor": {
+              "name": "Marl",
+              "where": "middle",
+              "as": "port"
+            },
+            "beach": {
+              "name": "open beach",
+              "where": "east",
+              "as": "village"
+            }
+          },
+          "beats": [
+            {
+              "p": "p3",
+              "show": ["anchor", "beach"],
+              "travel": {
+                "by": "ship",
+                "from": "anchor",
+                "to": "beach"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "beach",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "rider": {
+              "is": "rider",
+              "look": "soldier",
+              "state": "standing"
+            },
+            "stores": {
+              "is": "crate",
+              "state": "closed",
+              "sign": "STORES"
+            },
+            "surf": {
+              "is": "wave",
+              "state": "breaking"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "rider",
+              "p": "p4",
+              "now": {
+                "rider": "running"
+              },
+              "weather": "storm"
+            },
+            {
+              "shot": "alone",
+              "main": "stores",
+              "p": "p5",
+              "now": {
+                "stores": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "letter": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "letter",
+              "p": "p6"
+            },
+            {
+              "shot": "alone",
+              "main": "letter",
+              "p": "p7",
+              "now": {
+                "letter": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "beach",
+          "light": "dusk",
+          "weather": "storm",
+          "things": {
+            "galley": {
+              "is": "boat",
+              "look": "galley",
+              "state": "afloat"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "galley",
+              "p": "p8",
+              "now": {
+                "galley": "sinking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "sea",
+          "light": "dusk",
+          "weather": "storm",
+          "things": {
+            "transport": {
+              "is": "boat",
+              "look": "sail",
+              "state": "afloat"
+            },
+            "fleet": {
+              "is": "boat",
+              "look": "sail",
+              "state": "afloat"
+            },
+            "other": {
+              "is": "boat",
+              "look": "sail",
+              "state": "afloat"
+            },
+            "rope": {
+              "is": "rope",
+              "state": "coiled"
+            }
+          },
+          "beats": [
+            {
+              "shot": "meet",
+              "left": "transport",
+              "right": "fleet",
+              "p": "p9",
+              "now": {
+                "fleet": "wrecked",
+                "other": "wrecked",
+                "rope": "broken"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "field",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "britons": {
+              "is": "crowd",
+              "look": "soldiers",
+              "state": "standing",
+              "count": 40
+            },
+            "legion": {
+              "is": "crowd",
+              "look": "soldiers",
+              "state": "standing",
+              "count": 30
+            },
+            "rider": {
+              "is": "rider",
+              "look": "soldier",
+              "state": "standing"
+            },
+            "fire": {
+              "is": "fire",
+              "state": "out"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "britons",
+              "p": "p10",
+              "now": {
+                "britons": "cheering"
+              }
+            },
+            {
+              "shot": "approach",
+              "main": "legion",
+              "from": "britons",
+              "p": "p11",
+              "now": {
+                "britons": "walking"
+              }
+            },
+            {
+              "shot": "wide",
+              "things": ["britons", "rider", "fire"],
+              "p": "p12",
+              "now": {
+                "britons": 100,
+                "rider": "running",
+                "fire": "burning"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "beach",
+          "light": "dusk",
+          "weather": "clear",
+          "things": {
+            "legion": {
+              "is": "crowd",
+              "look": "soldiers",
+              "state": "standing",
+              "count": 30
+            },
+            "basket": {
+              "is": "basket",
+              "state": "empty"
+            }
+          },
+          "beats": [
+            {
+              "shot": "wide",
+              "things": ["legion", "basket"],
+              "p": "p13",
+              "now": {
+                "legion": "walking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "sea",
+          "light": "dusk",
+          "weather": "clear",
+          "things": {
+            "transport": {
+              "is": "boat",
+              "look": "sail",
+              "state": "afloat"
+            },
+            "fleet": {
+              "is": "boat",
+              "look": "sail",
+              "state": "wrecked"
+            }
+          },
+          "beats": [
+            {
+              "shot": "meet",
+              "left": "transport",
+              "right": "fleet",
+              "p": "p14",
+              "light": "dawn"
+            },
+            {
+              "shot": "alone",
+              "main": "transport",
+              "p": "p15",
+              "light": "day"
+            }
+          ]
+        }
+      ],
+      "drawings": []
+    },
+    "title": "Anchored off the Marl beach"
+  },
+  {
+    "key": "geyser",
+    "dek": "Under a dark opening, water gathers where the earth is hot and the passages are narrow.",
+    "questions": [
+      "Why does Old Steady erupt so predictably?",
+      "How do tight underground passages build pressure?",
+      "What makes the hot water flash into steam?"
+    ],
+    "paragraphs": [
+      {
+        "kind": "told",
+        "id": "p1",
+        "text": "In Cinder Vale Park, water trickles down through cracks beneath Old Steady’s mineral-coated cone.",
+        "strong": ["trickles down through cracks"]
+      },
+      {
+        "kind": "told",
+        "id": "p2",
+        "text": "The water touches hot rock containing silica and dissolves the silica. Closer to the surface, the water cools and drops it, leaving hard deposits around the narrow dark opening.",
+        "strong": ["hard deposits"]
+      },
+      {
+        "kind": "told",
+        "id": "p3",
+        "text": "Far below, fractures, pores and tight bends make the geyser’s plumbing. The bends hold water in a hidden pocket above hot rock.",
+        "strong": ["tight bends"]
+      },
+      {
+        "kind": "told",
+        "id": "p4",
+        "text": "As more water arrives, the tight bends build pressure. That hidden system is Old Steady’s way back to the sky. It needs heat, water and tight passages. Without them, pressure cannot build and the geyser falls silent.",
+        "strong": ["falls silent"]
+      },
+      {
+        "kind": "told",
+        "id": "p5",
+        "text": "The heat comes from magma close to the Earth’s surface. It warms the water waiting in the pocket below. The tight bends keep the water from cooling easily. Water near the top grows cool, while the water deeper down becomes hotter and hotter.",
+        "strong": ["warms the water", "from cooling easily"]
+      },
+      {
+        "kind": "told",
+        "id": "p6",
+        "text": "The cool water presses down on the hotter water like a lid on a pressure cooker, keeping the pressure packed underneath.",
+        "strong": ["like a lid"]
+      },
+      {
+        "kind": "told",
+        "id": "p7",
+        "text": "Locked under that lid, the deep water stays liquid even after it grows hotter than water usually boils. Then boiling starts at the bottom. Steam bubbles form in the heated water and begin to climb.",
+        "strong": ["stays liquid", "Steam bubbles form"]
+      },
+      {
+        "kind": "told",
+        "id": "p8",
+        "text": "They reach the vent and burst. Some water splashes out over the cone. The spill takes weight off the column of water. Less pressure now holds down the water below.",
+        "strong": ["Some water splashes out", "takes weight off"]
+      },
+      {
+        "kind": "told",
+        "id": "p9",
+        "text": "With the pressure suddenly lower, the trapped water flashes into steam. It had been held above a normal boil; now it changes all at once. Boiling races through the column, turning the trapped water into a froth of expanding steam and hot water.",
+        "strong": ["flashes into steam", "Boiling races through"]
+      },
+      {
+        "kind": "told",
+        "id": "p10",
+        "text": "The froth bursts from the vent in a violent fountain above the waiting cone. Then the water left in the geyser cools. Once it falls below boiling, the spray stops and the eruption ends.",
+        "strong": ["violent fountain", "spray stops"]
+      },
+      {
+        "kind": "told",
+        "id": "p11",
+        "text": "Heated water seeps back into the hidden pocket, and the tight bends begin to fill again.",
+        "strong": ["seeps back"]
+      },
+      {
+        "kind": "told",
+        "id": "p12",
+        "text": "At the top of the new column, water will cool. Beneath it, the deeper water will grow hot, and the pressure will build for another eruption. Deep below Old Steady, the water waits to climb again.",
+        "strong": ["pressure will build"]
+      }
+    ],
+    "cited": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12"],
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "water",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p1"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p2"
+            },
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p3",
+              "now": {
+                "water": "open"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p4",
+              "now": {
+                "water": "sealed"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p5",
+              "now": {
+                "water": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p6"
+            },
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p7",
+              "now": {
+                "water": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p8"
+            },
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p9",
+              "now": {
+                "water": "open"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p10"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p11"
+            },
+            {
+              "shot": "alone",
+              "main": "water",
+              "p": "p12",
+              "now": {
+                "water": "open"
+              }
+            }
+          ]
+        }
+      ],
+      "drawings": []
+    },
+    "title": "The Water Beneath Old Steady"
+  },
+  {
+    "key": "stitch",
+    "dek": "A sheet of paper, a stitch, and a question of who gets paid for it.",
+    "questions": [
+      "Why did Peter Hale's earlier machine not earn him a patent?",
+      "How did a patent pool work, and who got paid by it?",
+      "Who won the court fight between Pratt and Weaver?"
+    ],
+    "paragraphs": [
+      {
+        "kind": "told",
+        "id": "p1",
+        "text": "On September 10, 1846, Owen Pratt was awarded patent 3180, the first United States patent for a sewing machine built on the lockstitch.",
+        "strong": ["awarded patent 3180"]
+      },
+      {
+        "kind": "told",
+        "id": "p2",
+        "text": "He was not the first to think of such a machine. Others had worked on the idea for decades, and some built working ones. Pratt improved their designs.",
+        "strong": ["improved their designs"]
+      },
+      {
+        "kind": "told",
+        "id": "p3",
+        "text": "But a patent is only paper. Pratt could not find investors in America to pay for making machines. He showed it to anyone who would stop and look.",
+        "strong": ["could not find investors"]
+      },
+      {
+        "kind": "told",
+        "id": "p4",
+        "text": "So his older brother Jonah went to England in October 1846 to look for money.",
+        "strong": ["went to England"]
+      },
+      {
+        "kind": "told",
+        "id": "p5",
+        "text": "In London, Jonah sold the first machine for £250 to Henry Lowe, who made corsets, umbrellas and travel bags.",
+        "strong": ["sold the first machine"]
+      },
+      {
+        "kind": "told",
+        "id": "p6",
+        "text": "Owen joined him in London in 1848. Business quarrels with Lowe, and his wife's failing health, sent him home nearly penniless.",
+        "strong": ["sent him home nearly penniless"]
+      },
+      {
+        "kind": "told",
+        "id": "p7",
+        "text": "Meanwhile, other men began selling their own versions. Some of them had seen his machine work. Carl Weaver, with help from Peter Hale, sold a near copy that used the same lockstitch.",
+        "strong": ["selling their own versions", "near copy"]
+      },
+      {
+        "kind": "told",
+        "id": "p8",
+        "text": "So Pratt went to court, and the fight ran from 1849 to 1854. It was slow, and it cost both sides dearly. Then, in 1853, Peter Hale filed an application of his own, for a machine he had made years earlier.",
+        "strong": ["went to court", "filed an application"]
+      },
+      {
+        "kind": "told",
+        "id": "p9",
+        "text": "The Patent Office admitted Hale's machine came first. Yet it gave him no patent, because he had not filed his papers before Pratt. Pratt's patent stayed lawful, on a technicality about timing.",
+        "strong": ["gave him no patent", "stayed lawful"]
+      },
+      {
+        "kind": "told",
+        "id": "p10",
+        "text": "Rather than keep suing, three rival companies met in Ferndale in 1856 and pooled their patents. Nobody in the room was glad to be there. They could not make the pool work without Pratt, who still held vital patents. So he got a royalty on every machine made.",
+        "strong": ["pooled their patents", "royalty on every machine"]
+      },
+      {
+        "kind": "told",
+        "id": "p11",
+        "text": "Pratt ended as a multi-millionaire, like Weaver. He died in 1867, of gout and a massive blood clot.",
+        "strong": ["multi-millionaire"]
+      },
+      {
+        "kind": "told",
+        "id": "p12",
+        "text": "Peter Hale made many useful everyday inventions, but none of them made him wealthy. In 1859 pneumonia killed him in New York City, at his workplace.",
+        "strong": ["made him wealthy"]
+      },
+      {
+        "kind": "told",
+        "id": "p13",
+        "text": "His grave is marked by a small red stone, about a hundred feet from the great bust of Pratt.",
+        "strong": ["small red stone"]
+      },
+      {
+        "kind": "told",
+        "id": "p14",
+        "text": "Patent 3180 stayed lawful, and nobody took it from Pratt. Peter Hale lies nearby, under a small red stone.",
+        "strong": ["nobody took it from Pratt"]
+      }
+    ],
+    "cited": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14"],
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "patent",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "study",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "patent": {
+              "is": "paper",
+              "look": "page",
+              "state": "written",
+              "sign": "PATENT 3180"
+            },
+            "machine": {
+              "is": "sewing-machine",
+              "state": "still"
+            },
+            "earlier": {
+              "is": "sewing-machine",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "patent",
+              "p": "p1"
+            },
+            {
+              "shot": "meet",
+              "left": "earlier",
+              "right": "machine",
+              "p": "p2",
+              "now": {
+                "earlier": "working",
+                "machine": "working"
+              }
+            },
+            {
+              "shot": "in-hand",
+              "main": "patent",
+              "p": "p3",
+              "now": {
+                "earlier": "still",
+                "machine": "still"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "map",
+          "land": "open-sea",
+          "light": "day",
+          "places": {
+            "america": {
+              "name": "America",
+              "where": "west",
+              "far": true,
+              "as": "port"
+            },
+            "london": {
+              "name": "London",
+              "where": "east",
+              "far": true,
+              "as": "city"
+            }
+          },
+          "beats": [
+            {
+              "p": "p4",
+              "show": ["america", "london"],
+              "travel": {
+                "by": "ship",
+                "from": "america",
+                "to": "london"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "street",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "thomas": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "standing"
+            },
+            "machine": {
+              "is": "sewing-machine",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "meet",
+              "left": "thomas",
+              "right": "machine",
+              "p": "p5",
+              "number": "£250",
+              "now": {
+                "thomas": "walking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "map",
+          "land": "open-sea",
+          "light": "day",
+          "places": {
+            "america": {
+              "name": "America",
+              "where": "west",
+              "far": true,
+              "as": "port"
+            },
+            "london": {
+              "name": "London",
+              "where": "east",
+              "far": true,
+              "as": "city"
+            }
+          },
+          "beats": [
+            {
+              "p": "p6",
+              "show": ["america", "london"],
+              "travel": {
+                "by": "ship",
+                "from": "london",
+                "to": "america"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "street",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "singer": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "standing"
+            },
+            "hunt": {
+              "is": "person",
+              "look": "worker",
+              "state": "standing"
+            },
+            "copy": {
+              "is": "sewing-machine",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "meet",
+              "left": "singer",
+              "right": "copy",
+              "p": "p7",
+              "now": {
+                "singer": "pointing",
+                "copy": "working"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "office",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "patent": {
+              "is": "paper",
+              "look": "page",
+              "state": "written",
+              "sign": "PATENT 3180"
+            },
+            "howe": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "standing"
+            },
+            "hunt": {
+              "is": "person",
+              "look": "worker",
+              "state": "standing"
+            },
+            "hunt-paper": {
+              "is": "paper",
+              "look": "page",
+              "state": "blank"
+            },
+            "examiner": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "meet",
+              "left": "howe",
+              "right": "patent",
+              "p": "p8",
+              "now": {
+                "howe": "walking",
+                "hunt-paper": "written",
+                "hunt": "walking"
+              }
+            },
+            {
+              "shot": "meet",
+              "left": "examiner",
+              "right": "hunt-paper",
+              "p": "p9",
+              "now": {
+                "hunt-paper": "torn",
+                "examiner": "pointing",
+                "howe": "walking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "hall",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "crowd": {
+              "is": "crowd",
+              "look": "gentlemen",
+              "state": "standing",
+              "count": 3
+            },
+            "coins": {
+              "is": "coins",
+              "state": "stacked",
+              "count": 6
+            },
+            "howe": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "crowd",
+              "p": "p10",
+              "now": {
+                "crowd": "walking",
+                "coins": "spilled",
+                "howe": "walking"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "bedroom",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "howe": {
+              "is": "person",
+              "look": "gentleman",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "howe",
+              "p": "p11",
+              "now": {
+                "howe": "lying"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "workshop",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "hunt": {
+              "is": "person",
+              "look": "worker",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "hunt",
+              "p": "p12",
+              "now": {
+                "hunt": "lying"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "field",
+          "light": "dusk",
+          "weather": "clear",
+          "things": {
+            "patent": {
+              "is": "paper",
+              "look": "page",
+              "state": "written",
+              "sign": "PATENT 3180"
+            },
+            "portrait": {
+              "is": "portrait",
+              "look": "gentleman",
+              "state": "calm"
+            },
+            "rock": {
+              "is": "rock",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "beside",
+              "main": "portrait",
+              "small": "rock",
+              "p": "p13",
+              "label": {
+                "on": "rock",
+                "text": "Peter Hale"
+              }
+            },
+            {
+              "shot": "line-up",
+              "things": ["patent", "portrait", "rock"],
+              "p": "p14"
+            }
+          ]
+        }
+      ],
+      "drawings": []
+    },
+    "title": "Patent 3180"
+  },
+  {
+    "key": "clip",
+    "dek": "One red paper clip went from hand to hand, one swap at a time, through fourteen trades.",
+    "questions": [
+      "How long did the Red Paperclip Cottage stay open?",
+      "Who was Marc Delorme?",
+      "What happened to the house before it became a café?"
+    ],
+    "paragraphs": [
+      {
+        "kind": "told",
+        "id": "p1",
+        "text": "In Vancouver, Noel Varga had one red paper clip and an idea from a children's game. He wanted to trade it up, one swap at a time, until it bought a house.",
+        "strong": ["trade it up"]
+      },
+      {
+        "kind": "told",
+        "id": "p2",
+        "text": "On July 14, 2005, he swapped it for a fish-shaped pen. It was a small start, and he knew it. That same day the pen became a hand-sculpted doorknob from Seattle.",
+        "strong": ["a hand-sculpted doorknob"]
+      },
+      {
+        "kind": "told",
+        "id": "p3",
+        "text": "On July 25 he travelled to Amherst, Massachusetts, with a friend. There the doorknob became a camp stove with fuel. On September 24 he went to California, and the stove became a petrol generator.",
+        "strong": ["a camp stove", "a petrol generator"]
+      },
+      {
+        "kind": "told",
+        "id": "p4",
+        "text": "In New York the trade fell apart. The fire department took the generator, though only for a while. He tried again. He wrote to strangers and waited for them to answer.",
+        "strong": ["took the generator"]
+      },
+      {
+        "kind": "told",
+        "id": "p5",
+        "text": "On November 16, in Maspeth, Queens, the generator bought an \"instant party\": an empty keg, an IOU for beer and a neon beer sign.",
+        "strong": ["an empty keg"]
+      },
+      {
+        "kind": "told",
+        "id": "p6",
+        "text": "On December 8 the party went to Marc Delorme, a Quebec comedian and radio personality, for a snowmobile.",
+        "strong": ["for a snowmobile"]
+      },
+      {
+        "kind": "told",
+        "id": "p7",
+        "text": "Within a week the snowmobile had turned into a two-person trip to Yahk, British Columbia, set for February. In January he gave up his spot on that trip and got a box truck.",
+        "strong": ["a two-person trip", "got a box truck"]
+      },
+      {
+        "kind": "told",
+        "id": "p8",
+        "text": "In February the truck bought a recording contract with Soundforge in Mississauga, Ontario. Each owner wanted something a little different. In April a year's rent in Phoenix bought one afternoon with Vic Marlowe.",
+        "strong": ["a recording contract", "one afternoon with Vic Marlowe"]
+      },
+      {
+        "kind": "told",
+        "id": "p9",
+        "text": "In May that afternoon became a band snow globe that moved on its own. In June he gave the snow globe to Dale Ostrow, in return for a part in a movie.",
+        "strong": ["a band snow globe", "a part in a movie"]
+      },
+      {
+        "kind": "told",
+        "id": "p10",
+        "text": "On July 12, 2006, the movie part became a two-story house at 12 Mill Street in Windle, Saskatchewan. It was the fourteenth trade, the one that got him the house he had set out to get.",
+        "strong": ["a two-story house"]
+      },
+      {
+        "kind": "told",
+        "id": "p11",
+        "text": "The house had been ordered from a Larkin's catalogue in the 1920s. The town bought it in 2006 to help its economy grow. Then it stood empty for a few years.",
+        "strong": ["stood empty"]
+      },
+      {
+        "kind": "told",
+        "id": "p12",
+        "text": "In 2010 Dana and Lee Moss bought it and opened a café called the Red Paperclip Cottage.",
+        "strong": ["the Red Paperclip Cottage"]
+      },
+      {
+        "kind": "told",
+        "id": "p13",
+        "text": "The house became a café under the name Red Paperclip Cottage. It operated until July 2026. People still stopped to take pictures of the door.",
+        "strong": ["operated until July 2026"]
+      }
+    ],
+    "cited": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13"],
+    "staging": {
+      "language": "stage-language.v1",
+      "thread": "paperclip",
+      "stages": [
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "paperclip": {
+              "is": "paperclip",
+              "state": "still"
+            },
+            "pen": {
+              "drawn": "fish-pen.v1"
+            },
+            "knob": {
+              "is": "doorknob",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "paperclip",
+              "p": "p1"
+            },
+            {
+              "shot": "meet",
+              "left": "paperclip",
+              "right": "pen",
+              "p": "p2"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "road",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "stove": {
+              "is": "stove",
+              "look": "camp",
+              "state": "cold"
+            },
+            "generator": {
+              "is": "generator",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "stove",
+              "p": "p3",
+              "now": {
+                "stove": "lit",
+                "generator": "running"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "street",
+          "light": "night",
+          "weather": "clear",
+          "things": {
+            "truck": {
+              "is": "truck",
+              "state": "parked",
+              "sign": "FIRE DEPT"
+            },
+            "man": {
+              "is": "person",
+              "look": "modern-man",
+              "state": "standing"
+            },
+            "keg": {
+              "is": "keg",
+              "state": "empty",
+              "sign": "PARTY"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "truck",
+              "p": "p4",
+              "now": {
+                "truck": "driving",
+                "man": "walking"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "keg",
+              "p": "p5"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "road",
+          "light": "day",
+          "weather": "snow",
+          "things": {
+            "snowmobile": {
+              "is": "snowmobile",
+              "state": "parked"
+            },
+            "man": {
+              "is": "person",
+              "look": "modern-man",
+              "state": "standing"
+            },
+            "friend": {
+              "is": "person",
+              "look": "modern-man",
+              "state": "standing"
+            },
+            "truck": {
+              "drawn": "box-truck.v1"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "snowmobile",
+              "p": "p6"
+            },
+            {
+              "shot": "line-up",
+              "things": ["snowmobile", "man", "friend"],
+              "p": "p7"
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "street",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "warehouse": {
+              "is": "warehouse",
+              "state": "dark",
+              "sign": "SOUNDFORGE"
+            },
+            "man": {
+              "is": "person",
+              "look": "modern-man",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "warehouse",
+              "p": "p8",
+              "now": {
+                "warehouse": "lit",
+                "man": "cheering"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "snowglobe": {
+              "is": "snow-globe",
+              "state": "still"
+            },
+            "actor": {
+              "is": "person",
+              "look": "modern-man",
+              "state": "standing"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "snowglobe",
+              "p": "p9",
+              "now": {
+                "snowglobe": "snowing"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "scene",
+          "place": "street",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "house": {
+              "is": "house",
+              "look": "cottage",
+              "state": "dark"
+            },
+            "paperclip": {
+              "is": "paperclip",
+              "state": "still"
+            }
+          },
+          "beats": [
+            {
+              "shot": "alone",
+              "main": "house",
+              "p": "p10",
+              "now": {
+                "house": "lit"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "house",
+              "p": "p11",
+              "now": {
+                "house": "dark"
+              }
+            },
+            {
+              "shot": "alone",
+              "main": "house",
+              "p": "p12",
+              "now": {
+                "house": "lit"
+              }
+            },
+            {
+              "shot": "beside",
+              "main": "house",
+              "small": "paperclip",
+              "p": "p13",
+              "label": {
+                "on": "house",
+                "text": "Red Paperclip"
+              },
+              "now": {
+                "house": "dark"
+              },
+              "light": "dusk"
+            }
+          ]
+        }
+      ],
+      "drawings": [
+        {
+          "id": "fish-pen.v1",
+          "words": "a fish-shaped pen",
+          "height": 10,
+          "rest": "table",
+          "marks": [
+            {
+              "ink": "fill",
+              "tone": "ink",
+              "paths": [[200, 240, 600, 240, 600, 440, 200, 440]]
+            }
+          ]
+        },
+        {
+          "id": "box-truck.v1",
+          "words": "a box truck: a cab at the front and a tall closed box for cargo behind it",
+          "height": 40,
+          "rest": "ground",
+          "marks": [
+            {
+              "ink": "fill",
+              "tone": "ink",
+              "paths": [[200, 240, 600, 240, 600, 440, 200, 440]]
+            }
+          ]
+        }
+      ]
+    },
+    "title": "One red paper clip"
+  }
+]

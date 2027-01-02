@@ -1,5 +1,4 @@
 import {
-  askOrderAudienceProviders,
   quickAnswerProviders,
   quickAnswerPurgeProviders,
   supplyProviders,
@@ -22,8 +21,7 @@ import { RECORDING_REASONING_HARNESS } from '@knowscroll/backend/reasoning';
 import { ENQUEUE_JOB, DATABASE, LOG_EVENT, WITH_PERSONAL_SCOPE, WORKER_CONFIG } from '../tokens.js';
 
 export const supplyWiring: Provider[] = [
-  // The worker's resolver matches free-text asks and places a question asked from a Scroll through the recording-aware
-  // harness, at the person's recording generation (D-264, D-270).
+  // The worker's resolver matches free-text asks through the recording-aware harness, at the person's recording generation (D-264, D-270).
   ...supplyProviders({
     withPersonalScope: WITH_PERSONAL_SCOPE,
     enqueueJob: ENQUEUE_JOB,
@@ -41,8 +39,6 @@ export const supplyWiring: Provider[] = [
   }),
   ...quickAnswerPurgeProviders({ database: DATABASE, logEvent: LOG_EVENT }),
 ];
-
-export const askOrderWiring: Provider[] = [...askOrderAudienceProviders({ database: DATABASE })];
 
 export const supplyConsumers: FactoryProvider = {
   provide: Symbol('worker.supplyConsumers'),

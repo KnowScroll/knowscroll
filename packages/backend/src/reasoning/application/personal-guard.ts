@@ -231,9 +231,9 @@ export function guardPersonalLedger(call: PersonalCall, ports: HarnessPorts): At
       await call.check(scope);
       return ledger.budgetUsage(scope, roleId);
     },
-    async canStartRun(scope, roleId) {
+    async canStartRun(scope, roleId, failuresPerDay) {
       await call.check(scope);
-      return ledger.canStartRun(scope, roleId);
+      return ledger.canStartRun(scope, roleId, failuresPerDay);
     },
     async reserve(scope, reservation) {
       await call.check(scope);

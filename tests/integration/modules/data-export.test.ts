@@ -144,7 +144,7 @@ describe('personal data export (real database)', () => {
       .executeTakeFirstOrThrow();
     const blocks = (scroll.reading_facts as { blocks: { id: string }[] }).blocks;
     const second = blocks[1];
-    if (second === undefined) throw new Error('the starter Scroll needs two blocks');
+    if (second === undefined) throw new Error('the story needs two paragraphs');
     const kept = await database.db
       .insertInto('experience.saved_items')
       .values({

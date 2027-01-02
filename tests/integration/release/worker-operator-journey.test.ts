@@ -167,21 +167,17 @@ describe('the worker operator command (reasoning) from the built release', () =>
     ]) {
       const result = await operator(env(), ['content', 'produce-scroll', '--topic', topic, '--dry-run']);
       expect(result.code).toBe(0);
-      // A document v3 take sends at most 16 paid requests since D-484 (`REQUEST_BOUND_V3_PER_TOPIC`): the writer run (3), the support repair's run (2)
-      // and the two support checks (11).
-      // Since #790 the plan marks every recipe document v3, `exoplanet-kinds` included, so no library recipe keeps a v1 bound of two.
-      // The writer arm is named (D-477); with no `--writer` it is MiniMax's.
+      // A story is what every recipe is made as (D-526).
       expect(result.result).toEqual({
         command: 'content produce-scroll',
-        writer: 'minimax',
         outcome: 'dry_run',
-        requestBound: 16,
+        requestBound: 150,
       });
     }
     for (const topic of ['greenhouse-unknown', '__proto__', 'greenhouse ']) {
       const refused = await operator(env(), ['content', 'produce-scroll', '--topic', topic, '--dry-run']);
       expect(refused.code).toBe(2);
-      expect(refused.result).toEqual({ result: 'topic_refused', requestBound: 2 });
+      expect(refused.result).toEqual({ result: 'topic_refused', requestBound: 150 });
     }
     expect(await handle.db.selectFrom('content.scroll_production_runs').select('id').execute()).toHaveLength(0);
     expect(await handle.db.selectFrom('reasoning.production_attempts').select('id').execute()).toHaveLength(0);

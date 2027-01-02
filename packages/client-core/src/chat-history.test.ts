@@ -201,23 +201,6 @@ describe('reading a chat’s history', () => {
     expect(lost.state()).toMatchObject({ loadingOlder: false, hasOlder: true });
   });
 
-  it('can read one held message again, with the page it came on', async () => {
-    const { server, held, state } = chat(200);
-    const version = (sequence: number) => state().messages.find((message) => message.sequence === sequence)?.version;
-    held.read(server.newest());
-    await held.openAt(100, around(100));
-    await held.older();
-    server.put(70);
-    const before = version(70);
-    expect(await held.again(70)).toBe(true);
-    expect(version(70)).not.toBe(before);
-    expect(server.asked.at(-1)).toBe('86');
-    // One of the newest came with the chat itself, so there is no page to read again.
-    expect(await held.again(190)).toBe(false);
-    server.broken = true;
-    expect(await held.again(70)).toBe(false);
-  });
-
   it('says whether it holds more than the answer it was just given', () => {
     const { server, held } = chat(40);
     expect(held.read(server.newest())).toBe(false);

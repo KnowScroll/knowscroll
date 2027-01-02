@@ -34,7 +34,7 @@ describe('the moves a reader offers from what the server admitted', () => {
     const moves = readerContinuations({ seriesPrevious: partZero, seriesNext: partTwo, related }, go);
     expect(moves.nextPart).toMatchObject({ label: 'Part 2', title: 'The second Part' });
     moves.nextPart?.onPress();
-    moves.previousPart?.();
+    moves.previous?.onPress();
     expect(moves.previous).toMatchObject({ label: 'Part 1', title: 'The first Part' });
     expect(go.mock.calls.map(([state, direction]) => [state.linkId, direction])).toEqual([
       [partTwo.linkId, 'next'],
@@ -48,7 +48,7 @@ describe('the moves a reader offers from what the server admitted', () => {
       { seriesPrevious: none, seriesNext: none, related: { status: 'unavailable', reason: 'no_related_ready' } },
       jest.fn(),
     );
-    expect(moves).toEqual({ nextPart: undefined, previousPart: undefined, previous: undefined });
+    expect(moves).toEqual({ nextPart: undefined, previous: undefined });
   });
 
   it('has no move while a continuation is still being prepared', () => {

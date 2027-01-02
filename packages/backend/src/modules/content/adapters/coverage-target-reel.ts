@@ -27,7 +27,6 @@ export interface StoredReelRevision {
 /** The twin Scroll revision the Reel's claims rest on, as stored. */
 export interface StoredTwinRevision {
   readonly explanation_unit_id: string;
-  readonly framing_kind: string | null;
   readonly provenance: unknown;
 }
 
@@ -97,8 +96,7 @@ export function coverageTargetOfReel(
     facts.data.v !== 2 ||
     facts.data.reelDurationMs !== document.data.durationMs ||
     record.twin.explanationUnitId !== row.explanation_unit_id ||
-    twin.explanation_unit_id !== row.explanation_unit_id ||
-    twin.framing_kind !== 'factual'
+    twin.explanation_unit_id !== row.explanation_unit_id
   )
     return undefined;
   const twinSupported = twinClaimsSupported(twin.provenance);
@@ -167,8 +165,7 @@ function coverageTargetOfCutroomV2Reel(
     twin === undefined ||
     record.twin === null ||
     record.twin.explanationUnitId !== row.explanation_unit_id ||
-    twin.explanation_unit_id !== row.explanation_unit_id ||
-    twin.framing_kind !== 'factual'
+    twin.explanation_unit_id !== row.explanation_unit_id
   )
     return undefined;
   const segments = reelShotSegmentsOf(record.result.shots, document.data.durationMs);

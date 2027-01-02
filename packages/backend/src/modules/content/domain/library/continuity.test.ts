@@ -62,7 +62,7 @@ describe('library series and related moves', () => {
     expect(LIBRARY_RELATED).toContainEqual({
       from: 'seasons-elsewhere',
       to: 'seasons-limits',
-      label: 'Where the simple tilt picture breaks down',
+      label: 'The year the summer did not come',
     });
     // seasons-limits is in no series, so no recipe is in two.
     expect(LIBRARY_SERIES.flatMap((series) => series.parts)).not.toContain('seasons-limits');
