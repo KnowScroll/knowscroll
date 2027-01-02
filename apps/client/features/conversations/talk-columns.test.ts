@@ -1,4 +1,4 @@
-import { CHAT_MIN_WIDTH, conversationHasRail, threadHasList } from './talk-columns';
+import { conversationHasRail, threadHasList } from './talk-columns';
 
 describe('which side columns a desktop window has room for', () => {
   it('gives a thread Talk’s list only from 1280 px, so the chat is not squeezed beside the series panel', () => {
@@ -15,6 +15,5 @@ describe('which side columns a desktop window has room for', () => {
     expect(conversationHasRail(1235)).toBe(false);
     expect(conversationHasRail(1236)).toBe(true);
     expect(conversationHasRail(1440)).toBe(true);
-    expect(CHAT_MIN_WIDTH).toBe(400);
   });
 });

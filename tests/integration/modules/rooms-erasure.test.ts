@@ -295,12 +295,12 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       .where('requested_by_account_id', '=', person.accountId)
       .executeTakeFirstOrThrow();
     expect(asking.state).toBe('queued');
-    const jobsBefore = await jobsOf(person.universeId);
+    const jobsBefore = await jobsOf('rooms.contribute', person.universeId);
     expect(jobsBefore).toBe(1);
 
     await clearRecordingPerson(database, boss, person);
 
-    expect(await jobsOf(person.universeId)).toBe(0);
+    expect(await jobsOf('rooms.contribute', person.universeId)).toBe(0);
     // The ask is ended but not handed back: its call may already have been running, so it stays counted.
     expect(
       await world.db
@@ -343,7 +343,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
         .where('room_id', '=', roomId)
         .executeTakeFirstOrThrow();
     expect(await turn()).toEqual({ state: 'queued', dispatched: false, trigger: 'unanswered_question' });
-    expect(await castJobsOf(person.universeId)).toBe(1);
+    expect(await jobsOf('rooms.cast-pass', person.universeId)).toBe(1);
     return { residents, roomId, general, person, other, turn };
   }
 
@@ -351,7 +351,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const { residents, roomId, general, person, other, turn } = await queuedResidentTurn();
     try {
       await clearRecordingPerson(database, boss, person);
-      expect(await castJobsOf(person.universeId)).toBe(0);
+      expect(await jobsOf('rooms.cast-pass', person.universeId)).toBe(0);
       // The call may already have been running, so the turn stays counted, but it is no longer queued.
       expect(await turn()).toEqual({ state: 'failed', dispatched: true, trigger: 'unanswered_question' });
       // Nothing was posted, and the other member can still ask.
@@ -376,7 +376,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       });
       expect((await deleting.request(person.authority, { receiptId })).kind).toBe('accepted');
       expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      expect(await castJobsOf(person.universeId)).toBe(0);
+      expect(await jobsOf('rooms.cast-pass', person.universeId)).toBe(0);
       expect(await turn()).toEqual({ state: 'failed', dispatched: true, trigger: 'unanswered_question' });
     } finally {
       await residents.close();
@@ -832,7 +832,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
         .where('room_id', '=', roomId)
         .executeTakeFirstOrThrow();
     expect(await summary()).toEqual({ state: 'queued', dispatched: false });
-    expect(await summaryJobsOf(person.universeId)).toBe(1);
+    expect(await jobsOf('rooms.summarise', person.universeId)).toBe(1);
     return { residents, person, summary };
   }
 
@@ -840,7 +840,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const { residents, person, summary } = await queuedSummary();
     try {
       await clearRecordingPerson(database, boss, person);
-      expect(await summaryJobsOf(person.universeId)).toBe(0);
+      expect(await jobsOf('rooms.summarise', person.universeId)).toBe(0);
       // The call may already have been running, so the window stays used, but nothing is queued.
       expect(await summary()).toEqual({ state: 'failed', dispatched: true });
     } finally {
@@ -858,16 +858,16 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       });
       expect((await deleting.request(person.authority, { receiptId })).kind).toBe('accepted');
       expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      expect(await summaryJobsOf(person.universeId)).toBe(0);
+      expect(await jobsOf('rooms.summarise', person.universeId)).toBe(0);
       expect(await summary()).toEqual({ state: 'failed', dispatched: true });
     } finally {
       await residents.close();
     }
   });
 
-  async function summaryJobsOf(universeId: string): Promise<number> {
+  async function jobsOf(queue: string, universeId: string): Promise<number> {
     const row = await sql<{ n: string }>`select count(*)::text as n from pgboss.job
-      where name = 'rooms.summarise' and data ->> 'universeId' = ${universeId}`.execute(database.db);
+      where name = ${queue} and data ->> 'universeId' = ${universeId}`.execute(database.db);
     return Number(row.rows[0]?.n ?? 0);
   }
 
@@ -937,16 +937,4 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       { status: 'deleted', maker_account_id: null },
     ]);
   });
-
-  async function castJobsOf(universeId: string): Promise<number> {
-    const row = await sql<{ n: string }>`select count(*)::text as n from pgboss.job
-      where name = 'rooms.cast-pass' and data ->> 'universeId' = ${universeId}`.execute(database.db);
-    return Number(row.rows[0]?.n ?? 0);
-  }
-
-  async function jobsOf(universeId: string): Promise<number> {
-    const row = await sql<{ n: string }>`select count(*)::text as n from pgboss.job
-      where name = 'rooms.contribute' and data ->> 'universeId' = ${universeId}`.execute(database.db);
-    return Number(row.rows[0]?.n ?? 0);
-  }
 });

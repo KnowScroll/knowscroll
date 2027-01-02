@@ -4,23 +4,10 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import { roomAcceptsPosts } from '../domain/membership.js';
 import { capOf, limitRefusal, reelDayOf } from '../domain/reels.js';
 import { receiptBase, runCommand } from './command.js';
-import {
-  ok,
-  refuse,
-  type ContentCard,
-  type ContentRef,
-  type MessageRow,
-  type Result,
-  type RoomPorts,
-} from './ports.js';
+import { ok, refuse, type ContentRef, type MessageRow, type Result, type RoomPorts } from './ports.js';
+import { isScrollCard } from './reel-view.js';
 
 type Acceptance = z.infer<typeof RoomReelAcceptanceSchema>;
-
-/** The kind of a card, from the metadata it carries. */
-function kindOfCard(card: ContentCard): 'reel' | 'scroll' | undefined {
-  if (card.status === 'available') return card.metadata.kind;
-  return card.status === 'corrected' ? card.current.metadata.kind : undefined;
-}
 
 /**
  * The Scroll a message of a discussion shows, when it is a library Scroll card a member may ask a Reel of: a message that is not removed,
@@ -34,7 +21,7 @@ async function scrollOfMessage(
   if (message === undefined || message.hidden || message.content === null || message.reelCard !== null)
     return undefined;
   const [card] = await p.readContent(scope, [message.content]);
-  if (card === undefined || kindOfCard(card) !== 'scroll') return undefined;
+  if (card === undefined || !isScrollCard(card)) return undefined;
   return card.target;
 }
 

@@ -27,7 +27,7 @@ const source = [
   '',
 ].join('\n');
 
-/** Files the rules must reject (`reported`: how many messages are expected at least) or allow (0). */
+/** Files the rules must reject (`reported: true`) or must leave alone (`false`). */
 const probes = [
   { file: `${B}/modules/experience/application/zz-probe-network.ts`, reported: true },
   { file: `${B}/modules/experience/adapters/zz-probe-network.ts`, reported: true },

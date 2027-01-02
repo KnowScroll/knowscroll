@@ -8,15 +8,15 @@ import {
   quickAnswerVerdict,
   type QuickAnswerVerdict,
 } from './quick-answer-role.js';
-import { proposeAtGeneration, type RunOwner } from './recording-runs.js';
-import { rewriteItems, sentencesOf, type QuickAnswerSupportCheck, type RunEnd } from './quick-answer-support.js';
+import { proposeAtGeneration, type RunOwner, type StartedRun } from './recording-runs.js';
+import { rewriteItems, sentencesOf, type QuickAnswerSupportCheck } from './quick-answer-support.js';
 
 /** What the model steps of one Quick answer came to, and the runs to close in the transaction that stores it. */
 export type PipelineResult =
   /** An answer a check cleared, or one that says the passages do not cover the question (no model text in it). */
-  | { readonly kind: 'shown'; readonly shown: ShownAnswer; readonly runs: readonly RunEnd[] }
+  | { readonly kind: 'shown'; readonly shown: ShownAnswer; readonly runs: readonly StartedRun[] }
   /** Nothing is shown: a step failed, or the check did not clear the answer. */
-  | { readonly kind: 'unavailable'; readonly runs: readonly RunEnd[] };
+  | { readonly kind: 'unavailable'; readonly runs: readonly StartedRun[] };
 
 export interface PipelineDeps {
   readonly harness: RecordingReasoningHarness;
@@ -102,7 +102,7 @@ async function write(
   runId: string,
   context: ReasoningContext,
   allowRepair: boolean,
-): Promise<{ readonly verdict: QuickAnswerVerdict; readonly run: RunEnd }> {
+): Promise<{ readonly verdict: QuickAnswerVerdict; readonly run: StartedRun }> {
   const { outcome, purpose } = await proposeAtGeneration(
     deps.harness,
     input.owner,

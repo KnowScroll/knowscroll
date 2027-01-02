@@ -15,7 +15,6 @@ import { gate } from '../support/fixture-model.js';
 import {
   feedHeartbeat,
   feedTurns,
-  FIND_NOTE,
   find,
   isFindCall,
   libraryScroll,
@@ -41,9 +40,8 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import type { Friend } from '../support/talk.js';
+import { seedFriend, type Friend } from '../support/talk.js';
 
-const HOUR = 3_600_000;
 const START = new Date('2026-11-01T00:30:00Z');
 
 describe('what the residents remember (real PostgreSQL, CI fixture model)', () => {
@@ -82,17 +80,17 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
   type Room = Awaited<ReturnType<typeof room>>;
 
   /** `count` messages from the members in turn, a minute apart, each with words of its own. */
-  async function talk(r: Room, count: number, label = 'topic', from = 0) {
+  async function talk(r: Room, count: number, label = 'topic') {
     const sent: string[] = [];
     for (let index = 0; index < count; index++) {
       world.clock.now = new Date(world.clock.now.getTime() + 60_000);
       const result = unwrap(
         await say(
           world,
-          r.members[(from + index) % r.members.length]!,
+          r.members[index % r.members.length]!,
           r.roomId,
           r.general,
-          `Remark ${label} number ${String(from + index + 1)} about running models`,
+          `Remark ${label} number ${String(index + 1)} about running models`,
         ),
       );
       sent.push(result.messageId);
@@ -158,7 +156,6 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
       const request = requestText(findCall);
       expect(request).toContain(`<context-item ref="memory" kind="memory">\n${MEMORY_TEXT}\n</context-item>`);
       expect(request).not.toContain('about running models');
-      expect(FIND_NOTE).toBeTruthy();
       // Twenty more messages and the next slot: one new call, one row, the text replaced.
       await talk(r, 20, 'later');
       at('2026-11-01T08:10:00Z');
@@ -573,22 +570,10 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     await look(r.slug);
     await readFeed(world, r.members[0]!, r.roomId);
     expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(before);
-    expect(HOUR).toBe(3_600_000);
   });
 
   /** A person created by the real operator sign-in (deletion needs the real lifecycle), with a claimed profile. */
   async function namedPerson(): Promise<Friend> {
-    const person = await recordingPerson(database);
-    const set = await world.friends.setProfile(person.authority, {
-      version: 'sharing.v1',
-      commandId: randomUUID(),
-      expectedProfileRevision: 0,
-      handle: `ci.${person.accountId.replaceAll('-', '').slice(0, 14)}`,
-      displayName: 'Fixture person',
-    });
-    if (set.kind !== 'ok') throw new Error('profile refused');
-    const read = await world.friends.readProfile(person.authority);
-    if (read.kind !== 'ok' || read.value.status !== 'claimed') throw new Error('profile unreadable');
-    return { ...person, person: read.value.person };
+    return seedFriend(world.db, world.friends, { person: await recordingPerson(database) });
   }
 });

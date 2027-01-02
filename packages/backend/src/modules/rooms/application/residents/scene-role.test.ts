@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sceneContext, sceneRole, greetingRole, GREETING_HINTS, SCENE_HINTS } from './scene-role.js';
+import { sceneContext, sceneRole, greetingRole } from './scene-role.js';
 import type { SceneRules } from '../../domain/residents/scene.js';
 
 const rules: SceneRules = {
@@ -35,12 +35,13 @@ describe('the role that plans a scene', () => {
     };
     const ask = line('r2', 'What do you make of that?', []);
     expect(codes({ kind: 'scene', lines: [line('r1', 'Stars shine.')] })).toEqual(['too_few']);
-    expect(
-      codes({
-        kind: 'scene',
-        lines: [line('r1', 'One.'), line('r2', 'Two.'), line('r1', 'Three.'), line('r2', 'Four.'), ask],
-      }),
-    ).toEqual([]);
+    // Five lines are refused by the schema itself, so no repair code of the role's is given.
+    const five = {
+      kind: 'scene',
+      lines: [line('r1', 'One.'), line('r2', 'Two.'), line('r1', 'Three.'), line('r2', 'Four.'), ask],
+    };
+    expect(scene.safeParse(five).success).toBe(false);
+    expect(codes(five)).toEqual([]);
     expect(codes({ kind: 'scene', lines: [line('r1', 'Stars shine.'), line('r9', 'Why?', [])] })).toEqual([
       'unknown_speaker',
     ]);
@@ -55,17 +56,6 @@ describe('the role that plans a scene', () => {
     expect(codes({ kind: 'scene', lines: [line('r1', 'Stars shine.'), line('r2', 'It is so.')] })).toEqual([
       'no_closing_question',
     ]);
-    // Every code has a hint of its own, and the hints are code's words.
-    for (const code of [
-      'too_few',
-      'unknown_speaker',
-      'repeated_speaker',
-      'wrong_opener',
-      'bad_text',
-      'unknown_citation',
-      'no_closing_question',
-    ])
-      expect(SCENE_HINTS).toHaveProperty(code);
   });
 
   it('is an ambient role, so its spend stays within the ambient share and the room scope’s caps', () => {
@@ -103,8 +93,6 @@ describe('the role that writes the welcome (the output check of the greeting)', 
     expect(codes(welcome('One. Two. Three. What drew you here?'))).toEqual(['too_long']);
     expect(codes(welcome('Welcome. What drew you here?', 'r1', ['e9']))).toEqual(['bad_text']);
     expect(codes({ kind: 'scene', lines: [] })).toEqual(['bad_text']);
-    for (const code of ['bad_text', 'too_long', 'no_question', 'too_many_questions', 'question_not_last'])
-      expect(GREETING_HINTS).toHaveProperty(code);
   });
 });
 

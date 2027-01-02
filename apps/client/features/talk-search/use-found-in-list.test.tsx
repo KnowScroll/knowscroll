@@ -35,8 +35,6 @@ const setup = (given: Given) =>
   );
 
 describe('a found message among the messages of its chat', () => {
-  beforeEach(() => focus.mockClear());
-
   it('counts what is new as read only once the newest message is in view', async () => {
     opensAtFound(found);
     const { result, rerender } = await setup({ opening: { found }, away: true });

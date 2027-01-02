@@ -8,6 +8,7 @@
  * against library passages by `application/residents/scene-pass.ts`.
  */
 import { turnsAvailable, type AllowanceRates } from './allowance.js';
+import { sentencesIn } from './cast.js';
 import { textProblem } from './contribution.js';
 import { voiceProblem } from './feed.js';
 import { ROLE_RULES, type ResidentId, type ResidentRole } from './roles.js';
@@ -177,12 +178,6 @@ export interface SceneRules {
   readonly maxLines: number;
 }
 
-const sentenceCount = (text: string): number =>
-  text
-    .split(/[.!?…]+(?:\s+|$)/u)
-    .map((part) => part.trim())
-    .filter((part) => part !== '').length;
-
 const endsAsking = (text: string): boolean => /\?["'”’)\]]*$/u.test(text.trim());
 
 /** The words of one line: no link, no claim to be a person, no name or mention, no words of a self, and short. */
@@ -190,7 +185,7 @@ function lineTextProblem(text: string): boolean {
   return (
     textProblem(text, SCENE_RULES.lineMaxChars) !== undefined ||
     text.includes('@') ||
-    sentenceCount(text) > SCENE_RULES.lineMaxSentences ||
+    sentencesIn(text) > SCENE_RULES.lineMaxSentences ||
     voiceProblem(text) !== undefined
   );
 }
@@ -224,7 +219,7 @@ export function sceneProblem(lines: readonly PlannedLine[], rules: SceneRules): 
 export function uncitedLines(lines: readonly PlannedLine[]): readonly number[] {
   return lines.flatMap((line, index) => {
     if (line.cites.length > 0) return [];
-    const onlyAsks = endsAsking(line.text) && sentenceCount(line.text) <= 1 && !/\d/u.test(line.text);
+    const onlyAsks = endsAsking(line.text) && sentencesIn(line.text) <= 1 && !/\d/u.test(line.text);
     return onlyAsks ? [] : [index];
   });
 }
@@ -270,7 +265,7 @@ export function greetingProblem(text: string): { readonly problem: GreetingProbl
   const trimmed = text.trim();
   const structuralText = textProblem(trimmed, 600) !== undefined || trimmed.includes('@');
   if (structuralText) return { problem: 'bad_text' };
-  const sentences = sentenceCount(trimmed);
+  const sentences = sentencesIn(trimmed);
   if (sentences > GREETING_MAX_SENTENCES) return { problem: 'too_long' };
   const questions = (trimmed.match(/\?/gu) ?? []).length;
   if (questions === 0) return { problem: 'no_question' };

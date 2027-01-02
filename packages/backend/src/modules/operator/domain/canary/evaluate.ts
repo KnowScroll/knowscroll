@@ -450,11 +450,6 @@ export function evaluateCanary(run: CanaryRun, options: { readonly strict?: bool
   const notExercised = checks.filter((check) => check.status === 'not_exercised').map((check) => check.code);
   const unfinished = notExercised.length > 0 || checks.some((check) => check.status === 'inconclusive');
 
-  const jobs = run.reads?.jobs ?? [];
-  const jobCount = (dead: boolean) =>
-    jobs
-      .filter((row) => row.queue.endsWith(DEAD_LETTER_SUFFIX) === dead && (dead || row.state === 'failed'))
-      .reduce((sum, row) => sum + row.count, 0);
   return {
     passed: violations.length === 0 && !(strict && unfinished),
     strict,
@@ -464,7 +459,7 @@ export function evaluateCanary(run: CanaryRun, options: { readonly strict?: bool
     personas: run.personas.map((persona) => summaryOf(persona, rereads.lastResort)),
     planner: tally(run.reads?.planner ?? []),
     geography: tally(run.reads?.geography ?? []),
-    jobs: { failed: jobCount(false), deadLettered: jobCount(true) },
+    jobs: { failed: total('job_failed'), deadLettered: total('job_dead_lettered') },
     composerPolicies: Object.fromEntries((run.reads?.policies ?? []).map((row) => [row.label, row.count])),
     spend: {
       supplyRequests: run.reads?.supply.requests ?? 0,

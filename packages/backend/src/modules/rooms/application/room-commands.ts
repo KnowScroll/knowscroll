@@ -9,7 +9,8 @@ import {
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
 import { receiptBase, runCommand } from './command.js';
-import { joinOutcome, startingAiLevel } from './joining.js';
+import { defaultAiLevel } from '../domain/membership.js';
+import { joinOutcome } from './joining.js';
 import { tellJoined } from './joined-notice.js';
 import { sendOut, settleAfterExit } from './member-exit.js';
 import { mayInvite } from '../domain/private-rooms.js';
@@ -46,7 +47,7 @@ export function makeRoomCommands(p: RoomPorts) {
           const decision = await joinOutcome(p, scope, entered);
           if (!decision.allowed) return refuse('unavailable');
           return ok(async () => {
-            await p.rooms.join(lock, owner.accountId, startingAiLevel(standing.room.kind), now);
+            await p.rooms.join(lock, owner.accountId, defaultAiLevel(standing.room.kind), now);
             // Someone came in: the members who asked to hear of it are told, as the notices module has it (a notice, never a push).
             await tellJoined(p, scope, entered, now);
             return RoomJoinAcceptanceSchema.parse({

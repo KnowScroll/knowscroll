@@ -6,7 +6,7 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { dayStartOf } from '../domain/residents/feed.js';
+import { utcDayStart } from '../domain/residents/contribution.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
 import { POST_RULES, checkSource, mayPost, postTextProblem } from '../domain/posts.js';
 import { scheduleCastCheck } from './residents/cast-schedule.js';
@@ -84,7 +84,8 @@ export function makePostCommands(p: RoomPorts) {
               result,
             });
           if (existing !== undefined) return ok(() => Promise.resolve(accepted(existing, 'already_there')));
-          if (!mayPost(await p.posts.postsSince(lock, owner.accountId, dayStartOf(now)))) return refuse('rate_limited');
+          if (!mayPost(await p.posts.postsSince(lock, owner.accountId, utcDayStart(now))))
+            return refuse('rate_limited');
           return ok(async () => {
             const discussionId = p.newId();
             await p.discussions.create(lock, {

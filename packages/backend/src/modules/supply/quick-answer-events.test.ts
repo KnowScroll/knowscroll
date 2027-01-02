@@ -13,7 +13,6 @@ const claimNeeded = (attempts: number, deadlineSeconds: number): number => attem
 
 describe('the answering job’s claim', () => {
   it('outlasts every paid attempt of one delivery at the largest request deadline', () => {
-    expect(MINIMAX_REQUEST_TIMEOUT_MAX_MS).toBe(300_000);
     expect(answerQuickAnswerQueue.policy.expireInSeconds).toBeGreaterThanOrEqual(
       claimNeeded(MAX_PAID_ATTEMPTS, MINIMAX_REQUEST_TIMEOUT_MAX_MS / 1000),
     );

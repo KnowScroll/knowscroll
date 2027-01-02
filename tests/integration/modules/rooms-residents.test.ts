@@ -141,13 +141,9 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
   }
 
   /** Runs the check that is due, then the model call it queued, over a fixture model playing `scenario`. */
-  async function runTurn(
-    room: Gathering,
-    scenario: FixtureScenario,
-    options: { minutesAfter?: number; settings?: typeof fixtureSettings } = {},
-  ) {
+  async function runTurn(scenario: FixtureScenario, options: { settings?: typeof fixtureSettings } = {}) {
     const check = lastCheck();
-    world.clock.now = new Date(check.startAfter!.getTime() + (options.minutesAfter ?? 0) * MINUTE);
+    world.clock.now = check.startAfter!;
     const before = world.castPasses.length;
     await decide(check.job);
     const model = fixtureModel(() => scenario, { label: 'rooms-residents' });
@@ -159,13 +155,11 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
   describe('the quiet room', () => {
     it('makes no call, queues nothing and writes no turn when nobody asks anything, however long it is left alone', async () => {
       const room = await gathering();
-      const model = fixtureModel(() => explains(), { label: 'idle' });
       unwrap(await say(world, room.asha, room.roomId, room.general, 'thanks, that helps a lot'));
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'I think the tilt matters more than distance'));
       at(60);
       expect(world.castChecks.filter((check) => check.job.roomId === room.roomId)).toEqual([]);
       expect(await turnsOf(room.roomId)).toEqual([]);
-      expect(model.calls).toHaveLength(0);
     });
 
     it('queues nothing in a world that has not turned residents on', async () => {
@@ -194,7 +188,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect(check.job).toMatchObject({ trigger: 'unanswered_question', roomId: room.roomId, round: 0 });
       expect(check.startAfter!.getTime()).toBe(START.getTime() + 5 * MINUTE);
 
-      const { model } = await runTurn(room, explains());
+      const { model } = await runTurn(explains());
       expect(model.calls).toHaveLength(1);
 
       const [turn] = await turnsOf(room.roomId);
@@ -271,10 +265,8 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       at(3);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'The Moon pulls on the oceans'));
       world.clock.now = check.startAfter!;
-      const model = fixtureModel(() => explains(), { label: 'no-call' });
       await decide(check.job);
       expect(await turnsOf(room.roomId)).toEqual([]);
-      expect(model.calls).toHaveLength(0);
       expect(world.castPasses.filter((pass) => pass.job.roomId === room.roomId)).toEqual([]);
     });
 
@@ -282,10 +274,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const room = await gathering();
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why is the sky blue in the daytime?'));
-      await runTurn(
-        room,
-        explains('Air scatters blue light more than red, so blue reaches your eyes from every side.'),
-      );
+      await runTurn(explains('Air scatters blue light more than red, so blue reaches your eyes from every side.'));
       const first = await turnsOf(room.roomId);
       expect(first).toHaveLength(1);
       // The same job delivered again, and a later look at the same message, change nothing.
@@ -358,7 +347,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       unwrap(await setPreferences(world, room.ravi, room.roomId, { keepOut: true }));
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      const { model } = await runTurn(room, explains());
+      const { model } = await runTurn(explains());
       expect(await turnsOf(room.roomId)).toEqual([]);
       expect(model.calls).toHaveLength(0);
     });
@@ -369,7 +358,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       at(1);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'KENJI-PRIVATE-WORDS about the Moon'));
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      const { model } = await runTurn(room, explains());
+      const { model } = await runTurn(explains());
       expect(model.calls).toHaveLength(1);
       const sent = model.calls[0]!.request.user;
       expect(sent).toContain("[a member's message]");
@@ -396,7 +385,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       );
       expect(lastCheck().job.trigger).toBe('overstated_claim');
       expect(lastCheck().startAfter!.getTime()).toBe(START.getTime() + 3 * MINUTE);
-      const { model } = await runTurn(room, pushesBack());
+      const { model } = await runTurn(pushesBack());
       expect(model.calls).toHaveLength(1);
       // Delivered again: still one.
       await decide(lastCheck().job);
@@ -421,7 +410,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       unwrap(
         await say(world, quiet.kenji, quiet.roomId, quiet.general, 'That is 100% how the seasons work, obviously'),
       );
-      await runTurn(quiet, answer('nothing_to_add', ''));
+      await runTurn(answer('nothing_to_add', ''));
       expect(await turnsOf(quiet.roomId)).toMatchObject([
         { trigger: 'overstated_claim', state: 'declined', dispatched: true },
       ]);
@@ -433,7 +422,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       unwrap(await setPresence(world, newcomer, fresh.roomId));
       at(1);
       unwrap(await say(world, newcomer, fresh.roomId, fresh.general, 'Everyone knows the seasons come from distance'));
-      const { model: none } = await runTurn(fresh, pushesBack());
+      const { model: none } = await runTurn(pushesBack());
       expect(none.calls).toHaveLength(0);
       expect(await turnsOf(fresh.roomId)).toEqual([]);
     });
@@ -442,12 +431,12 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const room = await gathering();
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      await runTurn(room, explains('It is always the tilt, obviously, and the distance never matters at all.'));
+      await runTurn(explains('It is always the tilt, obviously, and the distance never matters at all.'));
       const reply = lastCheck();
       expect(reply.job.trigger).toBe('answer_overstated');
       expect(reply.startAfter!.getTime()).toBe(world.clock.now.getTime() + MINUTE);
 
-      await runTurn(room, pushesBack('Does the distance really never matter, even a little?'));
+      await runTurn(pushesBack('Does the distance really never matter, even a little?'));
       expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega', 'Rook']);
       // The reply to a reply is never scheduled, and the question cannot be answered a third time.
       expect(lastCheck().job.trigger).toBe('answer_overstated');
@@ -460,7 +449,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const other = await gathering();
       at(1);
       unwrap(await say(world, other.ravi, other.roomId, other.general, 'Why do we have seasons at all?'));
-      await runTurn(other, explains('It is always the tilt, obviously, and the distance never matters at all.'));
+      await runTurn(explains('It is always the tilt, obviously, and the distance never matters at all.'));
       const pending = lastCheck();
       unwrap(await say(world, other.kenji, other.roomId, other.general, 'Hm, not sure about that'));
       world.clock.now = pending.startAfter!;
@@ -474,12 +463,11 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const room = await gathering();
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      await runTurn(room, explains());
+      await runTurn(explains());
 
       // A second question at once: only one human message since the last turn.
       at(10);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'What causes the tides in the sea?'));
-      const model = fixtureModel(() => explains(), { label: 'ratio' });
       const passes = world.castPasses.length;
       const messagesBefore = (await view(room.asha, room)).messages.length;
       world.clock.now = lastCheck().startAfter!;
@@ -495,7 +483,6 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect(turns[1]!.caps).toMatchObject({ humanSinceLastTurn: 1 });
       // A refusal posts nothing, shows nothing and queues no call.
       expect(world.castPasses).toHaveLength(passes);
-      expect(model.calls).toHaveLength(0);
       const read = await view(room.asha, room);
       expect(read.messages).toHaveLength(messagesBefore);
       expect(read.inhabitants.map((entry) => entry.ask)).toEqual(['available', 'available']);
@@ -506,7 +493,6 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'I wondered that too'));
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'How does the Sun fit into the tides?'));
       await runTurn(
-        room,
         explains(
           'The Sun pulls too, about half as strongly as the Moon, so it sometimes helps and sometimes works against it.',
         ),
@@ -527,7 +513,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       for (const question of questions) {
         at(minute);
         unwrap(await say(world, room.ravi, room.roomId, room.general, question));
-        await runTurn(room, explains(`A short answer to: ${question}`));
+        await runTurn(explains(`A short answer to: ${question}`));
         await chatter(room);
         minute += 5;
       }
@@ -547,7 +533,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
           "so we've proven it, the Moon alone makes the tides",
         ),
       );
-      await runTurn(skeptics, pushesBack());
+      await runTurn(pushesBack());
       await chatter(skeptics);
       at(8);
       unwrap(
@@ -559,7 +545,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
           'It is obviously the Sun that makes the seasons',
         ),
       );
-      await runTurn(skeptics, pushesBack('Is it not the tilt rather than the Sun’s distance?'));
+      await runTurn(pushesBack('Is it not the tilt rather than the Sun’s distance?'));
       expect((await turnsOf(skeptics.roomId)).at(-1)).toMatchObject({ state: 'refused', decided_by: 'person_hour' });
     });
 
@@ -588,7 +574,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       // Forty-one turns spent against fifty hours earned (a hundred turns): the forty-first is allowed, though it would have broken the old cap.
       await earnPresence(world, room.roomId, 50);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      await runTurn(room, explains());
+      await runTurn(explains());
       const [spoke] = (await turnsOf(room.roomId)).filter(
         (turn) => turn.trigger === 'unanswered_question' && turn.state !== 'declined',
       );
@@ -599,7 +585,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       await chatter(room);
       at(30);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'What causes the tides in the sea?'));
-      await runTurn(room, explains());
+      await runTurn(explains());
       expect((await turnsOf(room.roomId)).at(-1)).toMatchObject({ state: 'refused', decided_by: 'allowance' });
     });
   });
@@ -735,7 +721,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       unwrap(await setPreferences(world, room.asha, room.roomId, { aiLevel: 'quieter' }));
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      await runTurn(room, explains());
+      await runTurn(explains());
 
       const lively = (await view(room.ravi, room)).messages.at(-1);
       const quieter = (await view(room.asha, room)).messages.at(-1);
@@ -769,7 +755,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
         unwrap(await setPreferences(world, person, room.roomId, { aiLevel: 'off' }));
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      const { model } = await runTurn(room, explains());
+      const { model } = await runTurn(explains());
       expect(model.calls).toHaveLength(0);
       expect(await turnsOf(room.roomId)).toEqual([]);
     });
@@ -797,7 +783,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect(world.castChecks).toHaveLength(checksBefore + 1);
       expect(lastCheck().job.round).toBe(1);
       // The hold lapses by itself and the turn goes ahead.
-      const { model } = await runTurn(room, explains());
+      const { model } = await runTurn(explains());
       expect(model.calls).toHaveLength(1);
       expect(await turnsOf(room.roomId)).toMatchObject([{ state: 'completed' }]);
     });
@@ -840,11 +826,11 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       };
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      await runTurn(room, explains(), { settings: tight });
+      await runTurn(explains(), { settings: tight });
       await chatter(room);
       at(12);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'What causes the tides in the sea?'));
-      const spent = await runTurn(room, explains('unused'), { settings: tight });
+      const spent = await runTurn(explains('unused'), { settings: tight });
       // The router allowed it; the room scope had nothing left, so nothing was sent and the turn was handed back.
       expect(spent.model.calls).toHaveLength(0);
       expect((await turnsOf(room.roomId)).at(-1)).toMatchObject({ state: 'failed', dispatched: false });
@@ -863,7 +849,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const noShare = { ...fixtureSettings, ambientSharePercent: 0 };
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      const { model } = await runTurn(room, explains(), { settings: noShare });
+      const { model } = await runTurn(explains(), { settings: noShare });
       expect(model.calls).toHaveLength(0);
       expect((await turnsOf(room.roomId)).at(-1)).toMatchObject({ state: 'failed', dispatched: false });
       // The same day, an ask still goes through.
@@ -933,8 +919,8 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const before = await rowsIn(world.db, schemas);
       at(1);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-      await runTurn(room, explains('It is always the tilt, obviously, and the distance never matters at all.'));
-      await runTurn(room, pushesBack());
+      await runTurn(explains('It is always the tilt, obviously, and the distance never matters at all.'));
+      await runTurn(pushesBack());
       unwrap(await ask(world, room.kenji, room.roomId, room.general, 'explainer'));
       expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega', 'Rook']);
       expect(await rowsIn(world.db, schemas)).toBe(before);
@@ -945,10 +931,10 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
     const room = await gathering();
     at(1);
     unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
-    await runTurn(room, explains());
+    await runTurn(explains());
     at(20);
     unwrap(await say(world, room.kenji, room.roomId, room.general, 'What causes the tides in the sea?'));
-    await runTurn(room, explains());
+    await runTurn(explains());
     unwrap(await ask(world, room.asha, room.roomId, room.general, 'skeptic'));
 
     const panels = await readOperatorPanelsFor(world.db)();

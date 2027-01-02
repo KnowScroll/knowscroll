@@ -14,13 +14,13 @@ describe('canonical-lattice.v2 layout (pure)', () => {
     expect(new Set(first.map(({ i, j }) => `${i},${j}`)).size).toBe(49);
     expect(first.every(({ i, j }) => Math.abs(i) <= 3 && Math.abs(j) <= 3)).toBe(true);
     expect(spiralCell(0)).toEqual({ i: 0, j: 0 });
-    // Cells go outward ring by ring and the next number is always a neighbour of the last one or on the next ring.
+    // Cells go outward ring by ring and the next number is always a neighbour of the last one.
     for (let n = 1; n < 2_000; n++) {
       const a = spiralCell(n - 1),
         b = spiralCell(n);
       const ring = (c: { i: number; j: number }) => Math.max(Math.abs(c.i), Math.abs(c.j));
       expect(ring(b)).toBeGreaterThanOrEqual(ring(a));
-      expect(Math.max(Math.abs(a.i - b.i), Math.abs(a.j - b.j))).toBeLessThanOrEqual(2 * ring(b));
+      expect(Math.max(Math.abs(a.i - b.i), Math.abs(a.j - b.j))).toBe(1);
     }
   });
   it('names a cell for ever: pinned cells and anchors', () => {
@@ -72,8 +72,5 @@ describe('canonical-lattice.v2 layout (pure)', () => {
       last = Math.hypot(x, y);
     }
     expect(seen.size).toBe(600);
-    // The same ordinal is the same place however the table was grown.
-    expect(planetOffset(5)).toEqual(planetOffset(5));
-    expect(planetOffset(599)).toEqual(planetOffset(599));
   });
 });

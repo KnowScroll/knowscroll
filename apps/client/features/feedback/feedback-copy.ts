@@ -64,9 +64,8 @@ export function receiptLine(
 }
 
 /** What happens next, said plainly (P03 card 4). */
-export function whatHappensNext(kind: ReportFlowState['kind'], target: FeedbackTarget): string {
+export function whatHappensNext(kind: ReportFlowState['kind']): string {
   if (kind === 'content_error') return 'Thanks — if we correct it you’ll see a Corrected tag.';
-  if (target.kind === 'room_message') return 'Our safety team will review it. You don’t need to do anything else.';
   return 'Our safety team will review it. You don’t need to do anything else.';
 }
 

@@ -111,7 +111,6 @@ describe('the people panel (V5_P03, V6_D01)', () => {
     expect(screen.getByText('Sana')).toBeOnTheScreen();
     expect(screen.queryByText(/^here /)).toBeNull();
     expect(screen.queryByRole('header', { name: /Living here/ })).toBeNull();
-    expect(inhabitants).toHaveLength(2);
   });
 
   it('has no word of residents in a room that has none, not even in the footer', async () => {

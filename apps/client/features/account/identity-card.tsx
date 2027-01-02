@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { AccountScope, FriendsSession, FriendsState } from '@knowscroll/client-core';
 import { SharingHandleSchema, isPublicLabel } from '@knowscroll/contracts';
-import { borderWidth, content, elevation, radius, spacing, target } from '@knowscroll/design-tokens';
-import { Banner, Button, Text, useTypeStyle } from '@knowscroll/ui';
+import { borderWidth, content, elevation, radius, spacing } from '@knowscroll/design-tokens';
+import { Banner, Button, Text } from '@knowscroll/ui';
+import { FriendField } from '../friends/friend-field';
 import { useFriendsSession } from '../friends/use-friends-session';
 
 interface Profile {
@@ -21,51 +22,6 @@ function useFriendsState(session: FriendsSession): FriendsState {
   const subscribe = useCallback((listener: () => void) => session.subscribe(listener), [session]);
   const snapshot = useCallback(() => session.getState(), [session]);
   return useSyncExternalStore(subscribe, snapshot, snapshot);
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  maxLength,
-  disabled,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly maxLength: number;
-  readonly disabled: boolean;
-}) {
-  const type = useTypeStyle('bodyS');
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={styles.field}>
-      <Text variant="uiS">{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        value={value}
-        onChangeText={onChange}
-        maxLength={maxLength}
-        editable={!disabled}
-        autoComplete="off"
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        allowFontScaling={false}
-        style={[
-          styles.input,
-          {
-            fontFamily: type.fontFamily,
-            fontSize: type.fontSize,
-            lineHeight: type.lineHeight,
-            borderColor: focused ? content.accent : content.ink,
-          },
-        ]}
-      />
-    </View>
-  );
 }
 
 /**
@@ -118,8 +74,14 @@ function ProfileEditor({
 
   return (
     <View style={styles.editor}>
-      <Field label="Display name" value={displayName} maxLength={80} onChange={setDisplayName} disabled={pending} />
-      <Field label="Your handle" value={handle} maxLength={24} onChange={setHandle} disabled={pending} />
+      <FriendField
+        label="Display name"
+        value={displayName}
+        maxLength={80}
+        onChange={setDisplayName}
+        disabled={pending}
+      />
+      <FriendField label="Your handle" value={handle} maxLength={24} onChange={setHandle} disabled={pending} />
       <Text variant="meta" color={content.ink2}>
         3 to 24 lowercase letters or numbers; single dots and underscores can separate them. Friends find you by it.
       </Text>
@@ -281,17 +243,6 @@ const styles = StyleSheet.create({
   initial: { color: content.onContinue },
   who: { flex: 1, minWidth: 0 },
   name: { fontWeight: '700' },
-  address: { fontWeight: '700' },
   editor: { gap: spacing[3] },
   actions: { flexDirection: 'row', gap: spacing[3] },
-  field: { gap: spacing[2] },
-  input: {
-    color: content.ink,
-    backgroundColor: content.paper2,
-    minHeight: target.comfortable,
-    borderWidth: borderWidth.regular,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing['3.5'],
-    paddingVertical: spacing[3],
-  },
 });

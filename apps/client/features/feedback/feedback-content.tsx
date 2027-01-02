@@ -39,10 +39,6 @@ export interface FeedbackContentProps {
   readonly onNotInterested?: () => Promise<boolean>;
 }
 
-function useFlow(flow: ReportFlow): ReportFlowState {
-  return useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
-}
-
 function Heading({ children }: { readonly children: string }) {
   return (
     <Text variant="displayL" heading={3}>
@@ -247,7 +243,7 @@ function Received({
         <Icon name="check" size={26} />
         <Heading>Report received</Heading>
       </View>
-      <Text variant="bodyS">{whatHappensNext(state.kind, target)}</Text>
+      <Text variant="bodyS">{whatHappensNext(state.kind)}</Text>
       <View style={styles.receipt}>
         <Text variant="monoXs" color={content.ink2}>
           Receipt
@@ -299,7 +295,7 @@ function Queued({ onClose }: { readonly onClose: () => void }) {
 export function FeedbackContent({ scope, target, start, onClose, onNotInterested }: FeedbackContentProps) {
   const store = useFeedbackStore(scope);
   const [flow] = useState(() => createReportFlow({ target, start, newId: newCommandId, store }));
-  const state = useFlow(flow);
+  const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState);
   switch (state.step) {
     case 'menu':
       return target.kind === 'asset' ? (

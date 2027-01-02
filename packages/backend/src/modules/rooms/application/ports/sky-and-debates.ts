@@ -5,9 +5,6 @@ import type { RoomLock } from './rooms.js';
 
 // --- The sky and debates (migration 0085) ------------------------------------------
 
-/** The act of a stored star: a Useful answer or a closed debate. */
-export type StarActName = StarAct;
-
 export interface StarRecord {
   readonly starId: string;
   readonly act: StarAct;
@@ -39,14 +36,14 @@ export interface SkyFigures {
  */
 export interface SkyStore {
   lock(lock: RoomLock): Promise<void>;
-  hasStar(lock: RoomLock, act: StarActName, sourceKey: string): Promise<boolean>;
+  hasStar(lock: RoomLock, act: StarAct, sourceKey: string): Promise<boolean>;
   starsOn(lock: RoomLock, day: string): Promise<number>;
   starTotal(lock: RoomLock): Promise<number>;
   insertStar(lock: RoomLock, star: StarRecord): Promise<void>;
   latestStars(
     lock: RoomLock,
     limit: number,
-  ): Promise<readonly { act: StarActName; sourceKey: string; day: string; constellation: number }[]>;
+  ): Promise<readonly { act: StarAct; sourceKey: string; day: string; constellation: number }[]>;
   /**
    * The rows that stars of these acts point at: the marked answers. Read only for a sky read, which has no star's account to give:
    * a star holds none, so who wrote an answer is found from the message itself (D-341).
