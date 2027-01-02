@@ -73,6 +73,16 @@ function isRoomsRequest(request: Pick<Request, 'method' | 'path'>): boolean {
   );
 }
 
+/**
+ * Everything under `/v1/` answers `private, no-store`, a refusal included, whether a route is there or not: with no list
+ * and no look at the method, a closed or operator route cannot be told from a missing one, and a new route cannot be
+ * forgotten. `/s/` holds the one other private route of the contract. `/auth/` has its own rule (noStoreForAuth).
+ */
+function isPrivatePath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return lower.startsWith('/v1/') || lower.startsWith('/s/');
+}
+
 const storage = new AsyncLocalStorage<RequestContext>();
 
 /** The context of the request being handled, if any. */
@@ -107,14 +117,7 @@ export function requestContextMiddleware(logEvent: LogEvent) {
       ...(saved ? { problemFamily: 'saved-list' as const } : {}),
       ...(region ? { problemFamily: 'region-encounter' as const } : {}),
     };
-    if (social) response.setHeader('cache-control', 'private, no-store');
-    if (keep) response.setHeader('cache-control', 'private, no-store');
-    if (removal) response.setHeader('cache-control', 'private, no-store');
-    if (privacy) response.setHeader('cache-control', 'private, no-store');
-    if (recording) response.setHeader('cache-control', 'private, no-store');
-    if (saved) response.setHeader('cache-control', 'private, no-store');
-    if (formation) response.setHeader('cache-control', 'private, no-store');
-    if (region) response.setHeader('cache-control', 'private, no-store');
+    if (isPrivatePath(request.path)) response.setHeader('cache-control', 'private, no-store');
     const startedAt = performance.now();
     response.setHeader('x-request-id', context.requestId);
     let logged = false;

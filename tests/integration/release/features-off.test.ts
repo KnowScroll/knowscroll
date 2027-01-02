@@ -100,7 +100,7 @@ describe('the installed API and worker with every feature off', () => {
         authorization: `Bearer test.${person.accountId}`,
         'x-ks-scope': `${person.accountId}:1`,
       },
-      ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
+      ...(method === 'GET' || method === 'HEAD' ? {} : { body: JSON.stringify(body) }),
     });
 
   const open = (person: FixturePerson, target: { kind: 'reel' | 'scroll'; assetId: string }) =>
@@ -177,6 +177,32 @@ describe('the installed API and worker with every feature off', () => {
       if (on.status === 404) closed.push(path);
     }
     expect({ open, closed }).toEqual({ open: [], closed: [] });
+  });
+
+  it('tells a closed route and an operator route from a missing one by nothing, whoever asks', async () => {
+    /** Status, body and every header but the request's own ID and the clock. */
+    const everything = async (response: Response) => {
+      const headers = [...response.headers].filter(([name]) => name !== 'x-request-id' && name !== 'date');
+      return { status: response.status, headers, body: await response.text() };
+    };
+    const asked = [
+      { method: 'GET', closed: '/v1/rooms/list', operator: '/v1/operator/panels' },
+      { method: 'POST', closed: '/v1/rooms/list', operator: `/v1/operator/review/${randomUUID()}/1/release` },
+      { method: 'HEAD', closed: '/v1/rooms/list', operator: '/v1/operator/panels' },
+    ];
+    for (const { method, closed, operator } of asked) {
+      const callers = {
+        stranger: (path: string) => fetch(origin + path, { method }),
+        'no operator': (path: string) => send(without, path, {}, method),
+      };
+      for (const [caller, ask] of Object.entries(callers)) {
+        const missing = await everything(await ask('/v1/operator/no-such-route'));
+        expect(missing.status, `${caller} ${method}`).toBe(caller === 'stranger' ? 401 : 404);
+        expect(missing.headers).toContainEqual(['cache-control', 'private, no-store']);
+        for (const path of [closed, operator])
+          expect(await everything(await ask(path)), `${caller} ${method} ${path}`).toEqual(missing);
+      }
+    }
   });
 
   it('opens a Reel by its address only for the other person', async () => {
