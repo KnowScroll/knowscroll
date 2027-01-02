@@ -63,8 +63,6 @@ export interface SerperOptions {
   readonly timeoutMs: number;
   /** Test seam only; the composition root never passes it. */
   readonly fetch?: typeof fetch;
-  /** Test seam only; the composition root never passes it. */
-  readonly url?: string;
 }
 
 /** Reads at most {@link MAX_RESPONSE_BYTES}; `undefined` for a larger or non-UTF-8 body. */
@@ -146,7 +144,6 @@ function outcomeOfStatus(status: number): SearchOutcome {
  */
 export function serperSearch(options: SerperOptions): WebSearch {
   const fetchImplementation = options.fetch ?? fetch;
-  const url = options.url ?? SERPER_SEARCH_URL;
   return async (query): Promise<SearchOutcome> => {
     try {
       assertOutsideTransaction('serper');
@@ -159,7 +156,7 @@ export function serperSearch(options: SerperOptions): WebSearch {
     try {
       let response: Response;
       try {
-        response = await fetchImplementation(url, {
+        response = await fetchImplementation(SERPER_SEARCH_URL, {
           method: 'POST',
           redirect: 'manual',
           signal: controller.signal,
