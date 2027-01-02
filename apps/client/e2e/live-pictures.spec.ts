@@ -270,7 +270,8 @@ test.describe('the frame page of a live code picture', () => {
     const ticks = async () => (await seen()).length;
     await expect.poll(async () => (await seen()).at(-1)).toBeGreaterThan(0.5);
     await toFrame(page, { type: 'ks-visible', visible: false });
-    // Once the page has drawn again it has been told.
+    // The frame has heard it (this page keeps every message, after the frame's own listener), and has drawn its last step.
+    await expect.poll(async () => (await messages(page)).some(({ type }) => type === 'ks-visible')).toBe(true);
     await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
     const stopped = await ticks();
     await page.waitForTimeout(300);

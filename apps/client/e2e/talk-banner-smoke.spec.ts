@@ -41,23 +41,27 @@ async function at(page: Page, address: string, viewport = phone) {
   const live = livePair();
   await live.join(page, 'asha');
   /** Opens a page whose app is connected and knows what was waiting already: only what comes after that is news. */
-  const opens = async <T>(open: () => Promise<T>) => {
-    // The page that is being left may still read them too: that says nothing about the new one.
-    let arrived = false;
-    page.once('framenavigated', () => (arrived = true));
-    const lists = LISTS.map((list) => page.waitForResponse((answer) => arrived && answer.url().endsWith(list)));
-    const line = live.joined('asha');
+  const opens = async <T>(place: string, open: () => Promise<T>) => {
+    // The page that is being left may still read and connect too: only what comes after it counts.
+    let before: number | undefined;
+    page.once('framenavigated', () => (before = live.joined('asha')));
+    const lists = LISTS.map((list) =>
+      page.waitForResponse((answer) => before !== undefined && answer.url().endsWith(list)),
+    );
     const opened = await open();
     await Promise.all(lists.map(async (answer) => (await answer).finished()));
-    // A hint that comes while the app still takes in those answers would put a newer read in their place.
-    await page.evaluate(() => new Promise((idle) => requestIdleCallback(idle)));
-    await expect.poll(() => live.joined('asha')).toBeGreaterThan(line);
+    // Talk's unread mark (Ravi's message waits from the start) is drawn from the same read of the chats as the banner.
+    if (place === settings)
+      await expect(page.getByTestId('destination-conversations')).toHaveAccessibleDescription('Unread messages');
+    // A chat that is open on a phone has no such mark. That the page is idle after the answers is the nearest sign.
+    else await page.evaluate(() => new Promise((idle) => requestIdleCallback(idle)));
+    await expect.poll(() => live.joined('asha') > (before ?? Infinity)).toBe(true);
     return opened;
   };
-  const talk = await opens(() => openTalkList(page, viewport, { address }));
+  const talk = await opens(address, () => openTalkList(page, viewport, { address }));
   await expect(banner(page)).toHaveCount(0);
   return {
-    opens: (place: string) => opens(() => page.goto(place)),
+    opens: (place: string) => opens(place, () => page.goto(place)),
     /** Somebody writes, and her app hears that there is something to read. */
     hears: (who: 'ravi' | 'meera' | 'kenji', words: string) => {
       talk.says(who, words);
