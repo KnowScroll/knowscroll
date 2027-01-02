@@ -75,19 +75,13 @@ describe('withPersonalScope (real database)', () => {
     const person = await seedPerson(database.db);
     const first = makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 });
     const second = makeWithPersonalScope(other, { lockTimeoutMs: 10_000 });
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let entered!: () => void;
-    const firstEntered = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const release = gate();
+    const entered = gate();
     const order: string[] = [];
 
     const firstRun = first(person.authority, async (scope) => {
-      entered();
-      await held;
+      entered.open();
+      await release.promise;
       // A privacy reset committed by the lock holder: the waiter's authority is now stale.
       await transactionOf(scope)
         .updateTable('identity.universes')
@@ -96,7 +90,7 @@ describe('withPersonalScope (real database)', () => {
         .execute();
       order.push('first-commits');
     });
-    await firstEntered;
+    await entered.promise;
     const secondRun = second(person.authority, () => {
       order.push('second-entered');
       return Promise.resolve();
@@ -104,7 +98,7 @@ describe('withPersonalScope (real database)', () => {
     // The second transaction is blocked on the universe row while the first holds it.
     await expect.poll(() => waitingOnLock(database.db), { timeout: 5_000 }).toBeGreaterThan(0);
     order.push('second-waiting');
-    release();
+    release.open();
     await firstRun;
     expect(await secondRun).toEqual({ kind: 'refused', refusal: { kind: 'epoch_changed', currentEpoch: 2 } });
     expect(order).toEqual(['second-waiting', 'first-commits']);
@@ -114,23 +108,17 @@ describe('withPersonalScope (real database)', () => {
     const person = await seedPerson(database.db);
     const first = makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 });
     const second = makeWithPersonalScope(other, { lockTimeoutMs: 10_000 });
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let entered!: () => void;
-    const firstEntered = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const release = gate();
+    const entered = gate();
     const firstRun = first(person.authority, async (scope) => {
-      entered();
-      await held;
+      entered.open();
+      await release.promise;
       return advanceScopeRevision(scope);
     });
-    await firstEntered;
+    await entered.promise;
     const secondRun = second(person.authority, (scope) => Promise.resolve(scope.revisionAtEntry));
     await expect.poll(() => waitingOnLock(database.db), { timeout: 5_000 }).toBeGreaterThan(0);
-    release();
+    release.open();
     expect(await firstRun).toEqual({ kind: 'entered', value: 1 });
     expect(await secondRun).toEqual({ kind: 'entered', value: 1 });
   });
@@ -139,21 +127,15 @@ describe('withPersonalScope (real database)', () => {
     const person = await seedPerson(database.db);
     const holder = makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 });
     const impatient = makeWithPersonalScope(other, { lockTimeoutMs: 200 });
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let entered!: () => void;
-    const firstEntered = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const release = gate();
+    const entered = gate();
     const holding = holder(person.authority, async () => {
-      entered();
-      await held;
+      entered.open();
+      await release.promise;
     });
-    await firstEntered;
+    await entered.promise;
     await expect(impatient(person.authority, () => Promise.resolve())).rejects.toBeInstanceOf(ScopeBusyError);
-    release();
+    release.open();
     await holding;
   });
 

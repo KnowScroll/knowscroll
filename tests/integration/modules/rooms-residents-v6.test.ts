@@ -563,10 +563,9 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
     it('does not welcome an engine room in which the only person here has their AI Off', async () => {
       at(0);
       const { roomId } = await seedRoom(world);
-      const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
+      const [asha] = (await joined(world, roomId, 2)) as [Friend, Friend];
       await writeRoomCast(world.db, { roomId, roles: ['explainer', 'skeptic'], now: world.clock.now });
       unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'off' }));
-      expect(ravi.accountId).not.toBe(asha.accountId);
       at(6 * MINUTE);
       unwrap(await setPresence(world, asha, roomId));
       const passes = world.scenePasses.length;

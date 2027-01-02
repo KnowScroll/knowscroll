@@ -76,21 +76,15 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
   const at = (milliseconds: number) => {
     world.clock.now = new Date(START.getTime() + milliseconds);
   };
-  const posted = async (
-    author: Friend,
-    roomId: string,
-    link: Parameters<typeof postFind>[3]['link'],
-    title = 'A post',
-  ) => unwrap(await postFind(world, author, roomId, { link, title })).discussionId;
-  /** The ledger's rows: the whole file's, or one room's (the table is shared by every test of the file). */
-  const turnCount = async (roomId?: string) =>
+  const posted = async (author: Friend, roomId: string, link: Parameters<typeof postFind>[3]['link']) =>
+    unwrap(await postFind(world, author, roomId, { link, title: 'A post' })).discussionId;
+  /** The ledger's rows of one room (the table is shared by every test of the file). */
+  const turnCount = async (roomId: string) =>
     Number(
       (
-        await (
-          roomId === undefined
-            ? sql<{ n: string }>`select count(*)::text as n from rooms.ai_turns`
-            : sql<{ n: string }>`select count(*)::text as n from rooms.ai_turns where room_id = ${roomId}::uuid`
-        ).execute(world.db)
+        await sql<{
+          n: string;
+        }>`select count(*)::text as n from rooms.ai_turns where room_id = ${roomId}::uuid`.execute(world.db)
       ).rows[0]!.n,
     );
 

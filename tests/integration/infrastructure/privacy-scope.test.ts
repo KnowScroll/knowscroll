@@ -238,7 +238,6 @@ describe('privacy capabilities and barriers', () => {
     await cases().start({ accountId: p.accountId, universeId: p.universeId, privacyEpoch: 1 }, a);
     await cases().process({ v: 1, accountId: p.accountId, commandId: a.commandId });
     const spy = vi.spyOn(boss, 'send');
-    spy.mockClear();
     expect(() => makeEnqueuePrivacyJob(boss, { ...clearExplorationQueue, name: 'reasoning.paid-dispatch' })).toThrow(
       'PRIVACY_QUEUE_INVALID',
     );

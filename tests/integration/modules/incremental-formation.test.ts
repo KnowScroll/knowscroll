@@ -127,7 +127,7 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       expect((await world.state(person)).activeRunId).toBeUndefined();
     });
 
-    it('applies activity changes of the second run to the places it evaluated, and stores when each was last supported', async () => {
+    it('stores when each formed place was last supported, and when it is next due a quiet check', async () => {
       const person = await seedPerson(db());
       await world.coherent(person);
       await cartograph(person);
@@ -303,7 +303,7 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       }
     });
 
-    it('derives a route id from the sorted pair of planets, and keeps the secret through a clear of the places', async () => {
+    it('derives a route id from the sorted pair of planets', async () => {
       const person = await seedPerson(db());
       await world.coherent(person);
       await cartograph(person);
@@ -503,11 +503,11 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       const started = Date.now();
       let runs = 0;
       for (; (await world.state(person)).activeRunId && runs < 60; runs++) await cartograph(person, overrides);
-      return { runs, ms: Date.now() - started };
+      return { ms: Date.now() - started };
     }
 
     let person: FixturePerson;
-    let measured: { runs: number; ms: number };
+    let measured: { ms: number };
     beforeAll(async () => {
       expect(planets.length).toBe(240);
       expect(everyKey.length).toBeGreaterThan(2000);
@@ -543,11 +543,6 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       for (const run of contexts) expect(run.topics).toBeLessThanOrEqual(16 + 8 * SYSTEMS);
       const bytes = await bytesOfContexts(person);
       expect(Math.max(...bytes)).toBeLessThan(500_000);
-      // The numbers this slice states (printed for the report): runs, the largest frozen context and the wall time.
-      // eslint-disable-next-line no-console -- the numbers this slice reports (D-416)
-      console.info(
-        `incremental-formation scale: ${String(everyKey.length)} support keys over ${String(planets.length)} topics, ${String(measured.runs)} runs, largest context ${String(Math.max(...bytes))} bytes, ${String(measured.ms)} ms`,
-      );
       expect(measured.ms).toBeLessThan(300_000);
     });
 
@@ -615,19 +610,15 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       );
       const run = await cartograph(person, overrides);
       const frozen = (
-        await sql<{ topics: string[]; neighbours: string[] | null; bytes: number; keys: number }>`select
+        await sql<{ topics: string[]; neighbours: string[] | null; bytes: number }>`select
           (select array_agg(t) from jsonb_array_elements_text(context -> 'evaluated' -> 'topics') t) as topics,
           (select array_agg(t) from jsonb_array_elements_text(context -> 'evaluated' -> 'neighbours') t) as neighbours,
-          octet_length(context::text) as bytes, jsonb_array_length(context -> 'probes') as keys
+          octet_length(context::text) as bytes
           from geography.runs where id = ${run.runId}::uuid`.execute(db())
       ).rows[0]!;
       expect(frozen.topics).toEqual([planet.id]);
       expect(frozen.neighbours).toBeNull();
       expect(frozen.bytes).toBeLessThan(40_000);
-      // eslint-disable-next-line no-console -- the numbers this slice reports (D-416)
-      console.info(
-        `incremental-formation steady state: one dirty topic of 240, ${String(frozen.keys)} keys probed, context ${String(frozen.bytes)} bytes`,
-      );
     }, 120_000);
 
     it('goes quiet 31 days on, past a hundred supports: every place settles, none stays active for ever', async () => {
