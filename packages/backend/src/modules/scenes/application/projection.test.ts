@@ -94,9 +94,6 @@ class World {
     }
     return result;
   }
-  all(result: Result) {
-    return result.systems.flatMap((s) => s.objects);
-  }
 }
 const project = (input = fixture()) => {
   const world = new World();

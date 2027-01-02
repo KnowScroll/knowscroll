@@ -210,7 +210,6 @@ export async function runCanary(
   } catch (error) {
     // A failed set-up or an unexpected error: the accounts already made are still deleted.
     if (!options.keep && !cleaned) await deleteAccounts(ports, entries, ABORTED_DELETION_WAIT_MS).catch(() => 0);
-    if (error instanceof CanaryRunFailed) throw new CanaryRunFailed(error.code, orphaned, error.reason);
     throw error;
   }
 }

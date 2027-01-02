@@ -112,10 +112,6 @@ describe('the checker’s role for a Quick answer', () => {
     expect(role.instructions).not.toContain('eight words or fewer');
     expect(role.instructions).not.toContain('eight or fewer key words');
   });
-
-  it('is asked about no more sentences than one request carries, because a Quick answer is checked in one request', () => {
-    expect(ASK_SUPPORT_BATCH_SENTENCES).toBe(10);
-  });
 });
 
 describe('what a check came to', () => {

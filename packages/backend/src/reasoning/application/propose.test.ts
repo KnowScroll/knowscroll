@@ -15,9 +15,7 @@ import {
   type Reservation,
 } from './ports.js';
 
-// Hand-built engine fixtures: a fake model, ledger and clock. No database or provider. The paths here
-// end before any attempt is reserved, so they pin admission, the opportunistic purge and the size
-// refusal; the attempt, repair and settlement paths are covered by the integration tests.
+// Hand-built engine fixtures: a fake model, ledger and clock. No database or provider.
 const runId = '0199f0a0-0000-7000-8000-000000000003';
 const input = (overrides: Partial<ProposeInput<unknown, null>> = {}): ProposeInput<unknown, null> => ({
   run: { id: runId, authority: null, ownerModule: 'fixture', purpose: 'fixture-purpose', policyVersion: 'fixture.v1' },

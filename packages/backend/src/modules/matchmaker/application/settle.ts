@@ -1,4 +1,4 @@
-import { topicKey } from '../domain/grouping.js';
+import { fnv1a, topicKey } from '../domain/grouping.js';
 import { DAY_MS, seatsToFill } from '../domain/lifecycle.js';
 import { INPUTS_STALE_MS, POOL_LIMIT } from '../domain/schedule.js';
 import type { PersonRef, PoolRow, SettlePorts } from './ports.js';
@@ -28,16 +28,6 @@ const ROOMS_PER_STEP = 100;
 const CANDIDATES_PER_ROOM = 10;
 /** An invitation never went out, or its people are gone: a forming room this long past its invitations is deleted. */
 const STALE_FORMING_GRACE_DAYS = 1;
-
-/** 32-bit FNV-1a: a stable order for who is asked first, with no clock or randomness. */
-function fnv1a(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let at = 0; at < text.length; at++) {
-    hash ^= text.charCodeAt(at);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash;
-}
 
 /**
  * What keeps engine rooms alive (v6 5.3): the cron, and again after a person answers. Each step changes a room only from the state it

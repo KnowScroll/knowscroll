@@ -38,7 +38,6 @@ const universe = (scope: PersonalScopeTx) => ({
   e: scope.authority.privacyEpoch,
   tx: transactionOf(scope),
 });
-/** `= any($1::uuid[])` over a JavaScript array. */
 const ids = (values: readonly string[]) => sql`${sql.join(values.map((v) => sql`${v}::uuid`))}`;
 
 interface ObjectRow {
