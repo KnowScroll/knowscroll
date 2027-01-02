@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { AccountScope, AccountScopeState, TalkSearch } from '@knowscroll/client-core';
 import { friend, visitServer } from '@knowscroll/client-core/visit-fixture';
-import { FEATURE_NAMES, type FeatureName } from '@knowscroll/contracts';
+import { FEATURE_NAMES, type FeatureName, type TalkSearchHit } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
 import { DevicePreferencesProvider } from '../../providers/device-preferences';
@@ -91,20 +91,27 @@ const searchOfTalk = (scope: AccountScope) => (
   <SearchResults lists={NO_CHATS} search={newSearch(scope, undefined)} level={1} />
 );
 
-/** The answer to a search that found no message, over these lists. */
-const searched = (lists: TalkLists, typed: string) => () => {
-  const state = {
-    typed,
-    words: typed,
-    phase: 'ready',
-    hits: [],
-    hasMore: false,
-    loadingMore: false,
-    moreFailed: false,
+/** The answer to a search over these lists, with the messages it found. */
+const searched =
+  (lists: TalkLists, typed: string, hits: readonly TalkSearchHit[] = []) =>
+  () => {
+    const state = { typed, words: typed, phase: 'ready', hits, hasMore: false, loadingMore: false, moreFailed: false };
+    const search = { within: undefined, subscribe: () => () => undefined, getState: () => state };
+    return <SearchResults lists={lists} search={search as unknown as TalkSearch} level={1} />;
   };
-  const search = { within: undefined, subscribe: () => () => undefined, getState: () => state };
-  return <SearchResults lists={lists} search={search as unknown as TalkSearch} level={1} />;
-};
+const FOUND_IN_A_THREAD = {
+  place: {
+    kind: 'thread',
+    thread: { threadId: '0199a000-0000-7000-8000-000000000031' },
+    root: { metadata: { title: 'Two threads of a rope' } },
+  },
+  messageId: '0199a000-0000-7000-8000-000000000032',
+  sequence: 1,
+  author: friend,
+  mine: false,
+  recordedAt: '2026-12-01T00:00:00.000Z',
+  excerpt: 'All threads hold',
+} as unknown as TalkSearchHit;
 const findsNothing = searched(NO_CHATS, 'tides');
 const WITH_A_CHAT = {
   ...NO_CHATS,
@@ -224,6 +231,7 @@ describe('a hidden feature leaves no trace', () => {
     ['rooms', 'a search of Talk that finds nothing', findsNothing],
     ['threads', 'a search of Talk that finds a chat', findsAChat],
     ['rooms', 'a search of Talk that finds a chat', findsAChat],
+    ['threads', 'a search of Talk that found a message in a thread', searched(NO_CHATS, 'hold', [FOUND_IN_A_THREAD])],
   ])('%s: %s', async (feature, _, page) => {
     const named = async (access: AccountAccess) =>
       (await sentences(page, access)).filter((line) => NAMES[feature].test(line));

@@ -175,8 +175,7 @@ function useNamedHeading(): string {
 }
 
 /** What a screen reader hears once an answer is there. */
-function summary(state: TalkSearchState, names: number): string {
-  const { phase, hits, hasMore } = state;
+function summary({ phase, hasMore }: TalkSearchState, hits: readonly TalkSearchHit[], names: number): string {
   if (phase === 'too_slow') return 'That took too long.';
   if (phase === 'failed') return 'Couldn’t search your messages.';
   if (phase !== 'ready') return '';
@@ -206,6 +205,7 @@ export function SearchResults({
   const names = useNames(lists, oneChat ? undefined : words);
   const places = useNamedPlaces();
   const heading = useNamedHeading();
+  const threads = useShows()('words:threads');
   if (words === undefined)
     return oneChat ? (
       <Words level={level} title="Search this chat" line="Find any message here by its words.">
@@ -220,13 +220,15 @@ export function SearchResults({
         </Shown>
       </Words>
     );
-  const { phase, hits, hasMore } = state;
+  const { phase, hasMore } = state;
+  // What was found in a thread goes with threads, also when it is on the screen already.
+  const hits = threads ? state.hits : state.hits.filter(({ place }) => place.kind !== 'thread');
   const now = new Date();
   /** More chats are being read, so a name can still turn up. */
   const { older } = lists;
   const reading = !oneChat && (lists.state === 'loading' || older.loadingMore || (older.hasMore && !older.failed));
   const unread = !oneChat && !reading && (lists.failed || older.failed);
-  const nothing = phase === 'ready' && hits.length === 0 && names.length === 0 && !reading && !unread;
+  const nothing = phase === 'ready' && hits.length === 0 && !hasMore && names.length === 0 && !reading && !unread;
   const shown = all === words ? names : names.slice(0, NAMES_FIRST);
   const below = (level + 1) as 2 | 3;
   return (
@@ -234,7 +236,7 @@ export function SearchResults({
       {/* It is there from the first letter on: a screen reader only hears what changes in a place it already knows. */}
       <ScreenReaderOnly>
         <View accessibilityLiveRegion="polite" testID="search-summary">
-          <Text variant="meta">{summary(state, names.length)}</Text>
+          <Text variant="meta">{summary(state, hits, names.length)}</Text>
         </View>
       </ScreenReaderOnly>
       {nothing ? (
