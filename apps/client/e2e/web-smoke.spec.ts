@@ -84,8 +84,7 @@ test.describe('links (B1)', () => {
       context.waitForEvent('page'),
       page.getByRole('link', { name: 'Talk', exact: true }).click({ modifiers: ['ControlOrMeta'] }),
     ]);
-    await opened.waitForLoadState();
-    expect(new URL(opened.url()).pathname).toBe('/conversations');
+    await expect(opened).toHaveURL((url) => url.pathname === '/conversations');
     expect(new URL(page.url()).pathname).toBe('/explore');
   });
 
