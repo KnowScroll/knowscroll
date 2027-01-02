@@ -90,6 +90,11 @@ test('Explore by keyboard: the stage moves between subjects and parts, the switc
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'More', exact: true })).not.toBeVisible();
   await expect(more).toBeFocused();
+
+  // An arrow key on the format switch asks for the same explanation as a Scroll.
+  await page.getByRole('radio', { name: 'Reel', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => navigations().at(-1)?.body['intent']).toMatchObject({ mode: 'variant', to: 'scroll' });
 });
 
 test('the Universe by keyboard: every stop draws focus, Enter on a place opens it, Enter on Back returns', async ({
