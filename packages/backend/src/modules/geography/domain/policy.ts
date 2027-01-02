@@ -147,13 +147,13 @@ const newestFirst = (a: Support, b: Support) =>
  * enough distinct units; a system and a star keep the newest support of the newest distinct units; every place keeps its newest
  * support, which is what decides its activity. Pure and deterministic.
  */
-export function proofSupports(f: FormationFacts, c: Candidate, limit = PROOF_REFS): readonly Support[] {
+export function proofSupports(f: FormationFacts, c: Candidate): readonly Support[] {
   const all = supportsFor(f, c);
-  if (all.length <= limit) return all;
+  if (all.length <= PROOF_REFS) return all;
   const chosen: Support[] = [];
   const taken = new Set<string>();
   const take = (support: Support) => {
-    if (chosen.length >= limit || taken.has(support.ref)) return;
+    if (chosen.length >= PROOF_REFS || taken.has(support.ref)) return;
     taken.add(support.ref);
     chosen.push(support);
   };
