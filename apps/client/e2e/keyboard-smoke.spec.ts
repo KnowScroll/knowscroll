@@ -82,6 +82,7 @@ test('Explore by keyboard: the stage moves between subjects and parts, the switc
   expect(navigations().at(-1)?.body['intent']).toEqual({ mode: 'vertical', direction: 'next', format: 'reel' });
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => navigations().at(-1)?.body['intent']).toMatchObject({ mode: 'series', direction: 'next' });
+  await expect(caption).toContainText('CI encounter fixture 3');
 
   // The More sheet opens with Enter and closes on Escape, and focus returns to the control that opened it.
   const more = page.getByRole('button', { name: 'More options' });
