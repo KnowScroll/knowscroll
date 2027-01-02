@@ -439,11 +439,17 @@ describe('when a worker looks for its next job (real pg-boss)', () => {
         locked.catch(fails);
       });
     });
+    const waitingForALock = async () =>
+      (
+        await sql`
+          select 1 from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`.execute(database.db)
+      ).rows.length;
     await sendBacklog(slowSettlingQueue, 2);
     await withWorker([slow, jobConsumer(slowerQueue, () => Promise.resolve())], async () => {
       try {
-        await expect.poll(() => started, waitFor).toEqual([1]);
-        // A queue with four times the interval takes two jobs meanwhile.
+        await expect.poll(waitingForALock, waitFor).toBe(1);
+        // The first job's settlement hangs. A queue with four times the interval takes two jobs meanwhile.
         await sendBacklog(slowerQueue, 2);
         await expect.poll(() => states(slowerQueue), waitFor).toEqual({ completed: 2 });
         expect(started).toEqual([1]);
