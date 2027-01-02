@@ -304,7 +304,7 @@ export function SearchResults({
                 row: <Hit hit={hit} words={state.words ?? words} now={now} oneChat={oneChat} />,
               }))}
             />
-          ) : (
+          ) : phase === 'ready' && hasMore ? null : (
             <View style={styles.quiet}>
               {phase === 'ready' ? (
                 <Text variant="notice" color={theme.textQuiet}>{`No messages with “${words}”.`}</Text>

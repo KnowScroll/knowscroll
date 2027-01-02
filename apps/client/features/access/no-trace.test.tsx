@@ -93,9 +93,9 @@ const searchOfTalk = (scope: AccountScope) => (
 
 /** The answer to a search over these lists, with the messages it found. */
 const searched =
-  (lists: TalkLists, typed: string, hits: readonly TalkSearchHit[] = []) =>
+  (lists: TalkLists, typed: string, hits: readonly TalkSearchHit[] = [], hasMore = false) =>
   () => {
-    const state = { typed, words: typed, phase: 'ready', hits, hasMore: false, loadingMore: false, moreFailed: false };
+    const state = { typed, words: typed, phase: 'ready', hits, hasMore, loadingMore: false, moreFailed: false };
     const search = { within: undefined, subscribe: () => () => undefined, getState: () => state };
     return <SearchResults lists={lists} search={search as unknown as TalkSearch} level={1} />;
   };
@@ -237,6 +237,15 @@ describe('a hidden feature leaves no trace', () => {
       (await sentences(page, access)).filter((line) => NAMES[feature].test(line));
     expect(await named(without({}))).not.toEqual([]);
     expect(await named(without({ [feature]: 'hidden' }))).toEqual([]);
+  });
+
+  it('does not say that a search found no message while there are more to look at', async () => {
+    const lines = await sentences(
+      searched(NO_CHATS, 'hold', [FOUND_IN_A_THREAD], true),
+      without({ threads: 'hidden' }),
+    );
+    expect(lines).toContain('Show more messages');
+    expect(lines.filter((line) => /^(No messages|Nothing)/.test(line))).toEqual([]);
   });
 
   it('is measured against pages that do name each feature to somebody who has it', async () => {
