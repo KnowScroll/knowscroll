@@ -74,3 +74,14 @@ export async function signedInAccount(page: Page) {
   });
   await answerAccess(page);
 }
+
+/** A browser that nobody has signed in on: each page then has every part of the app and shows its first visit. */
+export async function signedOut(page: Page): Promise<void> {
+  await page.route('**/auth/session', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/problem+json',
+      json: { code: 'AUTH_REQUIRED', status: 401, title: 'Authentication required', type: 'tag:x' },
+    }),
+  );
+}
