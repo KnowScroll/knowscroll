@@ -538,6 +538,13 @@ Content's public series reads, so it names no other person's position and no pla
 writes and enqueues nothing; the client opens the Part by its address. *Implemented; runtime-verified locally and on dev (2 Nov, fidelity-v3: the Resume card in the Universe)
 (`tests/integration/modules/universe-resume.test.ts`).*
 
+## The Scroll of a Reel (#1132, D-522)
+
+`READ_SCROLL_OF_REEL` (`GET /v1/experience/reels/{assetId}/scroll`) names the Scroll that explains the same thing as a Reel, for a person
+who has no Reels and opens the link of one. Content's `FIND_SCROLL_OF_REEL` finds it by the explanation unit, as the feed finds a format
+sibling. It says nothing of the Reel: one that does not exist and one without a Scroll are both `scroll: null`. A read: it opens, writes and
+enqueues nothing. *Implemented; verified against the installed API (`tests/integration/release/features-off.test.ts`).*
+
 ## Not interested (#250, D-055)
 
 `POST /v1/feedback/not-interested` and `.../undo` (`NOT_INTERESTED_USE_CASES`, `setNotInterested` / `undoNotInterested`) keep one

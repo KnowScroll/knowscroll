@@ -2,6 +2,14 @@ import { StyleSheet, View } from 'react-native';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Text } from '@knowscroll/ui';
 import { useMadeToOrder } from '../../providers/made-to-order';
+import type { Part } from '../access/feature-parts';
+import { useShows } from '../access/shown';
+
+/** What is said instead of a line while a part that the line names is not there. */
+interface Without {
+  readonly part: Part;
+  readonly words: string;
+}
 
 interface Shortcut {
   /** The keys as drawn, one chip each; keys pressed together are joined with "+". */
@@ -9,14 +17,19 @@ interface Shortcut {
   /** The same keys in words, which is what a screen reader hears. */
   readonly spoken: string;
   readonly action: string;
+  readonly without?: Without;
   /** Listed only while the Scrolls made to order are on (D-436): the key is not wired, so it is not promised, while they are off. */
   readonly madeToOrder?: true;
+  /** Listed only while this part of the app is there (feature control, D-522). */
+  readonly part?: Part;
 }
 
 interface ShortcutGroup {
   readonly title: string;
   /** Where the keys work: a key listens only while its own part has focus, never on the whole page. */
   readonly where: string;
+  readonly without?: Without;
+  readonly part?: Part;
   readonly shortcuts: readonly Shortcut[];
 }
 
@@ -49,6 +62,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   {
     title: 'Reel',
     where: 'While the video is focused (Tab to it, or click it)',
+    part: 'keys:video',
     shortcuts: [
       { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'The next subject' },
       { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'The Reel before, or back' },
@@ -72,7 +86,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
       { keys: ['→'], spoken: 'Right arrow', action: 'The next Part' },
       { keys: ['←'], spoken: 'Left arrow', action: 'Back to the Part before' },
       { keys: ['N'], spoken: 'N', action: 'A new topic in the same format' },
-      { keys: ['U'], spoken: 'U', action: 'Your Universe' },
+      { keys: ['U'], spoken: 'U', action: 'Your Universe', part: 'keys:universe' },
       {
         keys: ['A', '?'],
         spoken: 'A or question mark',
@@ -86,7 +100,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         madeToOrder: true,
       },
       { keys: ['T'], spoken: 'T', action: 'Text version: every picture as words' },
-      { keys: ['F'], spoken: 'F', action: 'Switch between Reel and Scroll' },
+      { keys: ['F'], spoken: 'F', action: 'Switch between Reel and Scroll', part: 'keys:format' },
       { keys: ['L'], spoken: 'L', action: 'In Explore: like this Scroll, or take the like back (the ♡ at the foot)' },
       {
         keys: ['S'],
@@ -97,6 +111,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         keys: ['H'],
         spoken: 'H',
         action: 'Share a moment: the paragraph being read (Share at the foot)',
+        part: 'keys:moment',
       },
       { keys: ['R'], spoken: 'R', action: 'Report something wrong here' },
     ],
@@ -104,11 +119,13 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   {
     title: 'Reel and Scroll switch',
     where: 'While the switch is focused',
+    part: 'keys:format',
     shortcuts: [{ keys: ['←', '→'], spoken: 'Left and right arrow', action: 'Choose Reel or Scroll' }],
   },
   {
     title: 'Universe',
     where: 'While the keyboard is on the Universe screen: the map, its places, the rail, the chips or the header',
+    part: 'keys:universe',
     shortcuts: [
       { keys: ['←', '↑', '→', '↓'], spoken: 'Arrow keys', action: 'Pan' },
       { keys: ['+', '−'], spoken: 'Plus and minus', action: 'Zoom in and out' },
@@ -124,14 +141,21 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   {
     title: 'Universe search',
     where: 'While the search field is focused',
+    part: 'keys:universe',
     shortcuts: [
       { keys: ['↑', '↓'], spoken: 'Up and down arrow', action: 'Move to the previous or next result' },
-      { keys: ['Enter'], spoken: 'Enter', action: 'Fly to the lit result, or open the room' },
+      {
+        keys: ['Enter'],
+        spoken: 'Enter',
+        action: 'Fly to the lit result, or open the room',
+        without: { part: 'keys:rooms', words: 'Fly to the lit result' },
+      },
     ],
   },
   {
     title: 'Universe orbit dial',
     where: 'While a wheel of the dial is focused (Tab to it)',
+    part: 'keys:universe',
     shortcuts: [
       {
         keys: ['←', '→'],
@@ -143,6 +167,8 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   {
     title: 'Talk',
     where: 'While the message box is focused, or the parts of a thread in a room',
+    without: { part: 'keys:rooms', words: 'While the message box is focused' },
+    part: 'keys:talk',
     shortcuts: [
       { keys: ['Enter'], spoken: 'Enter', action: 'Send the message' },
       { keys: ['Shift', 'Enter'], spoken: 'Shift and Enter', action: 'New line' },
@@ -150,12 +176,14 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         keys: ['↑', '↓', '←', '→'],
         spoken: 'Up, down, left and right arrow',
         action: 'Previous and next part, in a room’s thread',
+        part: 'keys:rooms',
       },
     ],
   },
   {
     title: 'Room tabs',
     where: 'While a tab of the room’s General, Feed and Topics bar is focused (Tab to it)',
+    part: 'keys:rooms',
     shortcuts: [
       {
         keys: ['←', '→'],
@@ -168,6 +196,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   {
     title: 'Talk messages',
     where: 'While a message’s options button is focused (Tab to it; it shows on hover or focus)',
+    part: 'keys:talk',
     shortcuts: [
       { keys: ['R'], spoken: 'R', action: 'Reply to the message; the reply waits above the message box' },
       { keys: ['E'], spoken: 'E', action: 'Open the message menu: the five reactions, Copy and Report' },
@@ -200,30 +229,34 @@ export function KeyboardMapSheet({ visible, onClose }: { readonly visible: boole
 /** The groups, drawn only while the sheet is open, so the made-to-order switch is read only when someone looks at the keys (D-436). */
 function ShortcutGroups() {
   const madeToOrder = useMadeToOrder();
+  const shows = useShows();
+  const there = ({ part }: { readonly part?: Part }) => part === undefined || shows(part);
+  const say = (words: string, without: Without | undefined) =>
+    without === undefined || shows(without.part) ? words : without.words;
   return (
     <View style={styles.groups}>
-      {KEYBOARD_MAP.map((group) => (
+      {KEYBOARD_MAP.filter(there).map((group) => (
         <View key={group.title} role="group" aria-label={group.title} style={styles.group}>
           <Text variant="ui" heading={3}>
             {group.title}
           </Text>
           <Text variant="meta" color={content.ink2}>
-            {group.where}
+            {say(group.where, group.without)}
           </Text>
           <View role="list" style={styles.list}>
             {group.shortcuts
-              .filter((shortcut) => madeToOrder || shortcut.madeToOrder !== true)
+              .filter((shortcut) => there(shortcut) && (madeToOrder || shortcut.madeToOrder !== true))
               .map((shortcut) => (
                 <View
                   key={shortcut.spoken}
                   role="listitem"
                   accessible
-                  accessibilityLabel={`${shortcut.spoken}: ${shortcut.action}`}
+                  accessibilityLabel={`${shortcut.spoken}: ${say(shortcut.action, shortcut.without)}`}
                   style={styles.row}
                 >
                   <Keys shortcut={shortcut} />
                   <View aria-hidden style={styles.action}>
-                    <Text variant="bodyS">{shortcut.action}</Text>
+                    <Text variant="bodyS">{say(shortcut.action, shortcut.without)}</Text>
                   </View>
                 </View>
               ))}

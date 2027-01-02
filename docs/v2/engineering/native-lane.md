@@ -83,6 +83,10 @@ The journey is three Maestro runs on one install, joined by `run-ci.sh`:
    (encrypted scope storage), Keep still lists the Scroll, the account screen shows the address; then Sign out, and another
    restart finds a signed-out app (the stored token is gone).
 
+After the journey `run-ci.sh` switches every feature off in that database (`access.features`, D-522) and signs in once more with a
+fresh address, as somebody without Reels, Universe, Talk and Rooms: `coming-pages` opens the page of each that says it is on its way. It asks for
+its link with the same flow as the journey, so the two screenshots of that flow show the later address.
+
 Artifacts add `test-api-logs` (the API, worker and operator logs).
 
 ## Flows (`apps/client/maestro/`)
@@ -99,6 +103,7 @@ All flows start with `launchApp` and `clearState: true`, so each one is a cold s
 | `story.yaml` (gallery builds) | `knowscroll://gallery-story?story=manchester` draws the reader over a labelled test story and swipes through it. The assertions prove that the cover, the paragraphs and the end were drawn; whether the picture stayed at the top and changed with the words is read from the screenshots by a person | `story-01-cover`, `story-02-first` … |
 | `voyage.yaml` (gallery builds) | `knowscroll://gallery-space?scene=voyage&motion=full` draws the Universe's Round 7.3 look (`VoyageStage`, #811) over the labelled sample universe: it waits for the first system's named button, taps it to fly to its star, then drags the ship across the sky. The assertions prove the stage drew and the flight arrived; whether the ship followed the finger is read from the screenshots by a person | `voyage-01-universe`, `voyage-02-star`, `voyage-03-ship-dragged` |
 | `journey-1-request-link.yaml`, `journey-2-sign-in-and-explore.yaml`, `journey-3-restart.yaml` (test API builds) | The signed-in journey described above, as three runs chained by `run-ci.sh` (they need its address and link, so they never run on their own). Skipped, and reported as skipped, for an https-origin build | `journey-1-01…02`, `journey-2-01…05`, `journey-3-01…03` |
+| `coming-pages.yaml` (test API builds) | A signed-in person without the features sees "... on its way" in the Universe and Talk tabs, at `knowscroll://rooms` and at a Reel link, and the way back leads to Explore. The assertions prove the words; whether the SVG drawings are right is read from the screenshots by a person | `coming-01-universe`, `coming-02-talk`, `coming-03-rooms`, `coming-04-reel` |
 
 Every flow begins with `runFlow: start-app.yaml` (a shared subflow, never run on its own): a cold start of the signed-out
 app and a wait for the shell. It also dismisses an Android "Pixel Launcher isn't responding" dialog if one appears: the

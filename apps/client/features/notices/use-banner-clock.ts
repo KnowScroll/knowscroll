@@ -1,18 +1,8 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { useAppInFront } from '../../platform/use-app-in-front';
 
 /** How long a banner stays by itself. */
 export const BANNER_STAYS_MS = 4000;
-
-/** Whether the app is what the person looks at. */
-export function useAppInFront(): boolean {
-  const [front, setFront] = useState(AppState.currentState !== 'background');
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', (state) => setFront(state !== 'background'));
-    return () => listener.remove();
-  }, []);
-  return front;
-}
 
 /**
  * Tells once when a banner has had its time (D-508). The clock stands still while it is `held` and while the app is behind

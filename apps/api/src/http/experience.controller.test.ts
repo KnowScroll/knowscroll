@@ -38,6 +38,7 @@ function wiredController() {
       context,
       actions,
       effects,
+      effects,
     ),
     effects,
     navigation,
@@ -63,6 +64,7 @@ describe('The resume read', () => {
       effects,
       effects,
       read,
+      effects,
     );
     const request = await admittedRequest();
     expect(await call(controller.resumeRoute(request), {})).toEqual({ resume });
@@ -83,6 +85,7 @@ describe('The resume read', () => {
       effects,
       effects,
       () => Promise.resolve({ kind: 'refused' as const, code: 'UNIVERSE_UNAVAILABLE' as const }),
+      effects,
     );
     await expect(call(refused.resumeRoute(request), {})).rejects.toMatchObject({ code: 'UNIVERSE_UNAVAILABLE' });
     await expect(call(controller.resumeRoute({} as unknown as Request), {})).rejects.toThrow('without the scope guard');
@@ -206,6 +209,7 @@ describe('versioned Saved page dispatch', () => {
         effects,
         effects,
         read,
+        effects,
         effects,
         effects,
         effects,

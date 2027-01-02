@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { FormatSwitch, IconButton, useDisplay, type FormatAvailability } from '@knowscroll/ui';
 import { spacing } from '@knowscroll/design-tokens';
+import { Shown } from '../access/shown';
 import type { EncounterEntry } from './encounter-history';
 import type { EncounterSession } from './encounter-session';
 
@@ -30,17 +31,19 @@ export function EncounterFormatSwitch({
   readonly terse?: boolean;
 }) {
   return (
-    <FormatSwitch
-      selected={entry.kind}
-      availability={formatAvailability(entry)}
-      showIcons={showIcons}
-      terse={terse}
-      onSelect={(to) => {
-        const sibling = entry.context.variants.find((variant) => variant.kind === to);
-        if (sibling?.status === 'ready') session.navigate({ mode: 'variant', to });
-        else session.openRequest(to);
-      }}
-    />
+    <Shown part="button:format">
+      <FormatSwitch
+        selected={entry.kind}
+        availability={formatAvailability(entry)}
+        showIcons={showIcons}
+        terse={terse}
+        onSelect={(to) => {
+          const sibling = entry.context.variants.find((variant) => variant.kind === to);
+          if (sibling?.status === 'ready') session.navigate({ mode: 'variant', to });
+          else session.openRequest(to);
+        }}
+      />
+    </Shown>
   );
 }
 
@@ -60,12 +63,14 @@ export function EncounterTopBar({
   const narrow = breakpoint === 'compact' || breakpoint === 'phone';
   return (
     <View style={styles.bar} pointerEvents="box-none">
-      <IconButton
-        icon="universe"
-        label="Your Universe"
-        variant="onMedia"
-        onPress={() => router.navigate('/universe')}
-      />
+      <Shown part="button:your_universe">
+        <IconButton
+          icon="universe"
+          label="Your Universe"
+          variant="onMedia"
+          onPress={() => router.navigate('/universe')}
+        />
+      </Shown>
       <View style={styles.spacer} pointerEvents="none" />
       <IconButton icon="more" label="More options" variant="onMedia" onPress={() => session.setOverlay(true)} />
       <EncounterFormatSwitch entry={entry} session={session} showIcons={!narrow} terse={narrow} />

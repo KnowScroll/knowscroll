@@ -1,0 +1,46 @@
+# The pages that say a part is on its way (feature control, D-522), on Android, where they are drawn with SVG. Run by run-ci.sh
+# after the journey, with every feature switched off for everybody in the test API's database: the person who signs in here
+# has no Reels, Universe, Talk or Rooms. Whether the drawings are right is read from the screenshots by a person.
+# Env: LINK, the sign-in link (knowscroll://redeem#token=...).
+appId: com.knowscroll.client
+name: Coming pages - Universe, Talk, Rooms and a Reel
+tags:
+  - coming
+---
+- launchApp:
+    stopApp: false
+- openLink: ${LINK}
+- extendedWaitUntil:
+    visible: Finish signing in
+    timeout: 60000
+- tapOn: Continue as .*
+- extendedWaitUntil:
+    visible:
+      id: destination-universe
+    timeout: 60000
+- tapOn:
+    id: destination-universe
+- extendedWaitUntil:
+    visible: Your Universe is on its way
+    timeout: 60000
+- takeScreenshot: coming-01-universe
+- tapOn:
+    id: destination-conversations
+- extendedWaitUntil:
+    visible: Talk is on its way
+    timeout: 60000
+- takeScreenshot: coming-02-talk
+- openLink: knowscroll://rooms
+- extendedWaitUntil:
+    visible: Rooms are on their way
+    timeout: 60000
+- takeScreenshot: coming-03-rooms
+# No such Reel: the page is the same, without the way to its Scroll.
+- openLink: knowscroll://reel/0199a000-0000-7000-8000-000000000001
+- extendedWaitUntil:
+    visible: Reels are on their way
+    timeout: 60000
+- takeScreenshot: coming-04-reel
+- tapOn: Back to Explore
+- assertVisible:
+    id: destination-explore

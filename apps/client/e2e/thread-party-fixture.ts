@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 import { knowsTheButton } from './thread-screen-page';
@@ -495,5 +496,6 @@ export async function openParty(page: Page, world: PartyWorld, who: Who, viewpor
     const path = new URL(request.url()).pathname;
     return route.fulfill(answer(path, (request.postDataJSON() ?? {}) as Record<string, unknown>));
   });
+  await answerAccess(page);
   await page.goto(partyAddress(who));
 }

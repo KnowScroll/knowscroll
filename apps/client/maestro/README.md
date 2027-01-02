@@ -7,7 +7,7 @@ does not run a build or deploy a world.
 
 With the lane's loopback test origin, [test-api/serve.mjs](test-api/serve.mjs) starts built API and
 worker trees over disposable PostgreSQL, fixture media and a fixture mail file. The three journey
-flows request a link, sign in and explore, then restart to check persistence. A configured HTTPS
+flows request a link, sign in and explore, then restart to check persistence; `coming-pages.yaml` then shows what a person without the features sees. A configured HTTPS
 origin instead runs the signed-out flows. Fixture content and emulator screenshots are never
 real provider or physical-device evidence.
 

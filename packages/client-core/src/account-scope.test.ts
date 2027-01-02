@@ -356,7 +356,7 @@ describe('the account scope manager', () => {
     });
     await manager.start();
     expect(manager.getState().status).toBe('signed_in');
-    expect([...store.keys()].sort()).toEqual([own, 'ks.deletion.receipt'].sort());
+    expect([...store.keys()].sort()).toEqual([own, 'ks.deletion.receipt', 'ks.scope.last.account'].sort());
   });
 
   it('web: another tab’s scope keys in the shared store are left alone', async () => {
@@ -372,7 +372,34 @@ describe('the account scope manager', () => {
     });
     await manager.start();
     expect(manager.getState().status).toBe('signed_in');
-    expect([...store.keys()]).toEqual([otherTab]);
+    expect([...store.keys()].sort()).toEqual([otherTab, 'ks.scope.last.account'].sort());
+  });
+
+  it('names the account whose session the device holds, and nobody from before a redemption until it has signed in', async () => {
+    const store = memoryStore();
+    const auth = fakeAuth({ current: accountA });
+    const manager = createAccountScopeManager({
+      baseUrl: 'https://app.scope.test',
+      platform: 'web',
+      fetch: deferredApi().fetch,
+      store,
+      auth,
+    });
+    await manager.start();
+    expect(manager.lastAccountId()).toBe(accountA.accountId);
+
+    let duringRedemption: string | undefined = 'not asked';
+    const redeem = auth.redeem.getMockImplementation()!;
+    auth.redeem.mockImplementation((request) => {
+      duringRedemption = manager.lastAccountId();
+      return redeem(request);
+    });
+    await manager.redeem({ token: 'ksl_B', commandId: '0199c000-0000-7000-8000-000000000002' });
+    expect(duringRedemption).toBeUndefined();
+    expect(manager.lastAccountId()).toBe(accountB.accountId);
+
+    await manager.signOut();
+    expect(manager.lastAccountId()).toBeUndefined();
   });
 
   it('starts signed out on native without a stored token, and unavailable when the API cannot be asked', async () => {

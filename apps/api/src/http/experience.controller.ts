@@ -9,6 +9,7 @@ import type {
   ActivateOffer,
   ReadExposureContext,
   ReadResume,
+  ReadScrollOfReel,
   ApplyEncounterAction,
   ActivateExposure,
   ActivateExposureResult,
@@ -24,6 +25,7 @@ import {
   ACTIVATE_OFFER,
   READ_EXPOSURE_CONTEXT,
   READ_RESUME,
+  READ_SCROLL_OF_REEL,
   APPLY_ENCOUNTER_ACTION,
   ACTIVATE_EXPOSURE,
   APPLY_ACTION,
@@ -82,6 +84,7 @@ export class ExperienceController {
     @Inject(READ_EXPOSURE_CONTEXT) private readonly readContext: ReadExposureContext,
     @Inject(APPLY_ENCOUNTER_ACTION) private readonly applyEncounterAction: ApplyEncounterAction,
     @Inject(READ_RESUME) private readonly readResume: ReadResume,
+    @Inject(READ_SCROLL_OF_REEL) private readonly readScrollOfReel: ReadScrollOfReel,
   ) {}
 
   @Implement(apiContract.experience.applyAction)
@@ -183,6 +186,17 @@ export class ExperienceController {
       const result = await this.readResume(authorityOf(admittedCaller(request)));
       if (result.kind === 'refused') throw problem(result.code);
       return { resume: result.resume };
+    });
+  }
+
+  /** The Scroll that a Reel link leads to for somebody without Reels. A read. */
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.experience.scrollOfReel)
+  scrollOfReelRoute(@Req() request: Request) {
+    return implement(apiContract.experience.scrollOfReel).handler(async ({ input }) => {
+      const result = await this.readScrollOfReel(authorityOf(admittedCaller(request)), input.assetId);
+      if (result.kind === 'refused') throw problem(result.code);
+      return { scroll: result.scroll };
     });
   }
 

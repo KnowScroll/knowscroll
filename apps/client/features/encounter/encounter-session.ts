@@ -628,6 +628,9 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     return true;
   };
   const open = (target: OpenTarget, how: Pick<Work, 'keep' | 'choose'> = {}) => {
+    if (!valid() || work || busy || actions.running()) return false;
+    // Nobody can ask for a failed command again on a page that is gone.
+    if (state.phase === 'revoked') actions.end();
     if (target.kind === 'discover' && !how.choose && !how.keep) {
       const hand = stoppedAfter();
       return hand ? moreAfter(hand) : deal('over_entry');
@@ -636,6 +639,16 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     regionOrigin = undefined;
     begin(openCommand(target), how);
     return true;
+  };
+  /**
+   * The part of the app that the entry on screen belongs to was taken away: on to something else, as soon as nothing is under way. A
+   * command that failed is given up, since nobody can ask for it again on a page that is gone. False while it has to wait.
+   */
+  const leaveTakenAway = () => {
+    if (!valid() || work || busy || actions.running()) return false;
+    actions.end();
+    if (state.overlay) setOverlay(false);
+    return open({ kind: 'discover' });
   };
   const requestSource = () => {
     const entry = history.current();
@@ -796,6 +809,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       };
     },
     open,
+    leaveTakenAway,
     /** `alternate` opens the card's other format of the same explanation, exactly, when the card names one (#709). */
     openRegion(
       displayed: AvailableRegionPreview,

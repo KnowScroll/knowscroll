@@ -257,6 +257,23 @@ test('the keyboard goes on at a sensible place when what it was on is gone', asy
   await expect(admin).toBeInViewport();
 });
 
+test('while the code of the panel is on its way, the page says that it is loading', async ({ page }) => {
+  await serve(page, true);
+  await start(page, phone, { appearance: 'light' });
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_expo/**', async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes('Name of a new group')) await released;
+    return route.fulfill({ response });
+  });
+  await page.goto('/operator/access');
+  await expect(page.getByRole('progressbar', { name: 'Loading', exact: true })).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { name: 'Who sees what', level: 1 })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+});
+
 test('somebody who is not an admin finds no door, no page and no file of it', async ({ page }) => {
   const asked: string[] = [];
   const code: Promise<string>[] = [];

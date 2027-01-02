@@ -24,6 +24,7 @@ import { OpeningLine } from './opening-line';
 import { ReelFrame } from './reel-frame';
 import { FirstArrivalHint } from './first-arrival-hint';
 import { FirstArrivalScreen } from './first-arrival-screen';
+import { useIsGone } from '../access/shown';
 import { asideWidthFor, ThreadAside } from './thread-aside';
 
 /** A Scroll owns its reading viewport. Only Reel pages need the measured page around the stage. */
@@ -82,7 +83,13 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
       };
     }, [session]),
   );
-  const onMedia = state.entry?.kind === 'reel' && SURFACE_PHASES.has(state.phase);
+  const onReel = state.entry?.kind === 'reel' && SURFACE_PHASES.has(state.phase);
+  const taken = useIsGone('play:reels') && onReel;
+  const onMedia = onReel && !taken;
+  // What runs on the Reel (a Save) ends first: each change of the session asks again.
+  useEffect(() => {
+    if (taken) session.leaveTakenAway();
+  }, [taken, state, session]);
   const back = useEncounterBack(session, foreground);
   useEffect(() => {
     if (state.phase === 'stale') session.park();
@@ -96,7 +103,8 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   // A hand of covers stands in front of whatever was on screen until a cover opens or the person goes Back. Any other
   // phase (a failure, a stale path, Keep blocked) has its own screen, which a cover must never hide.
   const covers = state.covers && COVER_PHASES.has(state.phase) ? state.covers : undefined;
-  const showSurface = entry !== undefined && SURFACE_PHASES.has(state.phase) && !choosing && covers === undefined;
+  const showSurface =
+    entry !== undefined && SURFACE_PHASES.has(state.phase) && !choosing && covers === undefined && !taken;
   const opening = state.phase !== 'active';
   // A cover and an open Scroll set them by their own picture.
   const onStory = covers !== undefined || (showSurface && entry.kind === 'scroll');

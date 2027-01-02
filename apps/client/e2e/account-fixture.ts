@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
@@ -71,4 +72,16 @@ export async function signedInAccount(page: Page) {
       });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
+}
+
+/** A browser that nobody has signed in on: each page then has every part of the app and shows its first visit. */
+export async function signedOut(page: Page): Promise<void> {
+  await page.route('**/auth/session', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/problem+json',
+      json: { code: 'AUTH_REQUIRED', status: 401, title: 'Authentication required', type: 'tag:x' },
+    }),
+  );
 }

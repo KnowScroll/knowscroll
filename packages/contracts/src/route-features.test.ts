@@ -73,8 +73,6 @@ const EXACTLY: Readonly<Record<string, readonly string[]>> = {
   rooms: [
     '/v1/matchmaker/invites/answer',
     '/v1/matchmaker/invites/read',
-    '/v1/matchmaker/opt-in',
-    '/v1/matchmaker/opt-in/read',
     '/v1/notices/mark-read',
     '/v1/notices/read',
     '/v1/rooms/away/dismiss',
@@ -160,11 +158,14 @@ const EXACTLY: Readonly<Record<string, readonly string[]>> = {
     '/v1/experience/keep/remove',
     '/v1/experience/navigate',
     '/v1/experience/open',
+    '/v1/experience/reels/{assetId}/scroll',
     '/v1/experience/resume/read',
     '/v1/feedback/abuse-reports',
     '/v1/feedback/content-errors',
     '/v1/feedback/not-interested',
     '/v1/feedback/not-interested/undo',
+    '/v1/matchmaker/opt-in',
+    '/v1/matchmaker/opt-in/read',
     '/v1/observations/batch',
     '/v1/observations/recording-batch',
     '/v1/operator/access',
@@ -264,7 +265,8 @@ describe('which feature a route belongs to', () => {
     expect(featuresOfPath('/v1/social/visits/read')).toEqual(['universe']);
     expect(featuresOfPath('/v1/social/threads/send')).toEqual(['threads']);
     expect(featuresOfPath('/v1/rooms/watch/join')).toEqual(['rooms', 'reels']);
-    expect(featuresOfPath('/v1/matchmaker/opt-in')).toEqual(['rooms']);
+    expect(featuresOfPath('/v1/matchmaker/opt-in')).toEqual([]);
+    expect(featuresOfPath('/v1/matchmaker/invites/read')).toEqual(['rooms']);
     expect(featuresOfPath('/v1/media/grants')).toEqual(['reels']);
     expect(featuresOfPath('/v1/account/access')).toEqual([]);
     expect(featuresOfPath('/v1/operator/access/save')).toEqual([]);

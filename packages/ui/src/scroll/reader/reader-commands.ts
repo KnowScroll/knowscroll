@@ -4,9 +4,9 @@
 
 /** What the app can do for the reader beyond reading: each is also a button, so no key or gesture stands alone. */
 export interface ReaderCommands {
-  readonly universe?: () => void;
+  readonly universe?: (() => void) | undefined;
   readonly ask?: () => void;
-  readonly format?: () => void;
+  readonly format?: (() => void) | undefined;
   readonly nextTopic?: () => void;
   /** The ••• sheet's other rows (V3 G5), each also a key; absent where the screen cannot do it (a thread's reader has no Save). */
   readonly save?: (() => void) | undefined;

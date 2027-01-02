@@ -69,6 +69,7 @@ const screens: readonly (() => void)[] = [
   () => __prefetchImport('../app/rooms/[roomId]/feed'),
   () => __prefetchImport('../app/rooms/[roomId]/threads'),
   () => __prefetchImport('../app/rooms/[roomId]/t/[discussionId]'),
+  () => __prefetchImport('../app/rooms/index'),
   () => __prefetchImport('../app/rooms/join'),
   () => __prefetchImport('../app/friends/index'),
   () => __prefetchImport('../app/friends/invite'),

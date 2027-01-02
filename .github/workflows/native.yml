@@ -313,6 +313,7 @@ jobs:
           KS_OUT: ${{ runner.temp }}/native-out
           KS_TEST_API_ORIGIN: ${{ needs.apk.outputs.test_api == 'true' && env.KS_API_ORIGIN || '' }}
           KS_TEST_API_MAIL: ${{ runner.temp }}/test-api/mail.jsonl
+          KS_TEST_API_DATABASE: postgres://postgres:postgres@localhost:5432/knowscroll_fixture_native
           MAESTRO_CLI_NO_ANALYTICS: 'true'
           MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
         with:

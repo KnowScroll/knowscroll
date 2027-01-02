@@ -6,7 +6,9 @@ import type { AccountScope, AccountScopeState } from '@knowscroll/client-core';
 import type { DirectConversationSummary, Notice, ThreadSummary } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { defaultDevicePreferences, type DevicePreferences } from '../account/device-preferences';
+import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
 import { DevicePreferencesProvider } from '../../providers/device-preferences';
+import { without } from '../access/access.fixture';
 import { useReadingNow } from '../scroll/reading-now';
 import { BannerHost } from './banner-host';
 
@@ -107,6 +109,7 @@ async function opened(
 ) {
   let talk: Talk = { chats: [], threads: [], notices: [], ...first };
   let fails = broken;
+  let access: AccountAccess = without({});
   const markRead = jest.fn((_input: unknown) => Promise.resolve({ marked: 1 }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const scope = {
@@ -127,12 +130,14 @@ async function opened(
   mockAccount = { status: 'signed_in', scope };
   const tree = () => (
     <QueryClientProvider client={queryClient}>
-      <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, ...preferences }}>
-        <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: false }}>
-          {beside}
-          <BannerHost />
-        </DisplayProvider>
-      </DevicePreferencesProvider>
+      <AccountAccessForTest value={access}>
+        <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, ...preferences }}>
+          <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: false }}>
+            {beside}
+            <BannerHost />
+          </DisplayProvider>
+        </DevicePreferencesProvider>
+      </AccountAccessForTest>
     </QueryClientProvider>
   );
   const view = await render(tree());
@@ -145,6 +150,12 @@ async function opened(
       fails = false;
       await act(() => queryClient.invalidateQueries({ queryKey: ['scope', 'test', 'talk'] }));
       await pass(settles ? 450 : 0);
+    },
+    /** The server has said that the person has these parts of the app now, and no others. */
+    give: async (sights: Parameters<typeof without>[0]) => {
+      access = without(sights);
+      await view.rerender(tree());
+      await pass(400);
     },
     goTo: async (pathname: string) => {
       mockPathname = pathname;
@@ -471,3 +482,22 @@ it('shows nothing when signed out', async () => {
 
 const touch = (pageY: number) => ({ nativeEvent: { pageX: 100, pageY, touches: [{ pageX: 100, pageY }] } });
 const oneRead = (n: number) => ({ version: 'notices.v1', target: { kind: 'notices', noticeIds: [id(n)] } });
+
+describe('a banner of a part of the app that was taken away (#1132)', () => {
+  const all = { talk: 'on', threads: 'on', rooms: 'on' } as const;
+  it.each<[string, Partial<Record<keyof typeof all, 'hidden'>>, Partial<Talk>, Partial<Talk>]>([
+    ['a chat', { talk: 'hidden' }, { chats: [chat(20, ravi, 4)] }, { chats: [chat(20, ravi, 5)] }],
+    ['a thread', { threads: 'hidden' }, { threads: [thread(40, 4, 'one')] }, { threads: [thread(40, 5, 'two')] }],
+    ['a mention', { rooms: 'hidden' }, {}, { notices: [mention(2)] }],
+    ['an invitation', { rooms: 'hidden' }, {}, { notices: [invite(2)] }],
+  ])('%s: goes at once, and is not news when the part comes back', async (_, taken, before, after) => {
+    const app = await opened(before);
+    await app.hear(after);
+    expect(banner()).not.toBeNull();
+    await app.give({ ...all, ...taken });
+    expect(banner()).toBeNull();
+    await app.give(all);
+    await app.hear({});
+    expect(banner()).toBeNull();
+  });
+});

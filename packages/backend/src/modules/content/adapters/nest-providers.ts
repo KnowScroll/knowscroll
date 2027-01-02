@@ -9,6 +9,7 @@ import type { TopicGrowthLock } from '../production/grow-topics.js';
 import {
   READ_OFFER_COVERS,
   READ_CONTINUATIONS,
+  FIND_SCROLL_OF_REEL,
   READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
@@ -60,6 +61,7 @@ import {
   readPlayLevel,
 } from './discovery-store.js';
 import { readNextLinks } from './continuity-sql.js';
+import { findScrollOfReel } from './scroll-of-reel.js';
 import { makeRenderScroll } from './render-scroll.js';
 import { readScrollAskFacts } from './scroll-ask-facts.js';
 import { readScrollQuickAnswerFacts } from './scroll-quick-answer-facts.js';
@@ -113,6 +115,7 @@ export function contentProviders() {
     { provide: READ_OFFER_COVERS, useValue: readOfferCovers },
     { provide: READ_CONTINUATIONS, useValue: readContinuations },
     { provide: READ_NEXT_LINKS, useValue: readNextLinks },
+    { provide: FIND_SCROLL_OF_REEL, useValue: findScrollOfReel },
     { provide: READ_SERIES_TOTAL, useValue: readSeriesTotal },
     { provide: RESOLVE_CONTINUITY_LINK, useValue: resolveContinuityLink },
     { provide: READ_ENCOUNTER_TOPICS, useValue: readEncounterTopics },
@@ -294,6 +297,7 @@ export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
 });
 export { readLibraryReels } from './library-reels.js';
 export { gatedReelProviders } from './reels-gate.js';
+export { findScrollOfReel } from './scroll-of-reel.js';
 export { readReleasedFacetScrolls } from './facet-scrolls.js';
 export { makeReadLibraryFinds } from './library-finds.js';
 export { makeCutroomReelImporter, type CutroomImportSettings } from './import-cutroom-reel.js';

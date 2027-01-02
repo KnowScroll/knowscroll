@@ -104,7 +104,7 @@ export interface ShareMenuProps {
   readonly session: ShareSession;
   readonly link: LinkStatus;
   readonly title: string;
-  readonly onSendToConversation: () => void;
+  readonly onSendToConversation: (() => void) | undefined;
   readonly onExploreWithFriends: (() => void) | undefined;
   readonly onClose: () => void;
 }
@@ -120,12 +120,14 @@ export function ShareMenu({
 }: ShareMenuProps) {
   return (
     <View style={styles.section}>
-      <OptionRow
-        icon="send"
-        label="Send to a conversation"
-        description="Drop it into a chat you already have"
-        onPress={onSendToConversation}
-      />
+      {onSendToConversation === undefined ? null : (
+        <OptionRow
+          icon="send"
+          label="Send to a conversation"
+          description="Drop it into a chat you already have"
+          onPress={onSendToConversation}
+        />
+      )}
       {onExploreWithFriends === undefined ? null : (
         <OptionRow
           icon="menu"

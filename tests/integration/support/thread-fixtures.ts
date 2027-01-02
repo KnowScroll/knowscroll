@@ -56,7 +56,7 @@ async function insertRevision(
 /** An admitted Reel (CI fixture: a valid reel document, no media). */
 export async function seedReel(
   db: Kysely<Database>,
-  options: { readonly durationMs?: number; readonly title?: string } = {},
+  options: { readonly durationMs?: number; readonly title?: string; readonly unit?: string } = {},
 ): Promise<SeededAsset> {
   const assetId = randomUUID();
   await db
@@ -71,7 +71,7 @@ export async function addReelRevision(
   db: Kysely<Database>,
   assetId: string,
   revision: number,
-  options: { readonly durationMs?: number; readonly title?: string } = {},
+  options: { readonly durationMs?: number; readonly title?: string; readonly unit?: string } = {},
 ): Promise<void> {
   const title = options.title ?? 'Fixture Reel';
   const document = reelDocument(assetId, revision, options.durationMs ?? 30_000, title);
@@ -80,7 +80,7 @@ export async function addReelRevision(
     documentVersion: 'reel-document.v1',
     documentSha256: sha256(JSON.stringify(document)),
     title,
-    unit: `ci-reel-${assetId.slice(0, 8)}`,
+    unit: options.unit ?? `ci-reel-${assetId.slice(0, 8)}`,
   });
 }
 

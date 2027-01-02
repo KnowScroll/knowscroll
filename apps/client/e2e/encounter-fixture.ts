@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { OFFER_COVER_V3_SCHEMA, type EncounterOffer, type ExposureContextResponse } from '@knowscroll/contracts';
 import { coverOf as firstPictureOf, readingMinutesOf, Scroll } from '@knowscroll/scroll-model';
+import { answerAccess } from './access-answer';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -675,5 +676,6 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     if (options.fallback === true) await route.fallback();
     else await route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   return { commands, observed };
 }

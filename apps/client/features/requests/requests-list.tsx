@@ -4,6 +4,7 @@ import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, ErrorState, RequestStatusChip, Skeleton, StateBlock, Text } from '@knowscroll/ui';
 import type { ContentRequestStatus } from '@knowscroll/contracts';
 import { useMadeToOrder } from '../../providers/made-to-order';
+import { useFormatWords } from '../access/shown';
 import { canTryAgain, formatWord, unavailableMessage } from './request-copy';
 import type { ListedRequest, RequestsListSession, RequestsListState } from './requests-list-session';
 
@@ -158,6 +159,7 @@ function RequestsBody({
   onOpen,
   onAsk,
 }: BodyProps & { readonly items: readonly ListedRequest[] }) {
+  const formats = useFormatWords();
   if (state.phase === 'loading') return <Skeleton rows={3} label="Loading your requests" />;
   if (state.phase === 'unavailable')
     return (
@@ -171,7 +173,7 @@ function RequestsBody({
     return (
       <StateBlock
         title="Nothing requested yet"
-        body="Tap Ask on any Reel or Scroll to request a topic. What you ask for shows up here, and we'll tell you when it's ready."
+        body={`Tap Ask on any ${formats} to request a topic. What you ask for shows up here, and we'll tell you when it's ready.`}
         actions={
           onAsk ? [{ label: 'Go to Explore', variant: 'primary', role: 'link', href: '/explore', onPress: onAsk }] : []
         }

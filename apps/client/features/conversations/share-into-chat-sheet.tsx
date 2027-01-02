@@ -5,6 +5,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
 import { CardButton, CardField, CardSheet } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
+import { useFormatWords } from '../access/shown';
 import { useKept } from '../saved/use-kept';
 import { FocusHere } from './focus-here';
 import { KeptWorks } from './kept-works';
@@ -26,6 +27,7 @@ export interface ShareIntoChatSheetProps {
 function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetProps, 'visible' | 'onGone'>) {
   const router = useRouter();
   const kept = useKept(scope, true);
+  const formats = useFormatWords();
   const [picked, setPicked] = useState<ThreadRoot>();
   /** Once one was picked, what stands here took the place of what was pressed. */
   const [moved, setMoved] = useState(false);
@@ -49,7 +51,7 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
   const list = (
     <KeptWorks
       kept={kept}
-      empty="Nothing kept yet. Keep a Reel or Scroll, then share it here."
+      empty={`Nothing kept yet. Keep a ${formats}, then share it here.`}
       onPick={(work) => {
         setPicked(work);
         setMoved(true);
@@ -66,11 +68,12 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
  * and can be tried again like one. Opening this tells nobody anything.
  */
 export function ShareIntoChatSheet({ visible, onGone, ...form }: ShareIntoChatSheetProps) {
+  const title = `Share a ${useFormatWords()}`;
   return (
     <CardSheet
       visible={visible}
-      label="Share a Reel or Scroll"
-      title="Share a Reel or Scroll"
+      label={title}
+      title={title}
       onClose={form.onClose}
       onGone={onGone}
       testID="share-into-chat-sheet"

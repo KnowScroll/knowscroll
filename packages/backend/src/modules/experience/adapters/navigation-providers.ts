@@ -5,6 +5,7 @@ import {
   READ_OFFER_ENCOUNTER,
   READ_OFFER_COVERS,
   READ_CONTINUATIONS,
+  FIND_SCROLL_OF_REEL,
   READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
@@ -15,6 +16,7 @@ import {
   type ReadOfferEncounter,
   type ReadOfferCovers,
   type ReadContinuations,
+  type FindScrollOfReel,
   type ReadNextLinks,
   type ReadSeriesTotal,
   type ResolveContinuityLink,
@@ -103,12 +105,14 @@ import { readMetUnitIds } from './met-unit-ids.js';
 import { readRecentOpenings } from './resume-store.js';
 import { readVisitedAssets } from './visited-assets.js';
 import { makeReadResume } from '../application/read-resume.js';
+import { makeReadScrollOfReel } from '../application/read-scroll-of-reel.js';
 import { insertExposure, markExposureActivated } from './postgres-store.js';
 export const NAVIGATION_PORTS = Symbol('experience.navigationPorts');
 export const NAVIGATE_ENCOUNTER = Symbol('experience.navigateEncounter');
 export const ACTIVATE_OFFER = Symbol('experience.activateOffer');
 export const READ_EXPOSURE_CONTEXT = Symbol('experience.readExposureContext');
 export const READ_RESUME = Symbol('experience.readResume');
+export const READ_SCROLL_OF_REEL = Symbol('experience.readScrollOfReel');
 /** The three regional ports and the statistics they read: mounted together by `region`, refusing without it. */
 type RegionServices = Pick<
   NavigationPorts,
@@ -297,6 +301,12 @@ export function navigationProviders(
       inject: [NAVIGATION_PORTS, READ_NEXT_LINKS],
       useFactory: (p: NavigationPorts, readNextLinks: ReadNextLinks) =>
         makeReadResume({ ...p, readRecentOpenings, readNextLinks, readVisitedAssets }),
+    },
+    {
+      provide: READ_SCROLL_OF_REEL,
+      inject: [NAVIGATION_PORTS, FIND_SCROLL_OF_REEL],
+      useFactory: (p: NavigationPorts, findScrollOfReel: FindScrollOfReel) =>
+        makeReadScrollOfReel({ ...p, findScrollOfReel }),
     },
     // A system's Reels and Scrolls (#697) read the same own map as a region's, so they are mounted with it.
     ...(options.region

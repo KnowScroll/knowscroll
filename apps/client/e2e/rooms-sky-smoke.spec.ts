@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { closesItsPages } from './closes-its-pages';
+import { answerAccess } from './access-answer';
 import { id } from './encounter-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { FACES, channelList, room, roomFixture } from './rooms-fixture';
@@ -93,6 +94,7 @@ async function openMapOfC(page: Page, world: SkyWorld, size: { width: number; he
       });
     return route.fulfill({ json: map.reply(path, body) });
   });
+  await answerAccess(page);
   await page.goto('/universe');
 }
 

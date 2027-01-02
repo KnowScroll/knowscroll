@@ -1,6 +1,7 @@
 import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { conversation, talkFixture, thread } from './talk-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { signedInAccount } from './account-fixture';
@@ -235,6 +236,7 @@ test.describe('the Universe', () => {
       if (path.startsWith('/v1/universe/')) return route.fulfill({ json: world.reply(path, body) });
       return route.fulfill({ status: 404, json: {} });
     });
+    await answerAccess(page);
     await page.goto('/universe');
     await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
   }

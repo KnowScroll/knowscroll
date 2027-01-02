@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { exportCurrentPerson } from '@knowscroll/backend/erasure-registry';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
+import { findScrollOfReel } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { momentAnchorOf, SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import { openToEveryone } from '../support/audience.js';
@@ -15,6 +16,7 @@ import { scrollUseCases } from '../support/scroll.js';
 import { storeOldRow } from '../support/stored-old-row.js';
 import { storeStory } from '../support/story.js';
 import { befriend, seedFriend, talkCases, type Friend } from '../support/talk.js';
+import { seedReel } from '../support/thread-fixtures.js';
 
 const version = 'content-thread.v1' as const;
 const TITLE = 'An old Scroll about the moon Orrin';
@@ -225,6 +227,16 @@ describe('a stored Scroll of a past format (real PostgreSQL, labelled CI fixture
     });
     expect(await documentOf(opened)).toEqual({ kind: 'refused', reason: 'exposure_not_found' });
     expect(await c.readResume(person.authority)).toMatchObject({ kind: 'read' });
+  });
+
+  it('by the link of its Reel, for a person without Reels: leads to today’s Scroll, or to none', async () => {
+    const scope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
+    const scrollBeside = async (unit: string) => {
+      const reel = await seedReel(database.db, { unit });
+      return scope(person.authority, (trx) => findScrollOfReel(trx, reel.assetId));
+    };
+    expect(await scrollBeside('ci-old-retold')).toMatchObject({ kind: 'entered', value: retold.assetId });
+    expect(await scrollBeside('ci-old-alone')).toMatchObject({ kind: 'entered', value: undefined });
   });
 
   it('is never offered', async () => {

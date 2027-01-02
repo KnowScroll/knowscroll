@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import homepage from '@knowscroll/scroll-model/fixtures/homepage.json';
-import { signedInAccount } from './account-fixture';
+import { signedInAccount, signedOut } from './account-fixture';
 import { encounterFixture, id } from './encounter-fixture';
 
 /**
@@ -61,9 +61,6 @@ const savingData = (page: Page) =>
   page.addInitScript(() =>
     Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }),
   );
-
-const signedOut = (page: Page) =>
-  page.route('**/auth/session', (route) => route.fulfill({ status: 401, json: { code: 'unauthorized' } }));
 
 const firstPages = [
   { path: '/welcome', open: signedOut, drawn: (page: Page) => page.getByText('Continue with email') },

@@ -15,6 +15,7 @@ import type { FeedbackTarget } from '@knowscroll/client-core';
 import { readingMinutesOf } from '@knowscroll/scroll-model';
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { useMadeToOrder } from '../../providers/made-to-order';
+import { useShows } from '../access/shown';
 import { usePartsHint } from '../encounter/use-parts-hint';
 import { FeedbackSheetBody } from '../feedback/feedback-sheet';
 import { useStatusIcons } from '../shell/status-icons';
@@ -79,6 +80,10 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
   const madeToOrder = useMadeToOrder();
   const ask = madeToOrder ? moves.ask : undefined;
   const makeScroll = madeToOrder ? moves.makeScroll : undefined;
+  // The ways from a Scroll to another part of the app, each only for a person who has that part.
+  const shows = useShows();
+  const canShareMoment = shows('share:moment');
+  const canSwitchFormat = shows('button:format');
 
   const [sheet, setSheet] = useState<Sheet | undefined>();
   const close = useCallback(() => setSheet(undefined), []);
@@ -112,7 +117,7 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
   };
   const shareScroll = moves.shareScroll ?? (() => setSheet('share'));
   // On the cover there is no paragraph to share, so Share means the whole Scroll there.
-  const share = whyNoMomentAt(scroll, paragraph) === undefined ? shareMoment : shareScroll;
+  const share = canShareMoment && whyNoMomentAt(scroll, paragraph) === undefined ? shareMoment : shareScroll;
   const report = () => setReporting(reportTargetOf(scroll, paragraph));
   const more = () => {
     setView(reader.current?.view());
@@ -146,19 +151,19 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
         onTextVersion={props.onTextVersion}
         keepControls={preferences.keepControls}
         commands={{
-          universe: moves.universe,
+          universe: shows('button:your_universe') ? moves.universe : undefined,
           ask,
-          format: moves.format,
+          format: canSwitchFormat ? moves.format : undefined,
           nextTopic: moves.nextTopic,
           like: moves.like?.onPress,
           save: moves.save?.onPress,
-          shareMoment: share,
+          shareMoment: canShareMoment ? share : undefined,
           report,
           askAbout: quick && ((stopId, passage) => void quick.session.ask({ stopId, passage })),
         }}
         top={
           <StoryTopRow title={document.title} back={{ label: moves.backLabel ?? 'Back', onPress: moves.back }}>
-            {moves.formatSwitch}
+            {canSwitchFormat ? moves.formatSwitch : undefined}
           </StoryTopRow>
         }
         actions={<SurfaceActions moves={moves} share={share} ask={ask} more={more} />}

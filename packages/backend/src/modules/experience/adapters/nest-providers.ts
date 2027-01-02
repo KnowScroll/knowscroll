@@ -328,6 +328,7 @@ export {
   ACTIVATE_OFFER,
   READ_EXPOSURE_CONTEXT,
   READ_RESUME,
+  READ_SCROLL_OF_REEL,
 } from './navigation-providers.js';
 
 export { checkRequestSource } from './request-source.js';

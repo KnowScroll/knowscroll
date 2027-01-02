@@ -13,9 +13,11 @@ import { useDisplay } from '../display/display';
 import { navigationContainerSemantics } from '../display/semantics';
 import { glassBlur } from '../talk/glass';
 import { DestinationItem } from './destination-item';
-import { destinations, type Destination } from './destinations';
+import { destinations, type Destination, type DestinationEntry } from './destinations';
 
 export interface TabBarProps {
+  /** The destinations this person has; all four when it is not given. */
+  readonly items?: readonly DestinationEntry[];
   /** The current destination; `null` on screens that belong to none (the account stack). */
   readonly active: Destination | null;
   readonly onSelect: (destination: Destination) => void;
@@ -34,7 +36,15 @@ export interface TabBarProps {
  * (≤ 360) the items are icon-only and the labels become their accessible names (V01). The pill
  * is positioned by the screen (the 96 px slot); this component draws only the pill.
  */
-export function TabBar({ active, onSelect, tone = 'paper', unread = false, hrefFor, mark = 'accent' }: TabBarProps) {
+export function TabBar({
+  items = destinations,
+  active,
+  onSelect,
+  tone = 'paper',
+  unread = false,
+  hrefFor,
+  mark = 'accent',
+}: TabBarProps) {
   const { breakpoint } = useDisplay();
   const compact = breakpoint === 'compact';
   return (
@@ -42,7 +52,7 @@ export function TabBar({ active, onSelect, tone = 'paper', unread = false, hrefF
       {...navigationContainerSemantics('Primary')}
       style={[styles.pill, compact ? styles.pillCompact : null, styles[tone], tone === 'daylight' ? glassBlur() : null]}
     >
-      {destinations.map((destination) => (
+      {items.map((destination) => (
         <DestinationItem
           key={destination.id}
           id={destination.id}

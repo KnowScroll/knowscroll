@@ -5,6 +5,7 @@ import type { AccountScope, ShareTarget } from '@knowscroll/client-core';
 import { universe } from '@knowscroll/design-tokens';
 import { CardRow, cardRule, CardSheet, Icon, PressScale, useFocusRing, type IconName } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
+import { useShows } from '../access/shown';
 import { MatchingSheet } from '../rooms/matching-sheet';
 import { NewPrivateRoomSheet } from '../rooms/new-private-room-sheet';
 import { roomHref } from '../rooms/room-links';
@@ -46,6 +47,7 @@ function FriendPicker({ scope, onClose }: { readonly scope: AccountScope; readon
  */
 export function useStartSomething(scope: AccountScope): StartSomething {
   const router = useRouter();
+  const shows = useShows();
   const rooms = useRoomList(scope);
   const { optIn } = useMatchingOptIn(scope);
   const [sheet, setSheet] = useState<Sheet>();
@@ -62,18 +64,26 @@ export function useStartSomething(scope: AccountScope): StartSomething {
   };
   const rows: readonly { icon: IconName; label: string; detail: string; onPress: () => void }[] = [
     { icon: 'talk', label: 'Message a friend', detail: 'Pick a friend and say hello', onPress: after('friend') },
-    {
-      icon: 'branch',
-      label: 'Start a thread',
-      detail: 'Read a series with friends, part by part',
-      onPress: after('thread'),
-    },
-    {
-      icon: 'house',
-      label: 'New private room',
-      detail: 'Only people who are invited can join',
-      onPress: after('room'),
-    },
+    ...(shows('start:thread')
+      ? [
+          {
+            icon: 'branch' as const,
+            label: 'Start a thread',
+            detail: 'Read a series with friends, part by part',
+            onPress: after('thread'),
+          },
+        ]
+      : []),
+    ...(shows('start:room')
+      ? [
+          {
+            icon: 'house' as const,
+            label: 'New private room',
+            detail: 'Only people who are invited can join',
+            onPress: after('room'),
+          },
+        ]
+      : []),
     ...(canMeet
       ? [
           {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import document from '@knowscroll/scroll-model/fixtures/manchester.json';
+import { answerAccess } from './access-answer';
 import { encounterFixture, id, readCover } from './encounter-fixture';
 import { act, openFromExplore, press, scroller, topOf, toTheEnd } from './story-page';
 
@@ -495,6 +496,7 @@ test('a Scroll opened from the Reel by the format switch says where from, and th
       });
     return route.fallback();
   });
+  await answerAccess(page);
   await page.goto('/explore');
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('CI encounter fixture 1', { exact: true }).first()).toBeVisible();

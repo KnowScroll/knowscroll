@@ -37,7 +37,12 @@ import {
   readContentRequestContract,
 } from './supply.js';
 import { askQuickAnswerContract, dismissQuickAnswerContract, readQuickAnswerContract } from './quick-answers.js';
-import { exposureContextContract, navigateExperienceContract, readResumeContract } from './navigation.js';
+import {
+  exposureContextContract,
+  navigateExperienceContract,
+  readResumeContract,
+  readScrollOfReelContract,
+} from './navigation.js';
 import { previewRegionEncounterContract, openRegionEncounterContract } from './region-encounter.js';
 import {
   activateExposureContract,
@@ -126,6 +131,7 @@ export const apiContract: {
     exposureDocument: typeof exposureDocumentContract;
     exposureContext: typeof exposureContextContract;
     resume: typeof readResumeContract;
+    scrollOfReel: typeof readScrollOfReelContract;
   };
   observations: {
     submit: typeof submitObservationsContract;
@@ -190,6 +196,7 @@ export const apiContract: {
     exposureDocument: exposureDocumentContract,
     exposureContext: exposureContextContract,
     resume: readResumeContract,
+    scrollOfReel: readScrollOfReelContract,
   },
   observations: {
     submit: submitObservationsContract,

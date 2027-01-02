@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { dimension, spacing } from '@knowscroll/design-tokens';
 import { StateBlock, useDisplay } from '@knowscroll/ui';
+import { useShows } from '../access/shown';
 import { usesRail } from '../shell/app-navigation';
 import type { StartSomething } from './start-something';
 import { useTalkListLook } from './talk-list-look';
@@ -20,7 +21,11 @@ export function EmptyTalk({ start }: { readonly start?: StartSomething | undefin
       <StateBlock
         tone={tone}
         title="No chats yet"
-        body="Share a Scroll with a friend, or read a series together in a thread."
+        body={
+          useShows()('start:thread')
+            ? 'Share a Scroll with a friend, or read a series together in a thread.'
+            : 'Share a Scroll with a friend.'
+        }
         actions={
           start === undefined
             ? [

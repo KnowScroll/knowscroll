@@ -20,7 +20,7 @@ interface Fake {
   readonly inputsDeleted: { count: number };
 }
 
-function fake(options: { claimed?: boolean; row?: OptInRow; active?: boolean } = {}): Fake {
+function fake(options: { claimed?: boolean; row?: OptInRow; active?: boolean; hasRooms?: boolean } = {}): Fake {
   const stored = { row: options.row };
   const inputsDeleted = { count: 0 };
   const store: Pick<MatchmakerStore, 'readOptIn' | 'saveOptIn' | 'deleteInputs'> = {
@@ -48,6 +48,7 @@ function fake(options: { claimed?: boolean; row?: OptInRow; active?: boolean } =
           ? []
           : [{ accountId: me, person: { kind: 'person', personId: id(9), handle: 'mira', displayName: 'Mira' } }],
       ),
+    hasRooms: () => Promise.resolve(options.hasRooms !== false),
     store: store as MatchmakerStore,
     now: () => NOW,
   };
@@ -105,6 +106,26 @@ describe('the opt-in to matching (v6 5.3)', () => {
       code: 'profile_required',
     });
     expect(f.stored.row).toBeUndefined();
+  });
+
+  it('is not turned on by a person without Rooms, who can still read it, end it and change "tell me"', async () => {
+    const off = fake({ hasRooms: false });
+    expect(await makeOptInUseCases(off.ports).set(authority, { version: 'matchmaker.v1', enabled: true })).toEqual({
+      kind: 'refused',
+      code: 'unavailable',
+    });
+    expect(off.stored.row).toBeUndefined();
+
+    const stored = fake({ hasRooms: false, row: on() });
+    const cases = makeOptInUseCases(stored.ports);
+    expect(await cases.read(authority, read)).toMatchObject({ value: { enabled: true } });
+    expect(await cases.set(authority, { version: 'matchmaker.v1', notifyOnMatch: false })).toMatchObject({
+      kind: 'ok',
+    });
+    expect(await cases.set(authority, { version: 'matchmaker.v1', enabled: false })).toMatchObject({
+      value: { enabled: false, notifyOnMatch: false },
+    });
+    expect(stored.inputsDeleted.count).toBe(1);
   });
 
   it('turns matching off without touching rooms: the opt-in is off, no next look is due and the inputs are forgotten', async () => {

@@ -18,7 +18,6 @@ runtime-verified on dev.
 | `visit-crossing.tsx`    | The crossing film over a visit (new look only): the full-screen film or a dark cut, the white of the arrival fading over what is under it, the frame clock, Escape, the skip target and the one polite announcement. Always mounted while the switch is on (a removed live region is not read; a removed touch target orphans a touch on the web) |
 | `crossing-world.ts`     | `crossingWorldOf(visitState, ownLabels)`: what the film knows of the visit (waiting, ready with the friend's name and the names you have too, or gone). Pure |
 | `crossing-seen.ts`      | The friends whose crossing this device has shown (public handles, newest 200, in the account scope's storage as `universe.crossing-seen.v1`), so the film is 7.5 s the first time and 3.6 s after |
-| `visit-frame.tsx`       | Keeps the primary navigation on the visit page (U06): the floating tab bar on phones, the rail on tablets and desktops, Universe current. It carries no unread dot, because a visit reads only the friend's list          |
 
 How it takes part in the journey: Friends row, then Visit, then one read (`POST /v1/social/visits/read`) that
 the server checks again for friendship, blocks and the owner's audience. The screen rereads every 15 s while it

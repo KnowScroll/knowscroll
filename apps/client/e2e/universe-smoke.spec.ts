@@ -1,6 +1,7 @@
 import scrollDocument from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { expect, test } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { tapOrbitingTarget } from './orbiting-target';
 import { readOnTo, showActions } from './story-page';
@@ -77,6 +78,7 @@ test('authoritative map/outline/travel and browser Back keep camera private and 
           : world.reply(path, body as Record<string, unknown>),
     });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
@@ -262,6 +264,7 @@ test('canonical region card opens displayed A through actual activation, then Ba
     } else throw new Error(`Unexpected region fixture request: ${path}`);
     await route.fulfill({ json: value });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   // From 1024 px the panel sits beside the map, always open (D02): a planet's row opens its globe, Land its map.
   await page.getByRole('button', { name: 'Browse', exact: true }).click();
@@ -419,6 +422,7 @@ test('durable formation waits for an exact current claim after a lost reply, pre
     else throw new Error(`Unexpected formation fixture request: ${path}`);
     await route.fulfill({ json: value });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   await expect(page.getByRole('button', { name: 'Retry map view', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -476,6 +480,7 @@ for (const size of [
       }
       return route.abort('internetdisconnected');
     });
+    await answerAccess(page);
     await page.goto('/universe');
     await expect(page.getByText('You’re offline')).toBeVisible();
     const refresh = (await page.getByRole('button', { name: 'Refresh map' }).boundingBox())!;
