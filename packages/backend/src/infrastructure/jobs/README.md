@@ -5,12 +5,41 @@ pg-boss is the only work outbox (blueprint §19). Owns: the `pgboss` schema.
 | Operation | Purpose |
 |---|---|
 | `defineQueue({...})` | Declares a queue `<module>.<operation>`: versioned ID-only payload schema, delivery policy (expiry, retries, backoff, retention, dead letter) and consumer policy (concurrency, polling). |
-| `createBoss(settings, role)` | `install` (migrate command: creates/upgrades the schema), `producer` (API: sends only, no maintenance), `consumer` (worker: claims work and runs maintenance; never changes the schema). pg-boss keeps its own small pool. |
-| `applyQueueDeclarations(boss, queues)` | Creates each queue and its `<name>.dead` queue, or brings an existing queue's policy in line, registers the queue's recurring `schedule` (cron, UTC) or removes a stale one, and deletes the schedule of any queue that is no longer declared (`queues` must be the complete registry). Returns the schedules it removed; `dist/migrate.js` logs each as `jobs.schedule_removed`. The one owner of schedules: idempotent, run once per deploy while the old release is quiesced. A queue dropped from the declarations otherwise keeps its schedule, which keeps creating jobs nobody claims; the queue and its jobs are left alone. Only the worker's (`consumer`) pg-boss instance runs schedules. |
+| `createBoss(settings, role)` | `install` (migrate command: creates/upgrades the schema), `producer` (API: sends only, no maintenance), `consumer` (worker: claims work, listens for the notices of new jobs and runs maintenance; never changes the schema). pg-boss keeps its own small pool; the listener is one connection beside it. |
+| `applyQueueDeclarations(boss, queues)` | Creates each queue and its `<name>.dead` queue, or brings an existing queue's policy in line, turns its notices on, registers the queue's recurring `schedule` (cron, UTC) or removes a stale one, and deletes the schedule of any queue that is no longer declared (`queues` must be the complete registry). Returns the schedules it removed; `dist/migrate.js` logs each as `jobs.schedule_removed`. The one owner of schedules: idempotent, run once per deploy while the old release is quiesced. A queue dropped from the declarations otherwise keeps its schedule, which keeps creating jobs nobody claims; the queue and its jobs are left alone. Only the worker's (`consumer`) pg-boss instance runs schedules. |
 | `makeEnqueueJob(boss)` → `enqueue(scope, queue, payload)` | The job port. Requires the open `PersonalScopeTx`; validates the payload; `boss.send(name, data, { db: fromKysely(trx) })` writes the job through the scope's own transaction, so a rollback removes the job with the state change. |
-| `startConsumers(boss, consumers, logEvent)` | Registers the worker's explicit consumer registry and settles each job explicitly (`perJobResults`): success → completed; a payload that does not match its queue → dead-lettered at once (no retries); a handler failure → failed with a code-only output (`{failure, errorClass, code}`), retried or dead-lettered by the queue's policy. pg-boss never stores an error message, stack or driver detail. Failures are logged once (sanitised, no payload). |
+| `startConsumers(boss, consumers, logEvent)` | Registers the worker's explicit consumer registry and settles each job explicitly (`perJobResults`): success → completed; a payload that does not match its queue → dead-lettered at once (no retries); a handler failure → failed with a code-only output (`{failure, errorClass, code}`), retried or dead-lettered by the queue's policy. pg-boss never stores an error message, stack or driver detail. Failures are logged once (sanitised, no payload). When a worker looks for its next job: see below. |
 | `drainConsumers(boss, count, timeoutMs, logEvent)` | Stops claiming, waits for running handlers (bounded), closes pg-boss. |
 | `deleteJobPayloads(scope, queues)` | Erasure: deletes one universe's queued, active, retained and dead-lettered payloads from the named queues. |
+
+## When a worker looks for its next job
+
+Each queue has `localConcurrency` workers, and each worker runs one job at a time. A worker looks for a job:
+
+- **at once after a job it completed**, until it finds none. A backlog is not paced by `pollingIntervalSeconds`.
+- **when a job is sent.** Every declared queue has pg-boss's `notify` on, so a send adds a notice (`pg_notify`) to its own
+  transaction. Postgres delivers it at the commit, and never after a rollback. A notice only wakes the workers; the normal claim
+  decides who gets the job.
+- **every `pollingIntervalSeconds` in any case.** A job with a future `startAfter` and a retry send no notice, so they wait for
+  this poll. It also carries the queue while the listener has no connection. pg-boss connects again by itself and then looks once
+  into every queue. If the first connection at the start of the worker fails, pg-boss reports `listen_notify_unavailable`
+  (`jobs.warning`) and the worker polls until it is restarted.
+
+After a failed job the worker goes back to polling: its next look comes one interval after its last one, which is at once if the
+failed job ran longer than that. A newly sent job wakes it earlier, also when the notice came while the failing job ran, and a
+notice wakes every worker of the queue, so one send can start up to `localConcurrency` failing jobs. Most provider failures end as
+completed jobs and get no pause at all. This pause is therefore no protection: what bounds a failing queue is the retry delay of
+each job, the caps and the failure brake.
+
+The interval is therefore not a rate limit. What bounds model calls is `localConcurrency`, the daily caps and the failure brake of
+the [reasoning harness](../../reasoning/README.md). A job that must not run before a given time says so with `startAfter`.
+
+The sender decides whether a notice goes out, from the queue settings its pg-boss instance read at its start and reads again every
+60 seconds. The deploy runs `migrate` before it starts the API and the worker, so both know the current settings at once.
+
+The worker uses up to `KS_DB_POOL_MAX` connections for its own pool, as many for pg-boss, and one for the listener.
+
+## Declared work
 
 The complete declaration list is [releaseQueues](../../job-queues.ts); the worker's
 [consumer registry](../../../../../apps/worker/src/jobs.ts) lists the files under `modules/` that show which feature gates apply.

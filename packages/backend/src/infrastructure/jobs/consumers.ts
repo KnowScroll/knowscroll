@@ -1,4 +1,4 @@
-import type { JobResult, PgBoss } from 'pg-boss';
+import type { Job, JobResult, PgBoss } from 'pg-boss';
 import { sanitiseError } from '../observability/sanitise.js';
 import type { LogEvent } from '../observability/index.js';
 import type { QueueDefinition } from './queues.js';
@@ -64,6 +64,11 @@ export function jobFailureOutput(failure: JobFailureOutput['failure'], error: un
  *   it; it goes to `<queue>.dead` when the queue has one, otherwise fails terminally);
  * - a handler failure → `failed` with a code-only output, retried or dead-lettered by the queue's
  *   policy. The failure is logged once (sanitised, without the payload).
+ *
+ * After a completed job the same worker looks for the next one at once, so a backlog is not paced by
+ * the polling interval. After a failed one it goes back to polling: its next look comes one interval
+ * after its last one, which is at once if the failed job ran longer than that. A newly sent job wakes
+ * it earlier.
  */
 export async function startConsumers(
   boss: PgBoss,
@@ -75,48 +80,59 @@ export async function startConsumers(
     const { queue } = consumer;
     if (names.has(queue.name)) throw new Error(`Two consumers for queue ${queue.name}`);
     names.add(queue.name);
-    await boss.work<unknown>(
-      queue.name,
-      {
-        batchSize: 1,
-        localConcurrency: queue.consumer.localConcurrency,
-        pollingIntervalSeconds: queue.consumer.pollingIntervalSeconds,
-        perJobResults: true,
-      },
-      async (jobs) => {
-        const results: JobResult[] = [];
-        for (const job of jobs) {
-          const parsed = queue.payload.safeParse(job.data);
-          if (!parsed.success) {
-            const error = new InvalidJobPayloadError(`Payload does not match ${queue.name}`);
-            logEvent('jobs.job_failed', {
-              queue: queue.name,
-              jobId: job.id,
-              retryCount: job.retryCount,
-              reasonCode: 'invalid_payload',
-              error,
-            });
-            results.push({ id: job.id, status: 'deadletter', output: jobFailureOutput('invalid_payload', error) });
-            continue;
-          }
-          try {
-            await consumer.handle(parsed.data, { jobId: job.id, retryCount: job.retryCount, signal: job.signal });
-            results.push({ id: job.id, status: 'completed' });
-          } catch (error) {
-            logEvent('jobs.job_failed', {
-              queue: queue.name,
-              jobId: job.id,
-              retryCount: job.retryCount,
-              reasonCode: 'handler_failed',
-              error,
-            });
-            results.push({ id: job.id, status: 'failed', output: jobFailureOutput('handler_failed', error) });
-          }
+    const settle = async (jobs: readonly Job<unknown>[]): Promise<JobResult[]> => {
+      const results: JobResult[] = [];
+      for (const job of jobs) {
+        const parsed = queue.payload.safeParse(job.data);
+        if (!parsed.success) {
+          const error = new InvalidJobPayloadError(`Payload does not match ${queue.name}`);
+          logEvent('jobs.job_failed', {
+            queue: queue.name,
+            jobId: job.id,
+            retryCount: job.retryCount,
+            reasonCode: 'invalid_payload',
+            error,
+          });
+          results.push({ id: job.id, status: 'deadletter', output: jobFailureOutput('invalid_payload', error) });
+          continue;
         }
-        return results;
-      },
-    );
-    logEvent('jobs.consumer_registered', { queue: queue.name, count: queue.consumer.localConcurrency });
+        try {
+          await consumer.handle(parsed.data, { jobId: job.id, retryCount: job.retryCount, signal: job.signal });
+          results.push({ id: job.id, status: 'completed' });
+        } catch (error) {
+          logEvent('jobs.job_failed', {
+            queue: queue.name,
+            jobId: job.id,
+            retryCount: job.retryCount,
+            reasonCode: 'handler_failed',
+            error,
+          });
+          results.push({ id: job.id, status: 'failed', output: jobFailureOutput('handler_failed', error) });
+        }
+      }
+      return results;
+    };
+    const { localConcurrency, pollingIntervalSeconds } = queue.consumer;
+    // One registration for each worker: `notifyWorker` wakes one worker by its id, and `work` with a
+    // `localConcurrency` above 1 returns only the first worker's id.
+    for (let registered = 0; registered < localConcurrency; registered += 1) {
+      const workerId: string = await boss.work<unknown>(
+        queue.name,
+        {
+          batchSize: 1,
+          pollingIntervalSeconds,
+          // pg-boss would poll a queue with notices only every 30 s, but a delayed job or a retry sends no notice.
+          notifyPollingIntervalSeconds: pollingIntervalSeconds,
+          perJobResults: true,
+        },
+        async (jobs) => {
+          const results = await settle(jobs);
+          if (results.every((result) => result.status === 'completed')) boss.notifyWorker(workerId);
+          return results;
+        },
+      );
+    }
+    logEvent('jobs.consumer_registered', { queue: queue.name, count: localConcurrency });
   }
 }
 
