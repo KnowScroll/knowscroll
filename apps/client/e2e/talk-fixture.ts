@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { answerAccess } from './access-answer';
 import { id } from './encounter-fixture';
 import { knowsTheButton } from './thread-screen-page';
 
@@ -356,5 +357,6 @@ export async function talkFixture(
     }
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   return { thread, calls };
 }

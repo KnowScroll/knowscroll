@@ -16,6 +16,7 @@ import {
   type ScrollDocumentV2,
   type ScrollDocumentV3,
 } from '@knowscroll/scroll-model';
+import { answerAccess } from './access-answer';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -756,5 +757,6 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     if (options.fallback === true) await route.fallback();
     else await route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   return { commands, observed };
 }

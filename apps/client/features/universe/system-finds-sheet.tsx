@@ -5,6 +5,7 @@ import { readSystemFinds, type AccountScope, type SystemFind, type SystemFindsRe
 import { space, spacing } from '@knowscroll/design-tokens';
 import { Button, Icon, Text, useFocusRing } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
+import { Shown } from '../access/shown';
 import { GlassSheet } from './glass-sheet';
 
 /** What the sheet says for a format the system has nothing in yet: said plainly, never a link that leads nowhere. */
@@ -79,12 +80,14 @@ export function SystemFindsSheet({
         </View>
       ) : (
         <>
-          <FormatGroup
-            format="Reels"
-            system={systemName}
-            finds={read.finds.filter((find) => find.kind === 'reel')}
-            onOpen={open}
-          />
+          <Shown part="list:reels">
+            <FormatGroup
+              format="Reels"
+              system={systemName}
+              finds={read.finds.filter((find) => find.kind === 'reel')}
+              onOpen={open}
+            />
+          </Shown>
           <FormatGroup
             format="Scrolls"
             system={systemName}

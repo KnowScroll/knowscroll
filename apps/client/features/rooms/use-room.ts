@@ -33,6 +33,7 @@ import { useMemo } from 'react';
 import type { RoomTopicItem, RoomTopicSort, RoomTopicTag } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
 import { usePoll } from '../use-poll';
+import { useReadScope } from '../access/shown';
 
 /** How often an open room or discussion asks again, in case nothing else did. */
 const POLL_MS = 20_000;
@@ -166,7 +167,8 @@ export function useRoomDiscussion(
 }
 
 /** The person's rooms under the scope's Talk key, so a focus and a reconnect refresh them with the rest of Talk. */
-export function useRoomList(scope: AccountScope | undefined) {
+export function useRoomList(signedIn: AccountScope | undefined) {
+  const scope = useReadScope('read:rooms', signedIn);
   const key = useMemo(
     () => (scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const) : roomListKey(scope)),
     [scope],
@@ -188,7 +190,9 @@ export function useRoomList(scope: AccountScope | undefined) {
     items: query.data ?? [],
     loading: query.isPending && scope !== undefined,
     failed: query.isError,
-    retry: () => void query.refetch(),
+    retry: () => {
+      if (scope !== undefined) void query.refetch();
+    },
   };
 }
 

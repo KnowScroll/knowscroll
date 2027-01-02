@@ -503,7 +503,10 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     choose?: Work['choose'],
     more?: { readonly after: { decisionId: string; format: 'reel' | 'scroll' }; readonly passes: readonly CoverPass[] },
   ) => {
-    if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
+    if (!valid() || work || busy || actions.running()) return false;
+    // Nobody can ask for a failed command again on a page that is gone.
+    if (state.phase === 'revoked') actions.end();
+    if (actions.waiting()) return false;
     target = freezeRecordingCommand(target);
     regionOrigin = undefined;
     const commandId = newId();
@@ -534,6 +537,16 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       target.kind === 'discover' && !choose && !keep,
     );
     return true;
+  };
+  /**
+   * The part of the app that the entry on screen belongs to was taken away: on to something else, as soon as nothing is under way. A
+   * command that failed is given up, since nobody can ask for it again on a page that is gone. False while it has to wait.
+   */
+  const leaveTakenAway = () => {
+    if (!valid() || work || busy || actions.running()) return false;
+    actions.end();
+    if (state.overlay) setOverlay(false);
+    return open({ kind: 'discover' });
   };
   const requestSource = () => {
     const entry = history.current();
@@ -696,6 +709,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       };
     },
     open,
+    leaveTakenAway,
     /** `alternate` opens the card's other format of the same explanation, exactly, when the card names one (#709). */
     openRegion(
       displayed: AvailableRegionPreview,

@@ -5,26 +5,28 @@ import { setMatchmakerOptIn, type AccountScope } from '@knowscroll/client-core';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, BottomSheet, Button, Icon, Skeleton, SwitchRow, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
+import { useShows } from '../access/shown';
 import { useMatchingOptIn } from './use-matching';
 
 /** Where a public profile is chosen: the same page that lets a person add friends. */
 const PROFILE_HREF = '/friends';
 
-const FACTS = [
+const factsOf = (universe: boolean) => [
   { yes: true, words: 'They see your first name, your face and the room’s topic.' },
-  { yes: false, words: 'They never see your universe, what you read, or why you were matched.' },
+  { yes: false, words: `They never see ${universe ? 'your universe, ' : ''}what you read, or why you were matched.` },
   { yes: false, words: 'Nobody can join on their own. KnowScroll picks who is in.' },
   { yes: true, words: 'Leave any room any time. Block or report anyone.' },
-] as const;
+];
 
 /**
  * What matching is and is not, in four lines (V6_P01): what the other readers see, and what they never do. A check is a promise kept
  * for the person, a cross is something that does not happen. Each line says it in words, so the mark is a help and never the meaning.
  */
 export function MatchingFacts() {
+  const facts = factsOf(useShows()('words:universe'));
   return (
     <View style={styles.facts} testID="matching-facts">
-      {FACTS.map((fact) => (
+      {facts.map((fact) => (
         <View key={fact.words} style={styles.fact}>
           <View style={[styles.mark, fact.yes ? styles.markYes : styles.markNo]} aria-hidden>
             <Icon name={fact.yes ? 'check' : 'close'} size={14} color={content.ink} />

@@ -33,6 +33,8 @@ export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Done when every change so far is on the device; for a store that writes a moment after the call. */
+  flush?(): Promise<void>;
 }
 
 /** Every key an account scope writes starts with this; purging a scope removes its keys. */

@@ -2,15 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { TALK_QUERY_KEY, readThreadSummaries, type AccountScope } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
+import { useReadScope } from '../access/shown';
 
 /** How often Talk asks again for threads, in case a live hint was lost. */
 const POLL_MS = 30_000;
 
 /**
  * The person's threads (joined and invited) under the scope's Talk key, so a live inbox hint, a
- * focus and a reconnect refresh it with the rest of Talk. Without a scope it is idle.
+ * focus and a reconnect refresh it with the rest of Talk. Signed out, or without threads, it is idle.
  */
-export function useThreadInbox(scope: AccountScope | undefined) {
+export function useThreadInbox(signedIn: AccountScope | undefined) {
+  const scope = useReadScope('read:threads', signedIn);
   const key = useMemo(
     () =>
       scope === undefined
@@ -33,6 +35,8 @@ export function useThreadInbox(scope: AccountScope | undefined) {
     items: query.data ?? [],
     loading: query.isPending && scope !== undefined,
     failed: query.isError,
-    retry: () => void query.refetch(),
+    retry: () => {
+      if (scope !== undefined) void query.refetch();
+    },
   };
 }

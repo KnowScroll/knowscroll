@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useDisplay } from '@knowscroll/ui';
+import { RoomOfAddress } from '../../../features/rooms/room-of-address';
 import { RoomWorkspace } from '../../../features/rooms/room-workspace';
 import { screenLoadLayout } from '../../../platform/screen-load-boundary';
 
@@ -12,8 +13,10 @@ export default function RoomLayout() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
   const { breakpoint } = useDisplay();
   return (
-    <RoomWorkspace roomId={roomId} desktop={breakpoint === 'desktop'}>
-      <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
-    </RoomWorkspace>
+    <RoomOfAddress.Provider value={roomId}>
+      <RoomWorkspace roomId={roomId} desktop={breakpoint === 'desktop'}>
+        <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
+      </RoomWorkspace>
+    </RoomOfAddress.Provider>
   );
 }

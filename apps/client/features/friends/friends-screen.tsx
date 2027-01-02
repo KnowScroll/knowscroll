@@ -13,6 +13,7 @@ import { SharingHandleSchema } from '@knowscroll/contracts';
 import { borderWidth, content, layout, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, IconButton, StateBlock, Text } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
+import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 import { AddFriendPanel } from './add-friend-panel';
 import { FriendField } from './friend-field';
@@ -58,7 +59,8 @@ export function FriendsScreen({ invite = false }: { readonly invite?: boolean })
       window.removeEventListener('hashchange', discard);
     };
   }, [invite, state.status]);
-  const back = () => (router.canGoBack() ? router.back() : router.navigate('/conversations'));
+  const home = useShows()('button:talk') ? '/conversations' : '/explore';
+  const back = () => (router.canGoBack() ? router.back() : router.navigate(home));
   return (
     <ScreenFrame
       tone="paper"
@@ -244,7 +246,9 @@ function FriendsView({
   }, [invite, scope, session]);
 
   /** A friend's universe. Whether anything is shown is the server's answer, not something this row knows. */
-  const visitFriend = (friendHandle: string) => router.push(`/visit/${encodeURIComponent(friendHandle)}`);
+  const visitFriend = useShows()('button:visit')
+    ? (friendHandle: string) => router.push(`/visit/${encodeURIComponent(friendHandle)}`)
+    : undefined;
 
   async function execute<K extends FriendsCommandOperation>(operation: K, input: FriendsCommandDraft<K>) {
     if (!live() || workingRef.current || blocked || needsRefresh) return;
@@ -398,7 +402,7 @@ function FriendsView({
             disabled={mutationsDisabled}
             onCommand={pairCommand}
             availability={availabilityOf(foundPair.peer.personId)}
-            onVisit={() => visitFriend(foundPair.peer.handle)}
+            onVisit={visitFriend && (() => visitFriend(foundPair.peer.handle))}
           />
         ) : null,
       }}

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { serveRoom } from './rooms-fixture';
 
@@ -24,6 +25,7 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   // The moment a star becomes a galaxy: what waits (a read). Its claim and finish are the person's one deliberate writes.
   '/v1/universe/galaxy-moments/read',
   '/v1/rooms/stations',
+  '/v1/account/access',
   // The banner reads the app's own notices (D-494) and Talk's two lists (D-508) on every screen.
   '/v1/notices/read',
   '/v1/social/conversations/inbox',
@@ -476,6 +478,7 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
       });
     return route.fulfill({ json: world.reply(path, body) });
   });
+  await answerAccess(page);
   await page.goto('/universe');
 }
 

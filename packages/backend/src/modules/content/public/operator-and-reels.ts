@@ -40,6 +40,12 @@ export interface ReelForScroll {
 export type ReadReelForScroll = (scope: PersonalScopeTx, assetId: string, revision: number) => Promise<ReelForScroll>;
 export const READ_REEL_FOR_SCROLL = Symbol('content.readReelForScroll');
 /**
+ * The Scroll that explains the same thing as a Reel, or `undefined`. Not behind the gate of the Reel reads on purpose: it is for the
+ * person who has no Reels and opens the link of one (feature control, D-522).
+ */
+export type FindScrollOfReel = (scope: PersonalScopeTx, reelId: string) => Promise<string | undefined>;
+export const FIND_SCROLL_OF_REEL = Symbol('content.findScrollOfReel');
+/**
  * The order and the follow of a Reel from cutroom-v2 as one closed port (Rooms' Reel queue, #966): exactly the operator's `cutroom2 order`
  * and `follow` (one job at a time in the world, `engine_busy`, `already_published`, `too_few_facts`, `twin_missing`, `recipe_unknown`,
  * `engine_down`; the copy, the checks and the publication), sharing the operator's ledger, plus `followOpen` (looks at whatever attempt the

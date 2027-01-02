@@ -155,7 +155,8 @@ describe('manager-owned selective Clear with real client fences', () => {
     await vi.waitFor(() => expect(f.sessionReads).toHaveBeenCalledTimes(2));
     expect(f.scope.active).toBe(false);
     expect(ended).toHaveBeenCalledOnce();
-    expect(f.store.keys()).toEqual([]);
+    // Nothing of the old epoch: only whose session this device holds, which Clear does not end.
+    expect(f.store.keys()).toEqual(['ks.scope.last.account']);
     expect(f.scope.queryClient.getQueryCache().getAll()).toEqual([]);
     expect(f.manager.getState().status).toBe('unavailable');
     expect(f.manager.privacy.getState()).toMatchObject({ status: 'accepted', receipt });
@@ -184,7 +185,7 @@ describe('manager-owned selective Clear with real client fences', () => {
     const running = f.manager.privacy.confirm(intent);
     await vi.waitFor(() => expect(f.scope.active).toBe(false));
     expect(f.manager.getState().status).toBe('unavailable');
-    expect(f.store.keys()).toEqual([]);
+    expect(f.store.keys()).toEqual(['ks.scope.last.account']);
     fresh.open(signedIn({ ...account, privacyEpoch: 2 }));
     await running;
     expect(f.manager.privacy.getState()).toMatchObject({ status: 'not_recorded', retryOriginal: true });

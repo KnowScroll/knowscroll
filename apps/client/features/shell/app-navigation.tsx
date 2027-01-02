@@ -2,16 +2,15 @@ import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { StyleSheet, View } from 'react-native';
 import { content, layout, type Breakpoint } from '@knowscroll/design-tokens';
-import { NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
+import { destinations, NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountInitial, useAccountScopeIfPresent } from '../../providers/account-scope';
+import { useTabs, useTabWaits } from '../access/shown';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 
 type NavigationTone = 'paper' | 'space' | 'daylight';
 
-const destinationRoutes: readonly Destination[] = ['explore', 'universe', 'conversations', 'saved'];
-
 function asDestination(routeName: string | undefined): Destination | null {
-  return destinationRoutes.find((destination) => destination === routeName) ?? null;
+  return destinations.find(({ id }) => id === routeName)?.id ?? null;
 }
 
 /** Whether this display navigates with a side rail instead of the floating tab bar (V01). */
@@ -45,7 +44,9 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
   const active = asDestination(routeName);
   // Talk's navigation stands on Talk's ground: the dark sky, or Daylight (D-154, D-503).
   const talkTone = useTalkTheme().name === 'sky' ? 'space' : 'daylight';
-  const tone = routeName === 'universe' ? 'space' : routeName === 'conversations' ? talkTone : 'paper';
+  const waits = useTabWaits();
+  const inSpace = routeName === 'universe' || (active !== null && waits(active));
+  const tone = inSpace ? 'space' : routeName === 'conversations' ? talkTone : 'paper';
   const select = (destination: Destination) => {
     const route = state.routes.find((candidate) => candidate.name === destination);
     if (route !== undefined) navigateToTab(route.key);
@@ -59,7 +60,7 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
         active={active}
         accountCurrent={routeName === 'account'}
         tone={tone}
-        mark={routeName === 'universe' ? 'dot' : 'accent'}
+        mark={inSpace ? 'dot' : 'accent'}
         insets={insets}
         unread={unread}
         onSelect={select}
@@ -72,7 +73,7 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
       onSelect={select}
       tone={tone}
       unread={unread}
-      mark={routeName === 'universe' ? 'glass' : 'accent'}
+      mark={inSpace ? 'glass' : 'accent'}
       insets={insets}
     />
   );
@@ -94,12 +95,22 @@ export function FloatingTabBar({
   readonly mark: 'accent' | 'glass';
   readonly insets: { readonly bottom: number };
 }) {
+  const tabs = useTabs();
+  if (tabs === undefined) return null;
   return (
     <View
       pointerEvents="box-none"
       style={[styles.slot, { height: layout.tabBarSlot + insets.bottom, paddingBottom: insets.bottom }]}
     >
-      <TabBar active={active} onSelect={onSelect} hrefFor={destinationHref} tone={tone} unread={unread} mark={mark} />
+      <TabBar
+        items={tabs}
+        active={active}
+        onSelect={onSelect}
+        hrefFor={destinationHref}
+        tone={tone}
+        unread={unread}
+        mark={mark}
+      />
     </View>
   );
 }
@@ -129,6 +140,7 @@ export function PrimaryRail({
   const router = useRouter();
   const { breakpoint } = useDisplay();
   const initial = useAccountInitial();
+  const tabs = useTabs();
   return (
     <View
       style={[
@@ -138,6 +150,7 @@ export function PrimaryRail({
     >
       {tone === 'daylight' ? <TalkGround bare /> : null}
       <NavRail
+        items={tabs ?? []}
         active={active}
         onSelect={onSelect}
         hrefFor={destinationHref}

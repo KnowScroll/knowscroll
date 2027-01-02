@@ -47,6 +47,7 @@ export {
 } from './application/activate-exposure.js';
 export type { ReadExposureDocument, ReadExposureDocumentResult } from './application/read-exposure-document.js';
 export type { ReadResume, ReadResumeResult } from './application/read-resume.js';
+export type { ReadScrollOfReel } from './application/read-scroll-of-reel.js';
 export { EXPOSURE_ORIGINS, type ExposureOrigin } from './domain/exposures.js';
 
 /** An action as the evidence module reads it. */

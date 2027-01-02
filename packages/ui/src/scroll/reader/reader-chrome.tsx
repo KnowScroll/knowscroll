@@ -34,7 +34,8 @@ export function ReaderTopBar({
   /** "Part 1 of 3" or "Part 1": counts are real or absent (D-072). */
   readonly partLabel?: string | undefined;
   readonly formatSwitch?: ReactNode;
-  readonly onUniverse: () => void;
+  /** Absent for a person who has no Universe. */
+  readonly onUniverse: (() => void) | undefined;
   /** Return to the screen that opened this reader; omitted in Explore, where the Universe control stays. */
   readonly onBack?: (() => void) | undefined;
   readonly onNextTopic?: (() => void) | undefined;
@@ -48,11 +49,11 @@ export function ReaderTopBar({
   const where = [kicker, partLabel].filter((part) => part !== undefined && part !== '').join(' · ');
   return (
     <View style={styles.top} testID="reader-top-bar">
-      {onBack === undefined ? (
-        <IconButton icon="universe" label="Your Universe" variant="paper" onPress={onUniverse} />
-      ) : (
+      {onBack !== undefined ? (
         <IconButton icon="back" label="Back" variant="paper" onPress={onBack} />
-      )}
+      ) : onUniverse !== undefined ? (
+        <IconButton icon="universe" label="Your Universe" variant="paper" onPress={onUniverse} />
+      ) : null}
       <View
         style={[styles.where, trying ? styles.whereTrying : null]}
         onLayout={roomForWord.onWhereLayout}

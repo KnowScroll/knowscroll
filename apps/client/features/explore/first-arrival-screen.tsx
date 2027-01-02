@@ -3,7 +3,9 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { space, spacing } from '@knowscroll/design-tokens';
 import { Button, Text, useDisplay } from '@knowscroll/ui';
+import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { usesRail } from '../shell/app-navigation';
+import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 import { UniverseBackdrop } from '../universe/universe-backdrop';
 import { FirstArrivalHint } from './first-arrival-hint';
@@ -16,12 +18,15 @@ import { FirstArrivalHint } from './first-arrival-hint';
  * nothing to swipe and no Continue tab yet). "Got it" dismisses the hint for this session
  * (remembering it per account and device needs the AccountScope store, #226). With no title bar,
  * the status line is the screen heading. Without the Reel, the hint stacks above the status
- * instead of floating at y≈470 over it as drawn.
+ * instead of floating at y≈470 over it as drawn. While the server can't say who is signed in, nobody is asked to sign in.
  */
 export function FirstArrivalScreen() {
   const router = useRouter();
   const [hintVisible, setHintVisible] = useState(true);
   const { breakpoint } = useDisplay();
+  const reels = useShows()('words:reel');
+  const { state, manager } = useAccountScopeIfPresent();
+  const unreached = state.status === 'unavailable';
   return (
     <ScreenFrame
       tone="space"
@@ -30,7 +35,7 @@ export function FirstArrivalScreen() {
       bodyPlacement={usesRail(breakpoint) ? 'center' : 'end'}
     >
       <View style={styles.column}>
-        {hintVisible ? (
+        {hintVisible && reels ? (
           <FirstArrivalHint
             lead="Once a Reel is playing:"
             lines={[
@@ -43,19 +48,25 @@ export function FirstArrivalScreen() {
         ) : null}
         <View role="status" style={styles.status}>
           <Text variant="displayL" color={space.label} heading={1}>
-            Nothing is ready to play yet.
+            Nothing is ready {reels ? 'to play ' : ''}yet.
           </Text>
           <Text variant="body" color={space.label2}>
-            Sign in to discover Reels and Scrolls. There are no questions to answer first.
+            {unreached
+              ? 'Can’t reach KnowScroll. This page tries again by itself.'
+              : `Sign in to discover ${reels ? 'Reels and Scrolls' : 'Scrolls'}. There are no questions to answer first.`}
           </Text>
         </View>
-        <Button
-          label="Sign in"
-          role="link"
-          href="/welcome"
-          variant="space"
-          onPress={() => router.navigate('/welcome')}
-        />
+        {unreached ? (
+          <Button label="Try again" variant="space" onPress={() => void manager?.refresh()} />
+        ) : (
+          <Button
+            label="Sign in"
+            role="link"
+            href="/welcome"
+            variant="space"
+            onPress={() => router.navigate('/welcome')}
+          />
+        )}
       </View>
     </ScreenFrame>
   );
