@@ -33,7 +33,7 @@ const failingQueue = (name: string, retryLimit: number) =>
       deleteAfterSeconds: 3_600,
       deadLetter: false,
     },
-    consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5 },
+    consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5, reaches: 'own-database' },
   });
 
 describe('pg-boss queue declarations and consumers (real database)', () => {

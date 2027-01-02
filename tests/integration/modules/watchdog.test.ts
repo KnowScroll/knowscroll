@@ -33,7 +33,7 @@ const failingQueue = defineQueue({
     deleteAfterSeconds: 3_600,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5, reaches: 'own-database' },
 });
 
 describe('the watchdog (real PostgreSQL and pg-boss, CI fixtures)', () => {

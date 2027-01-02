@@ -307,7 +307,7 @@ describe('the erasure registry (real database)', () => {
         deleteAfterSeconds: 60,
         deadLetter: false,
       },
-      consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+      consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
     });
     expect(checkQueuePayloadStores([queue], personalStores)).toEqual([
       'queue fixture.personal-payload carries universeId in its payload but no module declares the store pgboss/fixture.personal-payload',
