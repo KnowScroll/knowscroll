@@ -52,5 +52,5 @@ export const plannerQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'provider' },
 });

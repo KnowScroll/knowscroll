@@ -25,6 +25,6 @@ export const purgeReportsQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'own-database' },
   schedule: { cron: '17 3 * * *', payload: { v: 1 } },
 });

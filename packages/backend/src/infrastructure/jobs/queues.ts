@@ -27,6 +27,13 @@ export interface ConsumerPolicy {
   /** Handlers running at once for this queue in one worker process. */
   readonly localConcurrency: number;
   readonly pollingIntervalSeconds: number;
+  /**
+   * What the handler can reach, in any of its cases:
+   * - `own-database`: nothing but our own database. A backlog is worked off without a pause.
+   * - `provider`: a model or another service outside this process. Each worker starts at most one job per polling
+   *   interval, so a provider that refuses at once is not asked faster than that, however long the backlog is.
+   */
+  readonly reaches: 'own-database' | 'provider';
 }
 
 /**

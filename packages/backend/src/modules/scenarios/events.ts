@@ -29,7 +29,7 @@ export const suggestDraftQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 /** IDs only: the card is written from the branch's checked premise and the Scroll's cited claims, none of it a payload. */
@@ -61,7 +61,7 @@ export const writeAnswerQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 export const ResolveBranchesJobSchema = z.strictObject({ v: z.literal(1) });
@@ -86,6 +86,6 @@ export const resolveBranchesQueue = defineQueue({
     deleteAfterSeconds: 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10, reaches: 'own-database' },
   schedule: { cron: '* * * * *', payload: { v: 1 } },
 });

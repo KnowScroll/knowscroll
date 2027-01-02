@@ -22,7 +22,7 @@ export const sweepInputsQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/30 * * * *', payload: { v: 1 } },
 });
 
@@ -56,7 +56,7 @@ export const refreshInputsQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 5 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 5, reaches: 'own-database' },
 });
 
 /**
@@ -77,7 +77,7 @@ export const matchQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   // 03:00 in India, when few people have the app open.
   schedule: { cron: '30 21 * * *', payload: { v: 1 } },
 });
@@ -123,7 +123,7 @@ export const writeRoomQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10, reaches: 'provider' },
 });
 
 /**
@@ -151,7 +151,7 @@ export const forceRoomQueue = defineQueue({
     deleteAfterSeconds: 3600,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10, reaches: 'own-database' },
 });
 
 /**
@@ -173,6 +173,6 @@ export const settleQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/15 * * * *', payload: { v: 1 } },
 });

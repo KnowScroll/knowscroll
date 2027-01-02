@@ -56,6 +56,9 @@ export function jobFailureOutput(failure: JobFailureOutput['failure'], error: un
   };
 }
 
+/** The pg-boss instances that are stopping: a resting worker does not come back to them. */
+const draining = new WeakSet<PgBoss>();
+
 /**
  * Registers each consumer with pg-boss using the queue's declared consumer policy, settling every
  * job explicitly (pg-boss `perJobResults`):
@@ -65,10 +68,11 @@ export function jobFailureOutput(failure: JobFailureOutput['failure'], error: un
  * - a handler failure → `failed` with a code-only output, retried or dead-lettered by the queue's
  *   policy. The failure is logged once (sanitised, without the payload).
  *
- * After a completed job the same worker looks for the next one at once, so a backlog is not paced by
- * the polling interval. After a failed one it goes back to polling: its next look comes one interval
- * after its last one, which is at once if the failed job ran longer than that. A newly sent job wakes
- * it earlier.
+ * When a worker looks for its next job depends on what the queue `reaches`:
+ * - `own-database`: at once after a completed job, and as soon as a job is sent. After a failed job it
+ *   goes back to polling.
+ * - `provider`: as soon as a job is sent, but never earlier than one polling interval after it started
+ *   its last one.
  */
 export async function startConsumers(
   boss: PgBoss,
@@ -112,10 +116,10 @@ export async function startConsumers(
       }
       return results;
     };
-    const { localConcurrency, pollingIntervalSeconds } = queue.consumer;
-    // One registration for each worker: `notifyWorker` wakes one worker by its id, and `work` with a
+    const { localConcurrency, pollingIntervalSeconds, reaches } = queue.consumer;
+    // One registration for each worker: pg-boss wakes or stops a single worker by its id, and `work` with a
     // `localConcurrency` above 1 returns only the first worker's id.
-    for (let registered = 0; registered < localConcurrency; registered += 1) {
+    const startWorker = async (): Promise<void> => {
       const workerId: string = await boss.work<unknown>(
         queue.name,
         {
@@ -126,12 +130,23 @@ export async function startConsumers(
           perJobResults: true,
         },
         async (jobs) => {
+          const startedAt = performance.now();
           const results = await settle(jobs);
-          if (results.every((result) => result.status === 'completed')) boss.notifyWorker(workerId);
+          if (reaches === 'provider') void rest(workerId, startedAt);
+          else if (results.every((result) => result.status === 'completed')) boss.notifyWorker(workerId);
           return results;
         },
       );
-    }
+    };
+    /** Takes a worker away once its job is settled, so that no notice reaches it, and starts one in its place when the interval is over. */
+    const rest = async (workerId: string, startedAt: number): Promise<void> => {
+      await boss.offWork(queue.name, { id: workerId });
+      const restMs = pollingIntervalSeconds * 1_000 - (performance.now() - startedAt);
+      setTimeout(() => {
+        if (!draining.has(boss)) void startWorker();
+      }, restMs).unref();
+    };
+    for (let started = 0; started < localConcurrency; started += 1) await startWorker();
     logEvent('jobs.consumer_registered', { queue: queue.name, count: localConcurrency });
   }
 }
@@ -144,5 +159,9 @@ export async function drainConsumers(
   logEvent: LogEvent,
 ): Promise<void> {
   logEvent('jobs.consumers_draining', { count: consumerCount });
+  draining.add(boss);
+  // `stop` closes the listener before it stops the workers, and until then a worker would go on taking jobs.
+  const queues = new Set(boss.getWipData().map((worker) => worker.name));
+  await Promise.all([...queues].map((name) => boss.offWork(name, { wait: false })));
   await boss.stop({ graceful: true, close: true, timeout: timeoutMs });
 }

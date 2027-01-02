@@ -34,7 +34,7 @@ export const checkLibrarySupportQueue = defineQueue({
     'Check the sentences of one stored library Scroll revision against the passages it cites; informs review, decides nothing.',
   payload: CheckLibrarySupportJobSchema,
   policy: productionPolicy(CHECK_LIBRARY_SUPPORT_CLAIM_SECONDS),
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5, reaches: 'provider' },
   exclusive: true,
 });
 
@@ -79,6 +79,6 @@ export const sweepLibrarySupportQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
 });

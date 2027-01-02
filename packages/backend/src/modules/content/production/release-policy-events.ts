@@ -24,6 +24,6 @@ export const sweepReleasePolicyQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
 });

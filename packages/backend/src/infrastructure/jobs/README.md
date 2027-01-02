@@ -4,40 +4,54 @@ pg-boss is the only work outbox (blueprint §19). Owns: the `pgboss` schema.
 
 | Operation | Purpose |
 |---|---|
-| `defineQueue({...})` | Declares a queue `<module>.<operation>`: versioned ID-only payload schema, delivery policy (expiry, retries, backoff, retention, dead letter) and consumer policy (concurrency, polling). |
+| `defineQueue({...})` | Declares a queue `<module>.<operation>`: versioned ID-only payload schema, delivery policy (expiry, retries, backoff, retention, dead letter) and consumer policy (concurrency, polling, and whether its work `reaches` a provider). |
 | `createBoss(settings, role)` | `install` (migrate command: creates/upgrades the schema), `producer` (API: sends only, no maintenance), `consumer` (worker: claims work, listens for the notices of new jobs and runs maintenance; never changes the schema). pg-boss keeps its own small pool; the listener is one connection beside it. |
 | `applyQueueDeclarations(boss, queues)` | Creates each queue and its `<name>.dead` queue, or brings an existing queue's policy in line, turns its notices on, registers the queue's recurring `schedule` (cron, UTC) or removes a stale one, and deletes the schedule of any queue that is no longer declared (`queues` must be the complete registry). Returns the schedules it removed; `dist/migrate.js` logs each as `jobs.schedule_removed`. The one owner of schedules: idempotent, run once per deploy while the old release is quiesced. A queue dropped from the declarations otherwise keeps its schedule, which keeps creating jobs nobody claims; the queue and its jobs are left alone. Only the worker's (`consumer`) pg-boss instance runs schedules. |
 | `makeEnqueueJob(boss)` → `enqueue(scope, queue, payload)` | The job port. Requires the open `PersonalScopeTx`; validates the payload; `boss.send(name, data, { db: fromKysely(trx) })` writes the job through the scope's own transaction, so a rollback removes the job with the state change. |
 | `startConsumers(boss, consumers, logEvent)` | Registers the worker's explicit consumer registry and settles each job explicitly (`perJobResults`): success → completed; a payload that does not match its queue → dead-lettered at once (no retries); a handler failure → failed with a code-only output (`{failure, errorClass, code}`), retried or dead-lettered by the queue's policy. pg-boss never stores an error message, stack or driver detail. Failures are logged once (sanitised, no payload). When a worker looks for its next job: see below. |
-| `drainConsumers(boss, count, timeoutMs, logEvent)` | Stops claiming, waits for running handlers (bounded), closes pg-boss. |
+| `drainConsumers(boss, count, timeoutMs, logEvent)` | Stops claiming (before pg-boss closes its listener, which can take long), waits for running handlers (bounded), closes pg-boss. |
 | `deleteJobPayloads(scope, queues)` | Erasure: deletes one universe's queued, active, retained and dead-lettered payloads from the named queues. |
 
 ## When a worker looks for its next job
 
-Each queue has `localConcurrency` workers, and each worker runs one job at a time. A worker looks for a job:
+Each queue has `localConcurrency` workers, and each worker runs one job at a time. Every queue states in its consumer policy what
+its handler `reaches`, in any of its cases: `own-database`, or a `provider` (a model or another service outside the process). A job
+that calls a provider only sometimes, as `composer.prepare-buffer` does, counts as `provider`.
 
-- **at once after a job it completed**, until it finds none. A backlog is not paced by `pollingIntervalSeconds`.
+A worker looks for a job:
+
 - **when a job is sent.** Every declared queue has pg-boss's `notify` on, so a send adds a notice (`pg_notify`) to its own
-  transaction. Postgres delivers it at the commit, and never after a rollback. A notice only wakes the workers; the normal claim
-  decides who gets the job.
+  transaction. Postgres delivers it at the commit, and never after a rollback. A notice only wakes the workers, all of them; the
+  normal claim decides who gets the job.
 - **every `pollingIntervalSeconds` in any case.** A job with a future `startAfter` and a retry send no notice, so they wait for
   this poll. It also carries the queue while the listener has no connection. pg-boss connects again by itself and then looks once
   into every queue. If the first connection at the start of the worker fails, pg-boss reports `listen_notify_unavailable`
   (`jobs.warning`) and the worker polls until it is restarted.
+- **after a job**, depending on the queue:
+  - `own-database`: at once after a job it completed, until it finds none, so the interval does not pace a backlog. After a failed
+    job it goes back to polling: its next look comes one interval after its last one, which is at once if the failed job ran longer
+    than that. A newly sent job wakes it earlier, also when the notice came while the failing job ran.
+  - `provider`: one interval after that job started, whether it completed or failed, and at once if it ran longer. Until then
+    the worker is not registered with pg-boss, so no notice reaches it. The job itself is settled without delay.
 
-After a failed job the worker goes back to polling: its next look comes one interval after its last one, which is at once if the
-failed job ran longer than that. A newly sent job wakes it earlier, also when the notice came while the failing job ran, and a
-notice wakes every worker of the queue, so one send can start up to `localConcurrency` failing jobs. Most provider failures end as
-completed jobs and get no pause at all. This pause is therefore no protection: what bounds a failing queue is the retry delay of
-each job, the caps and the failure brake.
+Provider queues keep this pause because a provider that refuses at once ends its jobs as completed: when the quota endpoint answers
+429, nothing was sent, so neither the daily caps nor the failure brake count it, and a worker without a pause would use up a whole
+backlog of people's answers in seconds. Measured with such a provider, 4 workers, an interval of 1 s and a backlog of 300, this rule
+makes 240 calls a minute, as plain polling does; without the pause all 300 jobs were gone within ten seconds, and a pause that
+notices can end made 419 calls while two jobs a second were sent.
 
-The interval is therefore not a rate limit. What bounds model calls is `localConcurrency`, the daily caps and the failure brake of
-the [reasoning harness](../../reasoning/README.md). A job that must not run before a given time says so with `startAfter`.
+So each worker of a provider queue starts at most one job per interval. That does not limit the calls inside one job, and it counts
+per worker process. What bounds spending is the daily caps and the failure brake of the [reasoning harness](../../reasoning/README.md).
+A job that must not run before a given time says so with `startAfter`.
 
 The sender decides whether a notice goes out, from the queue settings its pg-boss instance read at its start and reads again every
 60 seconds. The deploy runs `migrate` before it starts the API and the worker, so both know the current settings at once.
 
-The worker uses up to `KS_DB_POOL_MAX` connections for its own pool, as many for pg-boss, and one for the listener.
+The worker uses up to `poolMax + max(2, poolMax) + 1` connections (`poolMax` is `KS_DB_POOL_MAX`): its own pool, pg-boss's pool and
+the listener. The listener needs a database session of its own for as long as the worker runs, so `DATABASE_URL` must not lead
+through a pooler in transaction mode (PgBouncer), which cannot deliver notices reliably. `ops/` configures no pooler: each v2 world
+connects directly to Postgres on `127.0.0.1:5432`. It sets no `KS_DB_POOL_MAX` either, so the worker's default of 5 makes 11
+connections, within the limit of 30 that `ops/` gives each world's role for the API and the worker together.
 
 ## Declared work
 
