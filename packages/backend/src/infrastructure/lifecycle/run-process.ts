@@ -36,7 +36,7 @@ export async function runProcess(options: ProcessLifecycleOptions): Promise<void
   });
 
   let running: RunningProcess | undefined;
-  let signalled: { readonly signal: NodeJS.Signals; readonly at: number } | undefined;
+  let signalled: { readonly at: number } | undefined;
   let stopping = false;
 
   const stop = (current: RunningProcess, signal: { readonly at: number }): void => {
@@ -55,7 +55,7 @@ export async function runProcess(options: ProcessLifecycleOptions): Promise<void
   };
   const onSignal = (signal: NodeJS.Signals): void => {
     if (signalled !== undefined) return;
-    signalled = { signal, at: Date.now() };
+    signalled = { at: Date.now() };
     logEvent('process.stopping', { signal });
     const deadline = setTimeout(() => {
       logEvent('process.stop_failed', {
