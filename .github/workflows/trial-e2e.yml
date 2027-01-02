@@ -22,6 +22,12 @@ jobs:
           pnpm --filter '@knowscroll/contracts...' build
           pnpm --filter @knowscroll/client build
           cp -R apps/client/dist apps/client/dist-gallery
+          cp -R apps/client/dist apps/client/dist-right
+          # A hook that never lets go of the end: it puts the list back after the finger.
+          sed -i 's/^        reads(contentOffset.y + /        reads(nearEnd.current || contentOffset.y + /' apps/client/features/conversations/use-follow-end.ts
+          git diff --exit-code && exit 1
+          pnpm --filter @knowscroll/client build
+          mv apps/client/dist apps/client/dist-wrong; mv apps/client/dist-right apps/client/dist
       - uses: ./.github/actions/chromium
       - name: The finger test 200 times, and its neighbours on the other worker
         working-directory: apps/client
@@ -34,13 +40,14 @@ jobs:
               $test_command share-open-smoke talk-emoji-smoke talk-follow-smoke talk-list-smoke talk-name-card-smoke talk-plus-smoke \
               --grep-invert 'with a finger' >> "$RUNNER_TEMP/report/neighbours.log" 2>&1 || true
           done &
-          code=0
-          $test_command --repeat-each=200 zz-record -g 'with a finger' > "$RUNNER_TEMP/report/record.log" 2>&1 || code=$?
+          right=0; wrong=0
+          $test_command --repeat-each=20 talk-follow-smoke -g 'with a finger' > "$RUNNER_TEMP/report/right.log" 2>&1 || right=$?
           touch "$RUNNER_TEMP/done"
-          grep -cE '^ +(✓|✘)' "$RUNNER_TEMP/report/neighbours.log" || true
-          grep -E '^(GREEN|RED)' "$RUNNER_TEMP/report/record.log" | cut -c1-60
-          tail -5 "$RUNNER_TEMP/report/record.log"
-          exit "$code"
+          wait
+          mv dist dist-right; mv dist-wrong dist
+          $test_command --repeat-each=5 talk-follow-smoke -g 'with a finger' > "$RUNNER_TEMP/report/wrong.log" 2>&1 || wrong=$?
+          tail -8 "$RUNNER_TEMP/report/right.log"; grep -E '^ +> +[0-9]+ ' "$RUNNER_TEMP/report/wrong.log" || true; tail -3 "$RUNNER_TEMP/report/wrong.log"
+          [ "$right" = 0 ] && [ "$wrong" != 0 ]
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ !cancelled() }}
         with:
