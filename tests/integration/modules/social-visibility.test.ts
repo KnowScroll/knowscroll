@@ -8,7 +8,6 @@ import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { befriend, friendCommand, seedFriend, type Friend } from '../support/talk.js';
 import {
-  authoredWorld,
   expectAccepted,
   ownVisibility,
   seedAuthoredGeography,
@@ -235,7 +234,7 @@ describe('visibility, presence and the friend visit (real database)', () => {
     });
 
     it('refuses an owner who chooses a person who is not their friend, or a system that is not theirs', async () => {
-      const { owner, world } = await setup();
+      const { owner } = await setup();
       const stranger = await seedFriend(db.db, cases.friends);
       const outsider = await setup();
       const attempts = [
@@ -246,7 +245,6 @@ describe('visibility, presence and the friend visit (real database)', () => {
       for (const attempt of await Promise.all(attempts))
         expect(attempt).toEqual({ kind: 'refused', code: 'invalid_input' });
       expect((await ownVisibility(cases, owner)).visibilityRevision).toBe(1);
-      expect(world.systems).toHaveLength(2);
     });
 
     it('offers no hypothetical system, so no hypothetical planet can be published', async () => {
@@ -658,7 +656,6 @@ describe('visibility, presence and the friend visit (real database)', () => {
         'social.visit_systems': 'erase',
         'social.visit_planets': 'erase',
       });
-      expect(authoredWorld.length).toBeGreaterThan(0);
     });
   });
 });

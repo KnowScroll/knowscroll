@@ -182,7 +182,7 @@ describe('Backfilling groups for stars that formed before grouping existed (real
     await forgetGroups(person);
     // An epoch the universe is not at.
     expect(await backfill()(jobFor(person, 2))).toEqual({ grouped: 0 });
-    // A universe nobody has.
+    // A person with no places.
     expect(await backfill()(jobFor(await seedPerson(world.database.db)))).toEqual({ grouped: 0 });
     await world.database.db
       .updateTable('identity.accounts')

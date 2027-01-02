@@ -745,18 +745,7 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
 
     describe('with the real account lifecycle', () => {
       async function namedPerson(): Promise<Friend> {
-        const person = await recordingPerson(database);
-        const set = await world.friends.setProfile(person.authority, {
-          version: 'sharing.v1',
-          commandId: randomUUID(),
-          expectedProfileRevision: 0,
-          handle: `ci.${person.accountId.replaceAll('-', '').slice(0, 14)}`,
-          displayName: 'Fixture person',
-        });
-        if (set.kind !== 'ok') throw new Error('profile refused');
-        const read = await world.friends.readProfile(person.authority);
-        if (read.kind !== 'ok' || read.value.status !== 'claimed') throw new Error('profile unreadable');
-        return { ...person, person: read.value.person };
+        return seedFriend(world.db, world.friends, { person: await recordingPerson(database) });
       }
       const deleteAccount = async (person: Friend) => {
         const receiptId = randomUUID();

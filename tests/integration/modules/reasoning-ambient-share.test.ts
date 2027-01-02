@@ -59,7 +59,7 @@ describe('ambient roles keep to their share of the global cap and the rooms scop
     purpose: 'fixture-ambient',
     policyVersion: 'fixture.v1',
   });
-  /** One ambient proposal on the rooms scope, over `settings` and `model`. */
+  /** One ambient proposal on the rooms scope. */
   const speak = (scope: ReturnType<typeof roomScope>, role: ReasoningRole<unknown>) =>
     scope.harness.proposeProduction({ run: roomRun(), role, context: fixtureContext }, signal());
   /** One interactive proposal on a person's own scope. */

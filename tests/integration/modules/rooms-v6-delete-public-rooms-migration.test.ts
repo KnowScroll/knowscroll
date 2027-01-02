@@ -106,9 +106,6 @@ describe('migration 0153 over rooms that include the public library rooms (real 
 
   interface Room {
     readonly roomId: string;
-    readonly generalId: string;
-    readonly topicId: string;
-    readonly messageId: string;
   }
 
   /** A room with a row in every table a room has one in, as a room of this kind holds them. */
@@ -281,7 +278,7 @@ describe('migration 0153 over rooms that include the public library rooms (real 
           ${state === 'failed' ? 'refused' : null}, '2026-12-01', ${minutes(45)}, ${minutes(45)})`);
     await request('failed-recipe', 'failed');
     await request('open-recipe', 'making');
-    return { roomId, generalId, topicId, messageId: m1 };
+    return { roomId };
   }
 
   it('deletes the public rooms with everything that belongs to them, keeps the others, drops the join rule and narrows the checks', async () => {
