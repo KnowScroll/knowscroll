@@ -3,7 +3,6 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { InviteStore, ReadyRoom } from '../application/ports.js';
 import { inviteOf } from './invite-row.js';
-import { matchmakerStore } from './postgres-store.js';
 
 /**
  * Matchmaker's invitations over PostgreSQL (migrations 0148 and 0149). The scope methods write the caller's own rows in their own
@@ -30,8 +29,6 @@ export function inviteStore(db: Kysely<Database>): InviteStore {
         .executeTakeFirst();
       return inserted === undefined ? 'exists' : 'inserted';
     },
-
-    waiting: (scope, accountId, now) => matchmakerStore.waitingInvites(scope, accountId, now),
 
     async byId(scope, accountId, inviteId) {
       const row = await transactionOf(scope)

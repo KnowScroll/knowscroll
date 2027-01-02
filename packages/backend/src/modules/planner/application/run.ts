@@ -27,7 +27,7 @@ import type {
   RunPlanner,
 } from './ports.js';
 import { nextRunNotBefore } from '../domain/pacing.js';
-import { prepareContext } from './context.js';
+import { prepareContext, evidenceFacts } from './context.js';
 import { recordMissingSupplyDemand } from './demand.js';
 import { ensureRun, withoutClaim } from './request.js';
 import { PlannerJobSchema, type PlannerJob } from '../events.js';
@@ -69,13 +69,7 @@ async function currentFacts(
     });
     if (a) inventory.push({ ...a, topicIds: a.topics.filter((t) => t.role !== 'incidental').map((t) => t.topicId) });
   }
-  const evidence = snapshot.supportingEvidence
-    .filter((x) => x.qualified)
-    .map((x) => ({
-      ref: `e:${x.exposureId}:${p.hash(x)}`,
-      explanationUnitId: x.explanationUnitId,
-      topicIds: x.topics.filter((t) => t.role !== 'incidental').map((t) => t.topicId),
-    }));
+  const evidence = evidenceFacts(snapshot.supportingEvidence, p.hash);
   return {
     revision: snapshot.revision,
     facts: {

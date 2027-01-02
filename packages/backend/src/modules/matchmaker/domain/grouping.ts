@@ -58,7 +58,7 @@ export interface ProposedGroup {
 }
 
 /** 32-bit FNV-1a of a string: a cheap, stable order for a night, with no clock or crypto in the domain. */
-function fnv1a(text: string): number {
+export function fnv1a(text: string): number {
   let hash = 0x811c9dc5;
   for (let at = 0; at < text.length; at++) {
     hash ^= text.charCodeAt(at);

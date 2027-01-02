@@ -47,7 +47,7 @@ export function makeInviteUseCases(p: AnswerPorts) {
           const accountId = await own(scope);
           if (accountId === undefined) return refuse('unavailable');
           const now = p.now();
-          const waiting = (await p.invites.waiting(scope, accountId, now)).filter((invite) =>
+          const waiting = (await p.store.waitingInvites(scope, accountId, now)).filter((invite) =>
             holdsPlace({ invite: factsOf(invite), now }),
           );
           const cards = await p.rooms.cards(scope, [...new Set(waiting.map((invite) => invite.roomId))]);
@@ -150,7 +150,7 @@ export function makeInviteUseCases(p: AnswerPorts) {
           if (plan === 'record' && command.answer === 'yes' && invite.answer === 'no') {
             // A "not now" freed the person's place and they may have been asked elsewhere since: taking it back needs a place.
             const standing = await p.readEngineStanding(scope, accountId);
-            const elsewhere = (await p.invites.waiting(scope, accountId, now)).filter(
+            const elsewhere = (await p.store.waitingInvites(scope, accountId, now)).filter(
               (other) => other.inviteId !== invite.inviteId,
             );
             if (

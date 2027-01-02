@@ -99,6 +99,6 @@ export const noticeStore: NoticeStore = {
         order by created_at desc, notice_id desc
         limit ${limitPerRoom}
       ) notice`.execute(transactionOf(scope));
-    return rows.rows.map((row) => ({ ...storedOf(row), actorAccountId: row.actor_account_id }));
+    return rows.rows.map(storedOf);
   },
 };
