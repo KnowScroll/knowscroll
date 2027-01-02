@@ -10,7 +10,7 @@ import {
   viewOf,
   type AccessDraft,
 } from './access-edit';
-import { draftWords, entryWords, putBackWords, refusalWords, savedBy, whenWords } from './access-words';
+import { draftWords, entryWords, featureName, putBackWords, refusalWords, savedBy, whenWords } from './access-words';
 import { FRIENDS, ME, TESTERS, asha, entryOf, me, overviewOf, person, ravi, withFeature } from './access-fixtures';
 
 const saved = overviewOf();
@@ -176,7 +176,10 @@ it('counts the people of a long list, and names every part', () => {
     before: true,
     after: false,
   }));
-  expect(entryWords(entryOf(1, everybody))).toBe('Reels, Universe, Talk, Threads and Rooms no longer for everybody');
+  const names = FEATURE_NAMES.map((feature) => featureName[feature]);
+  expect(entryWords(entryOf(1, everybody))).toBe(
+    `${names.slice(0, -1).join(', ')} and ${names.at(-1)} no longer for everybody`,
+  );
 });
 
 it('names the group a refusal is about', () => {

@@ -65,8 +65,7 @@ button, a group of keys, a choice, a repeated read).
 - It can go at any moment, also while something is being saved or sent. An effect that reacts to it waits for that and then acts, and a
   choice made with a button that went goes with it (`useIsGone`).
 
-To add a feature: its name in `packages/contracts/src/access.ts`, its routes in `packages/contracts/src/route-features.ts`, its entry in
-`feature-parts.ts`, its words in `coming-words.ts`, and `Shown` round the ways in. The compiler asks for each of the first four.
+To add a feature or remove its switch, follow [feature control](../../../docs/v2/engineering/feature-control.md#add-a-feature).
 
 ## Change a feature
 

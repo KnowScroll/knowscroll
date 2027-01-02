@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { useState, type ReactNode } from 'react';
 import { AppState, Text, TextInput, type AppStateStatus } from 'react-native';
 import { createAccountScopeManager, memoryStore, type AccountScope, type KeyValueStore } from '@knowscroll/client-core';
+import { byFeature } from '@knowscroll/contracts';
 import { createSecureKeyValueStore } from '../platform/secure-key-value-store';
 import { AccountAccessProvider, useAccountAccess } from './account-access';
 import { AccountScopeProvider } from './account-scope';
@@ -107,13 +108,7 @@ describe('what the person may use', () => {
     await waitFor(() => expect(told()).toBe('unknown'));
     await act(() => give(answer({ talk: 'coming', rooms: 'hidden' })));
     await waitFor(() => expect(told()).not.toBe('unknown'));
-    expect(JSON.parse(told())).toEqual({
-      reels: 'on',
-      universe: 'on',
-      talk: 'coming',
-      threads: 'on',
-      rooms: 'hidden',
-    });
+    expect(JSON.parse(told())).toEqual({ ...byFeature(() => 'on'), talk: 'coming', rooms: 'hidden' });
   });
 
   it('is never "on" when the first answer fails, and can be asked for again', async () => {
