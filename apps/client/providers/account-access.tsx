@@ -102,7 +102,10 @@ function SignedInAccess({
     return failureCount > 0 ? { status: 'failed', askAgain: () => void refetch() } : { status: 'unknown' };
   }, [data, scope, failureCount, refetch]);
   useEffect(() => {
-    if (data === undefined) return;
+    if (data === undefined) {
+      if (keptOnDevice(store, scope.account.accountId) === undefined) store.removeItem(LAST_ON_DEVICE);
+      return;
+    }
     keep(
       { set: (value) => scope.storage.set(LAST_ANSWER, value), remove: () => scope.storage.remove(LAST_ANSWER) },
       JSON.stringify(data),

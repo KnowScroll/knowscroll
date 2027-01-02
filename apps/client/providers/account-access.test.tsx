@@ -277,14 +277,14 @@ describe('what the person may use', () => {
     await act(async () => void (await first.signOut()));
     expect(store.keys().filter((key) => key.includes('access'))).toEqual([]);
     await screen.unmount();
-    for (const who of ['b', 'unreached'] as const) {
-      await mount(left, () => Promise.resolve(json(503, {})), who);
-      await waitFor(() => expect(told()).toBe('failed'));
-      // Closed without signing out: what the device holds stays as it is.
-      const closed = copyOf(left);
-      await screen.unmount();
-      for (const key of closed.keys()) left.setItem(key, closed.getItem(key) ?? '');
-    }
+    await mount(left, () => Promise.resolve(json(503, {})), 'b');
+    await waitFor(() => expect(told()).toBe('failed'));
+    expect(left.getItem('ks.scope.last.access')).toBeNull();
+    // Closed without signing out, and the next start cannot read the session.
+    const closed = copyOf(left);
+    await screen.unmount();
+    await mount(closed, () => Promise.resolve(json(503, {})), 'unreached');
+    await waitFor(() => expect(told()).toBe('failed'));
   });
 
   it('does not show a feature that the app did not know at the last answer, and keeps one whose switch is gone', async () => {
