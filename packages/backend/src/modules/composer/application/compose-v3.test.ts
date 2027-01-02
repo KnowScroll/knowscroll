@@ -511,10 +511,10 @@ describe('format exploration: a logged share of system-chosen first offers draws
       };
     };
     const noExploration: ComposerPolicy = { ...V3, formatExplorationFraction: 0 };
-    let drawnBefore = 0;
-    for (let n = 0; n < 2000; n += 1) {
+    const alwaysDraws: ComposerPolicy = { ...V3, formatExplorationFraction: 1 };
+    for (let n = 0; n < 50; n += 1) {
       const snapshot = snapshotOf(`last-resort-${String(n)}`);
-      const decision = composeEncounter(snapshot, V3);
+      const decision = composeEncounter(snapshot, alwaysDraws);
       const reference = composeEncounter(snapshot, noExploration);
       expect(decision.unseenLadder?.outcome).toBe('fell_back');
       // Nothing is drawn and nothing is recorded: the decision is the one without the quota.
@@ -522,28 +522,19 @@ describe('format exploration: a logged share of system-chosen first offers draws
       expect(decision.selection.map((s) => s.assetId)).toEqual(reference.selection.map((s) => s.assetId));
       // The person's format is kept, so the least recently met Scroll comes first, never the (older) Reel the draw would have taken.
       expect(decision.selection[0]!.assetId).toBe('scroll-b');
-      if (decision.exploration.selectedProbability === 0.05) drawnBefore += 1;
     }
-    expect(drawnBefore).toBe(0);
-    // 2,000 decisions composed twice: about 5 s on a busy laptop, so it does not ride on the default 5 s limit.
-  }, 30_000);
+  });
 
   it('draws only explanations the person has not met, whatever else keeps a met one out', () => {
     // Under a variant that does not exclude the met ahead of stickiness, the met Reel is held back by stickiness alone.
-    const scoreOnly: ComposerPolicy = { ...V3, encountered: 'score' };
+    const scoreOnly: ComposerPolicy = { ...V3, encountered: 'score', formatExplorationFraction: 1 };
     const metReel = candidate('reel-met', { kind: 'reel', topic: UNKNOWN_TOPIC });
-    for (let n = 0; n < 1500; n += 1) {
-      const decision = composeEncounter(
-        vertical([...scrolls, metReel], {
-          seed: `met-held-${String(n)}`,
-          intent: { stickyFormat: 'scroll' },
-          met: ['unit-reel-met'],
-        }),
-        scoreOnly,
-      );
-      expect(decision.formatExploration).toBeUndefined();
-      expect(decision.selection.map((s) => s.assetId)).not.toContain('reel-met');
-    }
+    const decision = composeEncounter(
+      vertical([...scrolls, metReel], { intent: { stickyFormat: 'scroll' }, met: ['unit-reel-met'] }),
+      scoreOnly,
+    );
+    expect(decision.formatExploration).toBeUndefined();
+    expect(decision.selection.map((s) => s.assetId)).not.toContain('reel-met');
   });
 
   test.prop([fc.array(fc.boolean(), { minLength: 6, maxLength: 6 }), fc.string({ minLength: 1, maxLength: 12 })])(

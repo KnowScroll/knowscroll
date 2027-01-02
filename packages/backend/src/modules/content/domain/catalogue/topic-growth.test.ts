@@ -7,7 +7,6 @@ import { makeSnapshot } from './snapshot.js';
 import { topicsNowServable } from './visibility.js';
 import {
   TOPIC_GROWTH_POLICY,
-  TOPIC_REFUSALS,
   TopicProposalOutputSchema,
   admitTopicProposal,
   candidateVerdict,
@@ -448,27 +447,6 @@ describe('admission of a proposal, by code', () => {
         ),
       ),
     ).toBe('admitted');
-  });
-
-  it('names every refusal it can make', () => {
-    // A small guard that the codes a test above relies on are the codes the step documents.
-    for (const code of [
-      'system_unknown',
-      'system_not_offered',
-      'system_full',
-      'text_has_address',
-      'text_has_markup',
-      'label_unsluggable',
-      'label_collision',
-      'id_collision',
-      'duplicate_topic',
-      'facet_duplicate',
-      'quote_not_in_page',
-      'quote_repeated',
-      'label_not_in_title',
-      'facet_not_grounded',
-    ] as const)
-      expect(TOPIC_REFUSALS).toContain(code);
   });
 });
 

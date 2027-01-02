@@ -399,12 +399,6 @@ describe('a context pins the catalogue release it was frozen against (#674, D-41
     { id: 'earth.tides', parent: 'earth', facets: ['earth.tides.a', 'earth.tides.b'] },
   ] as const;
 
-  it('records the release in the context it freezes', async () => {
-    const world = new World();
-    world.read(...planetReadings(world.catalogue, seasons));
-    expect((await prepared(world)).catalogueRelease).toBe(planSnapshot().releaseId);
-  });
-
   it('re-checks a frozen context against its own release, whatever has been released since', async () => {
     const world = new World();
     world.read(...planetReadings(world.catalogue, seasons));

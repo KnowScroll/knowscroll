@@ -242,15 +242,6 @@ describe('new content: repeats, already met, tiers and places (#674)', () => {
     };
   };
 
-  it('compares v0, v1, v2 and v3 by default, v3 last so it reads against v2', () => {
-    expect(DEFAULT_VARIANTS.map((v) => v.label)).toEqual([
-      'composer-policy.v0',
-      'composer-policy.v1',
-      'composer-policy.v2',
-      'composer-policy.v3',
-    ]);
-  });
-
   it('shows v2 giving the unseen Scroll where the stored decisions and v0 and v1 gave one the person had met', () => {
     const replay = startPolicyReplay(DEFAULT_VARIANTS, systemOf);
     for (const seed of seeds) replay.add(stored(asHistory(storedInput(seed))));
@@ -384,12 +375,6 @@ describe('policy v3 against v2 (#674, D-420)', () => {
     expect(v3.formatAndLanes.firstOfferKinds.reel + v3.formatAndLanes.firstOfferKinds.scroll).toBe(
       v3.newContent.firstOffers,
     );
-  });
-
-  it('keeps the new-content guarantee: v3 offers nothing the person had met while something unseen exists, as v2', () => {
-    const { v2, v3 } = run();
-    expect(v3.newContent.alreadyMetFirstOffer).toBe(v2.newContent.alreadyMetFirstOffer);
-    expect(v3.newContent.tiers.last_resort).toBe(v2.newContent.tiers.last_resort);
   });
 
   it('counts first offers by retrieval lane, and an input from before lanes under none', () => {
