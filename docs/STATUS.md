@@ -14,7 +14,7 @@ The settings of dev are in `ops/vps/ansible/group_vars/all.yml`; [runtime config
 
 ## Who works on what now
 
-Look here before you start, and take your line out when you are done. To claim a folder, add a line in the first pull request of your work, or write it in the issue until you have one.
+Look here before you start. Add a line yourself when your work holds a folder or a number for more than one pull request: in the first commit, and out again with the last one. A single small pull request needs none.
 
 | Issue | Branch | Folders it changes | Numbers it holds |
 | --- | --- | --- | --- |
