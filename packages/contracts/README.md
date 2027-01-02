@@ -46,6 +46,7 @@ side, and nothing here transforms data: parse first, then convert in the receivi
 |---|---|
 | `src/scenes.ts` | Canonical scene re-exports/validation wrappers, capability negotiation, scoped read-only manifest/chunk declarations |
 | `src/problems.ts` | `problemCatalogue` (code → HTTP status, fixed title), RFC 9457 `ProblemDetailsSchema`, `problemDetails()` |
+| `src/problem-contract.ts` | What the closed problem families share: one error entry per code (`problemError`) and the OpenAPI hook that describes them as direct RFC 9457 documents (`directProblemResponses`). Only the entry's type, `ProblemError`, is exported, so that dependents can name a contract's type |
 | `src/health.ts` | `GET /health` response and contract |
 | `src/identity.ts` | `/auth/*` sign-in and session routes, the link and session token shapes, the session cookie names (D-022) |
 | `src/account.ts` | Which optional features the world has on (`GET /v1/account/features`, D-436: `madeToOrder`), what the signed-in person may use (`GET /v1/account/access`, D-522), sessions (`GET /v1/account/sessions`, end one, end others), personal data export (`POST/GET /v1/account/exports`, one-time link), account deletion (`POST /v1/account/delete`) and the session-less deletion receipt routes under `/auth/deletion` (#246, D-043); `DELETED_ACCOUNT_LABEL` is the placeholder every shared surface shows for a deleted account |

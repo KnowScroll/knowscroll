@@ -1,6 +1,6 @@
-import { oc, type OpenAPI } from '@orpc/contract';
+import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { problemCatalogue, problemTypeUri } from './problems.js';
+import { directProblemResponses, problemError } from './problem-contract.js';
 
 /** Static schema tokens only. Never serialize a received name/value, token, message or peer cause. */
 export const SocialProblemIssueSchema = z.strictObject({
@@ -96,20 +96,7 @@ const Codes = [
   'SERVICE_UNAVAILABLE',
   'INTERNAL',
 ] as const;
-function error<C extends (typeof Codes)[number]>(code: C) {
-  const definition = problemCatalogue[code];
-  return {
-    status: definition.status,
-    message: definition.title,
-    data: z.strictObject({
-      type: z.literal(problemTypeUri(code)),
-      title: z.literal<(typeof problemCatalogue)[C]['title']>(definition.title),
-      status: z.literal<(typeof problemCatalogue)[C]['status']>(definition.status),
-      code: z.literal(code),
-      issues: Issues,
-    }),
-  };
-}
+const error = <C extends (typeof Codes)[number]>(code: C) => problemError(code, Issues);
 const errors = {
   INVALID_REQUEST: error('INVALID_REQUEST'),
   UNAUTHENTICATED: error('UNAUTHENTICATED'),
@@ -131,35 +118,7 @@ const errors = {
 };
 export const SocialProblemSchema = z.union(Object.values(errors).map((entry) => entry.data));
 
-/** Describe direct RFC9457 documents using only converter-produced error data schemas.
- * This hook is OpenAPI metadata, not an installed HTTP exception serializer. */
-function problemResponses(
-  operation: OpenAPI.OperationObject,
-  codes: readonly (typeof Codes)[number][] = Codes,
-): OpenAPI.OperationObject {
-  for (const status of new Set(codes.map((code) => String(problemCatalogue[code].status)))) {
-    const response = operation.responses?.[status];
-    if (!response || '$ref' in response) throw new Error('Missing social error metadata');
-    const schema = response.content?.['application/json']?.schema;
-    if (!schema || '$ref' in schema || !schema.oneOf) throw new Error('Unsupported social error metadata');
-    const documents = schema.oneOf.flatMap((branch) => {
-      if (
-        '$ref' in branch ||
-        !branch.properties ||
-        !('data' in branch.properties) ||
-        !branch.properties['defined'] ||
-        '$ref' in branch.properties['defined'] ||
-        branch.properties['defined'].const !== true
-      )
-        return [];
-      return [branch.properties['data']];
-    });
-    if (documents.length !== codes.filter((code) => String(problemCatalogue[code].status) === status).length)
-      throw new Error('Incomplete social error metadata');
-    response.content = { 'application/problem+json': { schema: { oneOf: documents } } };
-  }
-  return operation;
-}
+const problemResponses = directProblemResponses('social', Codes);
 
 function privatePost<I extends z.ZodType, O extends z.ZodType>(
   path: `/v1/${'social' | 'rooms' | 'notices' | 'matchmaker'}/${string}`,
@@ -278,10 +237,8 @@ export const PublicContentShareProblemSchema = socialJsonData(
 );
 /** Fixed public problem metadata only; the public module binds its closed input/output itself.
  * There is no generic public route builder accepting the private resolver's output union. */
-export function publicContentShareProblemResponses(operation: OpenAPI.OperationObject): OpenAPI.OperationObject {
-  return problemResponses(
-    operation,
-    Object.keys(publicContentShareErrors) as (keyof typeof publicContentShareErrors)[],
-  );
-}
+export const publicContentShareProblemResponses = directProblemResponses(
+  'social',
+  Object.keys(publicContentShareErrors) as (keyof typeof publicContentShareErrors)[],
+);
 export type PublicContentShareProblem = z.infer<typeof PublicContentShareProblemSchema>;

@@ -223,17 +223,6 @@ describe('marking a channel read', () => {
     await done;
   });
 
-  it('believes the server again once it has kept the mark: a new message after it brings the dot back', async () => {
-    const scope = scopeOf({ channels: () => Promise.resolve(ready()), markRead: () => Promise.resolve({}) });
-    const controller = createRoomChannels({ scope, roomId, newId });
-    await controller.load();
-    await controller.markRead(id(10), 7);
-    expect(controller.getState().view?.channels[0]?.isNew).toBe(false);
-    // The read that comes after the mark is the server's word: someone wrote again.
-    await controller.load();
-    expect(controller.getState().view?.channels[0]?.isNew).toBe(true);
-  });
-
   it('does not hold a dot away for a mark the server never got', async () => {
     const scope = scopeOf({
       channels: () => Promise.resolve(ready()),

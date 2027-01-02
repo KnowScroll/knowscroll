@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { signedInAccount } from './account-fixture';
 import { roomFixture } from './rooms-fixture';

@@ -20,7 +20,7 @@ export const DiscussionPinAcceptanceSchema = z.strictObject({
   discussionId: UuidSchema,
   pinned: z.boolean(),
 });
-/** Removes a message from view, or restores it. The message keeps its place and number. */
+
 // --- Stations on the map --------------------------------------------------------------------
 
 /**

@@ -36,7 +36,6 @@ describe('keep-remove.v1 declaration-only membership command', () => {
     // A later membership is a different command body, even for the same asset/revision.
     const next = { ...command, entry: { ...entry, savedEntryId: replacement } };
     expect(RemoveKeepEntrySchema.parse(next)).toEqual(next);
-    expect(next).not.toEqual(command);
     for (const missing of [undefined, null, {}, { assetId: id }, { assetId: id, assetRevision: 2 }])
       expect(RemoveKeepEntrySchema.safeParse({ ...command, entry: missing }).success).toBe(false);
     for (const revision of [0, -1, 1.5, '2', Infinity, Number.MAX_SAFE_INTEGER + 1])

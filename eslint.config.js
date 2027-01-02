@@ -137,6 +137,21 @@ export default defineConfig(
     },
   },
   {
+    // typescript-eslint's rule of the same name, so the lists above stay as they are.
+    files: ['apps/client/e2e/**/*.ts'],
+    ignores: ['apps/client/e2e/axe.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          name: '@axe-core/playwright',
+          message: "Take AxeBuilder from './axe': it waits for fades, or axe reads half-faded text as low contrast.",
+          allowTypeImports: true,
+        },
+      ],
+    },
+  },
+  {
     // Command-line check scripts and the web smoke's static server report to the terminal.
     files: ['tests/integration/boundaries/*.mjs', 'apps/client/e2e/*.mjs'],
     rules: { 'no-console': 'off' },

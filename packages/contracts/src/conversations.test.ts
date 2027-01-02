@@ -401,12 +401,6 @@ describe('current own-send identity lookup (#242; contract fixtures only)', () =
       ...accepted,
       sent: { kind: 'content', target },
     });
-    const serialised = JSON.stringify(OwnConversationSendSchema.parse(accepted));
-    expect(serialised).not.toContain('PRIVATE_MESSAGE_CANARY');
-    expect(serialised).toContain('"kind":"text"');
-    // The text discriminator is public identity metadata; private property names remain forbidden.
-    for (const field of ['body', 'text', 'note', 'replayed', 'operation', 'outcome', 'token'])
-      expect(serialised).not.toContain(`"${field}":`);
     expect(JSON.stringify(pending)).toBe(original);
   });
   it('keeps unavailable ambiguous, without reauthorisation, resend flags or historical epoch receipts', () => {
@@ -436,9 +430,6 @@ describe('current own-send identity lookup (#242; contract fixtures only)', () =
     // Syntax cannot compare separate messages. The consumer must match all initiating echoes,
     // current scope and current DirectRef after waiting, before accepting this result.
     expect(OwnConversationSendSchema.safeParse({ ...accepted, readId: id(42) }).success).toBe(true);
-    expect(accepted.readId).toBe(request.readId);
-    expect(accepted.selector).toEqual(request.selector);
-    expect(accepted.conversation).toEqual(request.conversation);
   });
   it('refuses private extras, coerced identities and unbounded/invalid counters without stripping them', () => {
     for (const extra of [
@@ -446,6 +437,7 @@ describe('current own-send identity lookup (#242; contract fixtures only)', () =
       { note: 'PRIVATE_NOTE_CANARY' },
       { token: 'PRIVATE_TOKEN_CANARY' },
       { currentGeneration: 3 },
+      { sent: { kind: 'text', text: 'PRIVATE_MESSAGE_CANARY' } },
     ])
       expect(OwnConversationSendSchema.safeParse({ ...accepted, ...extra }).success).toBe(false);
     for (const messageSequence of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '1'])

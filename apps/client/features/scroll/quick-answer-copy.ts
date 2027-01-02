@@ -36,7 +36,6 @@ export function quickAnswerViewOf(card: QuickAnswerCard, askAvailable: boolean):
         phase: 'answered',
         question: card.question,
         answer: card.answer,
-        covered: card.covered,
         canMakeScroll: askAvailable,
       };
     case 'unavailable':

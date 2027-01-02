@@ -145,7 +145,8 @@ describe('mounted Social serialization boundary before authentication and parsin
     ])
       inRequest(method!, path!, (headers) => {
         expect(currentRequest()?.problemFamily).toBeUndefined();
-        expect(headers.has('cache-control')).toBe(false);
+        // The header is no part of the selection: every path here is private.
+        expect(headers.get('cache-control')).toBe('private, no-store');
       });
   });
 

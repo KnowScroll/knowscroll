@@ -8,6 +8,7 @@ export * from './identity.js';
 export * from './ids.js';
 export * from './interactions.js';
 export * from './problems.js';
+export type { ProblemError } from './problem-contract.js';
 export * from './router.js';
 export * from './socket.js';
 

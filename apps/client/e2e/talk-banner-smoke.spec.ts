@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { encounterFixture, readCover } from './encounter-fixture';
 import { livePair } from './live-fixture';

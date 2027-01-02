@@ -73,6 +73,8 @@ export const AREAS = {
 /** These walk many screens, so they run for every change to client source. */
 export const EVERY_SCREEN = [
   'a11y-',
+  // The wait before every axe check, which the specs of all areas rely on.
+  'axe-',
   'appearance-',
   'first-load-',
   'gallery-smoke',

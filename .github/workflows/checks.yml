@@ -508,7 +508,7 @@ jobs:
   # The browser smoke over the exports `client build` made, on up to eight machines. Each runs its own
   # part of apps/client/e2e/split.mjs, which shares the tests out by recorded time and fails if a test
   # would be lost or run twice; a pull request may limit it to the specs `plan` chose. The config's own
-  # projects, one worker and `retries: 0` apply. A failing part does not stop the others, so one run
+  # projects, two workers and `retries: 0` apply. A failing part does not stop the others, so one run
   # reports every failure. `client build` says how many machines.
   client-e2e:
     name: client e2e (${{ matrix.shard }}/${{ strategy.job-total }})
@@ -542,6 +542,17 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           KS_E2E_SPECS: ${{ needs.plan.outputs.e2e_specs }}
         run: pnpm --filter @knowscroll/client exec node e2e/split.mjs run "$SHARD"
+      # The log of a test that ran out of time says only that. Its error file also holds the page as it stood.
+      - name: Keep the error and the page of each failed test
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-failures-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: apps/client/test-results/**/error-context.md
+          if-no-files-found: ignore
+          retention-days: 5
 
   # The required check `client`. It passes only when `client build`, every part of the client tests
   # and every part of the browser smoke succeeded (see `backend` for why it always runs).

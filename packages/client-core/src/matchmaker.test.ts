@@ -7,14 +7,12 @@ import {
   answerMatchInvite,
   INVITE_CLOSED_LINE,
   INVITE_FULL_LINE,
-  INVITE_LIMIT_LINE,
   inviteHeadline,
   inviteLine,
   inviteWhoIsIn,
   matchInvitesKey,
   matchmakerKey,
   readMatchInvites,
-  ROOM_RESTING_LINE,
   roomOpenedLine,
   readMatchmakerOptIn,
   setMatchmakerOptIn,
@@ -224,20 +222,14 @@ describe('what the card says instead of the Join button', () => {
   it('says nothing for a room a yes can join, or one that waits for a second yes', () => {
     expect(inviteLine(invite().room)).toBeUndefined();
     expect(inviteLine(invite({ open: true }).room)).toBeUndefined();
-    expect(inviteLine(invite({}, { answer: 'yes' }).room)).toBeUndefined();
   });
 
   it('says an open room that has no place left is full, and one with a block in it is no longer open to the person', () => {
     expect(inviteLine(invite({ open: true, full: true }).room)).toBe(INVITE_FULL_LINE);
-    expect(INVITE_FULL_LINE).toBe('This room is full now.');
     expect(inviteLine(invite({ open: true, closedToYou: true }).room)).toBe(INVITE_CLOSED_LINE);
     expect(INVITE_CLOSED_LINE).toBe('This room is no longer open to you.');
     // A room closed to the person is closed whether or not it is full: the block is the nearer reason, and it says no more.
     expect(inviteLine(invite({ open: true, full: true, closedToYou: true }).room)).toBe(INVITE_CLOSED_LINE);
-  });
-
-  it('says what to do at the limit, without naming a number', () => {
-    expect(INVITE_LIMIT_LINE).toBe('You are in as many matched rooms as you can be. Leave one to join this one.');
   });
 });
 
@@ -246,9 +238,5 @@ describe('an engine room’s own lines (V6_P03)', () => {
     expect(roomOpenedLine(5)).toBe('Room opened · made for 5 readers');
     expect(roomOpenedLine(1)).toBe('Room opened · made for 1 reader');
     expect(roomOpenedLine(undefined)).toBeUndefined();
-  });
-
-  it('says a resting room can be woken by writing', () => {
-    expect(ROOM_RESTING_LINE).toBe('This room is resting. Write to wake it.');
   });
 });

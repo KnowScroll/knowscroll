@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  apiContract,
   ScopeChangedHintSchema,
   SOCKET_PATH,
   SocialProblemSchema,
@@ -127,6 +128,21 @@ describe('rooms over the installed API (disposable accounts)', () => {
   });
 
   const clientOf = (person: Person) => apiClient(origin, `Bearer ${person.tokens.native}`, `${person.accountId}:1`);
+
+  it('keeps a refusal of every route of the contract but health out of caches', async () => {
+    const routesOf = (node: object): { method: string; path: string }[] => {
+      if (!('~orpc' in node)) return Object.values(node as Record<string, object>).flatMap(routesOf);
+      const { route } = node['~orpc'] as { route: { method?: string; path: string } };
+      return [{ method: route.method ?? 'POST', path: route.path.replace(/\{[^}]+\}/g, randomUUID()) }];
+    };
+    const { health: _public, ...privateContract } = apiContract;
+    const cached: string[] = [];
+    for (const { method, path } of routesOf(privateContract)) {
+      const response = await fetch(origin + path, { method });
+      if (!response.headers.get('cache-control')?.includes('no-store')) cached.push(`${path} ${response.status}`);
+    }
+    expect(cached).toEqual([]);
+  });
 
   it('runs the path: invite, preview, join, start a discussion, talk, and pin it as the maker', async () => {
     // `a` makes a private room and invites `b`, who is `a`'s friend.

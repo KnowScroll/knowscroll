@@ -14,6 +14,7 @@ import {
 import { apiProblem } from './api-client';
 import type { AccountScope } from './account-scope';
 import type { UniverseSceneState } from './universe-scene';
+import { frozen } from './universe-scene-shared';
 
 export interface FormationPresentationState {
   readonly status:
@@ -35,13 +36,6 @@ export interface FormationPresentationState {
   readonly reason?: 'network' | 'authority' | 'invalid' | 'unavailable';
 }
 const equal = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-function frozen<T>(v: T): T {
-  if (v !== null && typeof v === 'object') {
-    Object.values(v).forEach(frozen);
-    Object.freeze(v);
-  }
-  return v;
-}
 /** One ephemeral current attempt per actual scope. The server owns durable cross-device uniqueness. */
 export function createFormationPresentationSession(options: {
   scope: AccountScope;

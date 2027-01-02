@@ -604,18 +604,7 @@ describe('the account scope manager', () => {
   /** The review's stale-refresh probes: a reread sent with A's credential answers after a switch to B. */
   function staleReread(lateAnswer: 'A' | 'signed_out') {
     const seen: { authorization: string | null; scope: string | null }[] = [];
-    let stored: string | undefined = 'kss_a@scope.test';
-    const tokens: SessionTokenStore = {
-      read: () => Promise.resolve(stored),
-      write: (value) => {
-        stored = value;
-        return Promise.resolve();
-      },
-      clear: () => {
-        stored = undefined;
-        return Promise.resolve();
-      },
-    };
+    const tokens = tokenStore('kss_a@scope.test');
     let sessionCalls = 0;
     const releases: (() => void)[] = [];
     const auth = {
@@ -648,7 +637,7 @@ describe('the account scope manager', () => {
     return {
       manager,
       seen,
-      stored: () => stored,
+      stored: () => tokens.value,
       release: () => {
         for (const release of releases.splice(0)) release();
       },

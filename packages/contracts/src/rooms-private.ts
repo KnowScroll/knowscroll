@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { UuidSchema } from './ids.js';
 import { RoomKitDraftSchema } from './room-identity.js';
-import { Command, Receipt, isPublicLabel } from './rooms-wire.js';
+import { Command, Receipt } from './rooms-wire.js';
+import { isPublicLabel } from './sharing.js';
 
 // --- Private rooms --------------------------------------------------------------------------
 

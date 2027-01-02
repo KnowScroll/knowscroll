@@ -400,9 +400,6 @@ export const SceneSkyReadSchema = z
       s.revisions.sceneRevision !== s.sceneRevision ||
       ids.size !== s.systems.length ||
       s.systems.some((system) => system.sceneRevision > s.sceneRevision) ||
-      // Haze is the system's look: given to a client that declared looks, and only to it. A system a world projected
-      // before looks existed has none until it is backfilled.
-      s.systems.some((system) => system.haze !== undefined && !supportsSceneLooks(s.capabilities)) ||
       (s.status === 'ready' && s.revisions.geographyRevision !== s.currentGeography.revision) ||
       (s.continuation.status === 'more' &&
         (s.continuation.cursor.sceneRevision !== s.sceneRevision ||

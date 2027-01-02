@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import document from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { coverOf, readingMinutesOf, Scroll } from '@knowscroll/scroll-model';
