@@ -39,6 +39,7 @@ describe('the end of a chat in a browser, while its messages glide', () => {
   beforeEach(() => {
     web = jest.replaceProperty(Platform, 'OS', 'web');
     list.scrollTop = 0;
+    content.offsetHeight = 2000;
   });
   afterEach(() => web.restore());
 
@@ -60,6 +61,47 @@ describe('the end of a chat in a browser, while its messages glide', () => {
     expect(result.current.away).toBe(true);
     result.current.onContentSizeChange();
     expect(list.scrollTop).toBe(0);
+  });
+
+  /** The chat is at its end, and the browser has said so. */
+  const atTheEnd = async () => {
+    const { result } = await renderHook(() => useFollowEnd('one'));
+    result.current.ref.current = scroll;
+    await act(() => result.current.onContentSizeChange());
+    await act(() => result.current.onScroll(at(1400)));
+    return result;
+  };
+
+  // React Native Web says where the list is once more, 100 ms after it last moved, and measures the content then.
+  it.each([
+    ['in the same place', 1400],
+    ['further down, where the browser moved it to keep the view', 1500],
+  ])('follows content that grew before a late scroll event says the list is %s', async (_where, y) => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2350;
+    await act(() => result.current.onScroll(at(y)));
+    expect(result.current.atEnd()).toBe(true);
+    expect(result.current.away).toBe(false);
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(1750);
+  });
+
+  it('leaves a person alone who goes up at the moment the content grows', async () => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2080;
+    await act(() => result.current.onScroll(at(1380)));
+    expect(result.current.atEnd()).toBe(false);
+    list.scrollTop = 1380;
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(1380);
+  });
+
+  it('leaves a person alone who goes up before the browser has said that the list went to its end', async () => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2350;
+    await act(() => result.current.onContentSizeChange());
+    await act(() => result.current.onScroll(at(1600)));
+    expect(result.current.atEnd()).toBe(false);
   });
 
   /** A message this far down in the content, as the browser says where it is on the page. */
@@ -150,6 +192,27 @@ describe('a message in the middle, in the app', () => {
     expect(result.current.away).toBe(true);
     await act(() => result.current.onContentSizeChange(390, 2100));
     expect(placed).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows content that grew before a late scroll event, and leaves a person alone who goes up', async () => {
+    const { scroll, result } = await setup();
+    const at = (y: number, height: number) =>
+      ({
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 390, height },
+          layoutMeasurement: { width: 390, height: 600 },
+        },
+      }) as NativeSyntheticEvent<NativeScrollEvent>;
+    await act(() => result.current.onScroll(at(1400, 2000)));
+    await act(() => result.current.onScroll(at(1400, 2350)));
+    await act(() => result.current.onContentSizeChange(390, 2350));
+    expect(scroll.scrollToEnd).toHaveBeenCalledTimes(1);
+    await act(() => result.current.onScroll(at(1750, 2350)));
+    await act(() => result.current.onScroll(at(1600, 2430)));
+    await act(() => result.current.onContentSizeChange(390, 2430));
+    expect(result.current.away).toBe(true);
+    expect(scroll.scrollToEnd).toHaveBeenCalledTimes(1);
   });
 
   it('follows the newest message when the app can’t say where the other one is', async () => {

@@ -64,6 +64,8 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
   const ref = useRef<ScrollViewInstance>(null);
   const nearEnd = useRef(!startAtTop);
   const [away, setAway] = useState(startAtTop);
+  /** Where the list was when it last said so, or was last put; not known before that. */
+  const top = useRef<number>(undefined);
   /** How high the list and its content are, as an app is told. */
   const size = useRef({ list: 0, content: 0 });
   /** A row that goes to the middle as soon as both are known. */
@@ -77,6 +79,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
     if (Platform.OS === 'web') {
       const { list, height } = onPage(ref.current);
       list.scrollTop = Math.max(0, height - list.clientHeight);
+      top.current = list.scrollTop;
     } else ref.current.scrollToEnd({ animated: false });
   }, []);
   useEffect(toEnd, [changeKey, toEnd]);
@@ -96,7 +99,12 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
       onScroll: (event) => {
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         const height = Platform.OS === 'web' && ref.current !== null ? onPage(ref.current).height : contentSize.height;
-        reads(contentOffset.y + layoutMeasurement.height >= height - NEAR_END);
+        const { y } = contentOffset;
+        const wentUp = top.current === undefined || y < top.current;
+        top.current = y;
+        // Only going up leaves the end. Content that has just grown (letters that arrived late) puts the end further away
+        // too, and a scroll event can say so before `onContentSizeChange` has followed it.
+        reads(y + layoutMeasurement.height >= height - NEAR_END || (nearEnd.current && !wentUp));
       },
       follow: () => reads(true),
       atEnd: () => nearEnd.current,
@@ -132,6 +140,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
           const box = (row as unknown as HTMLElement).getBoundingClientRect();
           const y = box.top - list.getBoundingClientRect().top + list.scrollTop;
           list.scrollTop = middleOf({ y, height: box.height }, list.clientHeight, under);
+          top.current = list.scrollTop;
           reads(list.scrollTop + list.clientHeight >= height - NEAR_END);
           placed();
           return;
