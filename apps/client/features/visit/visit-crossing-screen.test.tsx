@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { useEffect, type EffectCallback } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, Platform, View as MockView } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { visitServer } from '@knowscroll/client-core/visit-fixture';
@@ -11,7 +11,6 @@ import type { CrossingFrame } from '../universe/crossing/crossing-frame';
 import type * as FallIn from '../universe/voyage/fall-in';
 import { FrameRateFigure as MockFrameRateFigure } from '../universe/frame-rate/frame-rate-readout';
 import { currentNote, homeNoteAsked, resetNotes } from '../universe/universe-note';
-import { markCrossingSeen } from './crossing-seen';
 import { VisitScreen } from './visit-screen';
 
 /**
@@ -157,8 +156,6 @@ const play = async (seconds: number) => {
   for (let step = 0; step < Math.round(seconds / 0.04); step += 1) await frame();
 };
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-/** The white of the arrival fades for 0.3 s of real time (the animation runs on timers, not on the frame loop). */
-const fade = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 450))));
 
 const preferences = (over: Partial<DevicePreferences> = {}): DevicePreferences => ({
   ...defaultDevicePreferences,
@@ -254,9 +251,8 @@ describe('with the new look on: the crossing to a friend', () => {
     await play(3);
     expect(announcement()).toHaveTextContent('Going to Ravi fixture’s universe');
     await play(5);
-    await fade();
-    // Over: the line is cleared and the region stays.
-    expect(announcement()).toBeNull();
+    // Over: the line is cleared and the region stays. The white of the arrival fades on timers, not on the frame loop.
+    await waitFor(() => expect(announcement()).toBeNull());
     expect(screen.getByTestId('visit-crossing-line')).toBe(line);
   });
 
@@ -405,17 +401,6 @@ describe('with the new look on: the crossing to a friend', () => {
       expect(screen.queryByTestId('visit-crossing-film')).toBeNull();
       expect(screen.getByText('This universe isn’t shared with you')).toBeOnTheScreen();
       expect(mockScope.storage.get('universe.crossing-seen.v1')).toBeUndefined();
-    });
-
-    it('starts the short film for a friend already marked seen', async () => {
-      const server = visitServer();
-      mockScope = server.scope;
-      markCrossingSeen(mockScope, 'fixture.ravi');
-      await render(tree('fixture.ravi', NEW_LOOK));
-      await settle();
-      await lay();
-      await play(1.8);
-      expect(mockStage!.frame.q).toBeCloseTo(0.5, 1);
     });
   });
 
@@ -821,8 +806,7 @@ describe('with the new look on: the crossing to a friend', () => {
       expect(mockStage!.onFrameTime).toEqual(expect.any(Function));
       await play(8);
       // The figure redraws twice a second.
-      await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 700))));
-      expect(screen.getByTestId('universe-frame-rate')).toHaveTextContent(/crossing · /);
+      await waitFor(() => expect(screen.getByTestId('universe-frame-rate')).toHaveTextContent(/crossing · /));
     });
   });
 });

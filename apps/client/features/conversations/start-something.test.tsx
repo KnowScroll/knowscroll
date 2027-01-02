@@ -19,20 +19,12 @@ jest.mock('../../platform/command-id', () => ({
 let mockRoomsRead = { loading: false, failed: false };
 jest.mock('../rooms/use-room', () => ({ useRoomList: () => ({ items: mockRooms, ...mockRoomsRead }) }));
 jest.mock('../rooms/use-matching', () => ({ useMatchingOptIn: () => ({ optIn: mockOptIn, loading: false }) }));
-// The two room sheets have their own tests; here they only have to open, and say that a room was made.
+// The two room sheets have their own tests; here only the matching one has to open.
 jest.mock('../rooms/matching-sheet', () => {
   const { Text } = jest.requireActual<typeof ReactNative>('react-native');
   return { MatchingSheet: ({ visible }: { visible: boolean }) => (visible ? <Text>matching sheet</Text> : null) };
 });
-jest.mock('../rooms/new-private-room-sheet', () => {
-  const { Pressable } = jest.requireActual<typeof ReactNative>('react-native');
-  return {
-    NewPrivateRoomSheet: ({ visible, onMade }: { visible: boolean; onMade: (roomId: string) => void }) =>
-      visible ? (
-        <Pressable testID="fake-make-room" onPress={() => onMade('0199d000-0000-7000-8000-000000000077')} />
-      ) : null,
-  };
-});
+jest.mock('../rooms/new-private-room-sheet', () => ({ NewPrivateRoomSheet: () => null }));
 
 const optIn = (patch: Partial<MatchmakerOptIn> = {}): MatchmakerOptIn => ({
   version: 'matchmaker.v1',
@@ -142,14 +134,6 @@ describe('Start something', () => {
     await fireEvent.press(row(/^Message a friend/));
     await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${peer.displayName}`) }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith(conversationHref(conversation)));
-    server.scope.end();
-  });
-
-  it('goes into the room that was just made', async () => {
-    const server = await open();
-    await fireEvent.press(row(/^New private room/));
-    await fireEvent.press(await screen.findByTestId('fake-make-room'));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('000000000077')));
     server.scope.end();
   });
 

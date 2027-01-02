@@ -36,11 +36,11 @@ function MenuRow({
   readonly value?: string;
   /** A row that does something that cannot be undone, drawn in the danger colour. */
   readonly danger?: boolean;
-  readonly onPress?: () => void;
+  readonly onPress: () => void;
   readonly testID?: string;
 }) {
-  const inner = (
-    <>
+  return (
+    <Pressable role="button" onPress={onPress} style={styles.row} testID={testID}>
       <View style={styles.rowWords}>
         <Text variant="ui" color={danger ? status.danger.foreground : content.ink}>
           {label}
@@ -57,22 +57,8 @@ function MenuRow({
             {value}
           </Text>
         )}
-        {onPress === undefined ? null : <Icon name="forward" size={16} color={content.ink2} />}
+        <Icon name="forward" size={16} color={content.ink2} />
       </View>
-    </>
-  );
-  return onPress === undefined ? (
-    <View
-      style={styles.row}
-      accessible
-      accessibilityLabel={value === undefined ? label : `${label}, ${value}`}
-      testID={testID}
-    >
-      {inner}
-    </View>
-  ) : (
-    <Pressable role="button" onPress={onPress} style={styles.row} testID={testID}>
-      {inner}
     </Pressable>
   );
 }

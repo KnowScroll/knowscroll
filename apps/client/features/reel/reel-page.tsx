@@ -51,15 +51,11 @@ export function ReelPage({
   testID,
   topInset = 0,
   bottomInset = 0,
-  leftInset = 0,
-  rightInset = 0,
 }: {
   readonly children: ReactNode;
   readonly testID: string;
   readonly topInset?: number;
   readonly bottomInset?: number;
-  readonly leftInset?: number;
-  readonly rightInset?: number;
 }) {
   const store = useMemo(() => createReelViewport(), []);
   const viewport = useRef<ComponentRef<typeof View>>(null);
@@ -97,15 +93,10 @@ export function ReelPage({
       store.invalidate();
     };
   }, [store, measure]);
-  useLayoutEffect(measure, [measure, width, height, topInset, bottomInset, leftInset, rightInset]);
+  useLayoutEffect(measure, [measure, width, height, topInset, bottomInset]);
   return (
     <Viewport.Provider value={context}>
-      <View
-        style={[
-          styles.fill,
-          { paddingTop: topInset, paddingBottom: bottomInset, paddingLeft: leftInset, paddingRight: rightInset },
-        ]}
-      >
+      <View style={[styles.fill, { paddingTop: topInset, paddingBottom: bottomInset }]}>
         <View ref={viewport} testID={testID} style={styles.fill} onLayout={measure}>
           <ScrollView
             testID={`${testID}-scroll`}
