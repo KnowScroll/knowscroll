@@ -70,6 +70,7 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
       width: 144,
       height: 256,
       faststart: true,
+      fps: 24,
     });
   });
   it('accepts 30 fps and records the measured rate (D-468)', async () => {
@@ -85,9 +86,6 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
     ).toMatchObject({
       fps: 30,
     });
-  });
-  it('still reports 24 for a 24 fps clip', async () => {
-    expect(await probeReel(await generate('twenty-four'))).toMatchObject({ fps: 24 });
   });
   it('refuses 25 fps', async () => {
     await expect(probeReel(await generate('twenty-five', '144x256', '20', 'libx264', true, '25'))).rejects.toThrow(

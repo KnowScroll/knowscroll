@@ -17,7 +17,6 @@ export interface MatchResult {
   readonly people: ReadonlyMap<string, PersonRef>;
 }
 
-/** Worker consumer of the scheduled `matchmaker.match`. */
 export type Match = (options?: MatchOptions) => Promise<MatchResult>;
 
 /**

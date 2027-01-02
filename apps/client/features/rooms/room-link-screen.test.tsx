@@ -9,12 +9,11 @@ import { id, person } from './room-fixtures';
 import { RoomLinkScreen, SignedInRoomLink } from './room-link-screen';
 
 const mockReplace = jest.fn();
-const mockNavigate = jest.fn();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');
   return {
     useRouter: () => ({
-      navigate: mockNavigate,
+      navigate: jest.fn(),
       push: jest.fn(),
       replace: mockReplace,
       canGoBack: () => false,
@@ -118,7 +117,6 @@ function inBrowser(hash: string) {
 
 afterEach(() => {
   mockReplace.mockClear();
-  mockNavigate.mockClear();
   mockAccountState = { status: 'signed_out', reason: 'none' };
 });
 

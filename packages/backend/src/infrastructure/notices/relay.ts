@@ -55,7 +55,7 @@ export class ScopeNoticeRelay {
   private heartbeatTimer: NodeJS.Timeout | undefined;
   private attempt = 0;
   private hasListened = false;
-  private firstListen: { promise: Promise<void>; resolve: () => void } | undefined;
+  private firstListen: (() => void) | undefined;
 
   constructor(private readonly options: ScopeNoticeRelayOptions) {}
 
@@ -68,19 +68,17 @@ export class ScopeNoticeRelay {
   async start(sink: ScopeNoticeSink): Promise<void> {
     this.sink = sink;
     this.stopped = false;
-    let resolve!: () => void;
-    const promise = new Promise<void>((done) => {
-      resolve = done;
+    const listened = new Promise<void>((resolve) => {
+      this.firstListen = resolve;
     });
-    this.firstListen = { promise, resolve };
     this.connectNow();
-    await promise;
+    await listened;
   }
 
   /** Stops reconnecting and closes the connection. */
   async stop(): Promise<void> {
     this.stopped = true;
-    this.firstListen?.resolve();
+    this.firstListen?.();
     if (this.reconnectTimer !== undefined) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
     this.stopHeartbeat();
@@ -147,7 +145,7 @@ export class ScopeNoticeRelay {
     const reason = this.hasListened ? 'reconnected' : 'listening';
     this.hasListened = true;
     logEvent('relay.listening', { reasonCode: reason });
-    this.firstListen?.resolve();
+    this.firstListen?.();
     this.toSink((sink) => sink.onResync(reason));
     adopted = true;
     for (const message of held.splice(0)) this.deliver(message);

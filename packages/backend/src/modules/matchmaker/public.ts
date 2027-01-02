@@ -82,5 +82,5 @@ export const READ_HAS_ROOMS = Symbol('matchmaker.readHasRooms');
 export const REFRESH_MATCHMAKER_INPUTS = Symbol('matchmaker.refreshInputs');
 /** The worker's consumer of the scheduled `matchmaker.sweep-inputs`. */
 export const SWEEP_MATCHMAKER_INPUTS = Symbol('matchmaker.sweepInputs');
-/** The worker's consumer of the scheduled `matchmaker.match`. */
+/** The match alone, queuing no room: what the nightly pass and a forced room build on. */
 export const RUN_MATCH = Symbol('matchmaker.match');

@@ -129,7 +129,6 @@ export function personalContextProviders(tokens: { readonly readCurrentPlan?: sy
         readTail: ReadObservationTail,
       ) =>
         makeReadExplorationSnapshot({
-          apply: applyProjectedEncounter,
           readRevision: readContextRevision,
           readStructure,
           readTopics: async (scope, topicIds, evaluatedAt) =>

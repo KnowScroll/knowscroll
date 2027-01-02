@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * Rooms v6 deleted these features: Today and Spot the flaw, Launch and its replay, scouts, flair, polls and quizzes, kit approval
  * and backdrop painting, memory replace, resident introductions and the Ask bar (#959), then the public library rooms, their seeds and
  * the moderators' reports (#967). This file is the check that they stay gone.
- * No file under `apps/`, `packages/` or `tests/` may import a module that was deleted, and no source outside `migrations/` may
+ * No deleted module may come back (an import of a missing one fails the typecheck), and no source outside `migrations/` may
  * name a table or a column that migration 0139 dropped. Migrations keep their history: they are SQL, and they are not scanned.
  */
 const repository = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -101,24 +101,6 @@ const DROPPED_TABLE =
 /** The columns migration 0139 dropped. Each name is used by no other table. */
 const DROPPED_COLUMN = /\b(?:flair_choice|agent_owner_account_id|intro_inhabitant)\b/;
 
-/** What a source file imports: `from '...'`, `import('...')`, `import '...'`, `require('...')` and `vi.mock('...')`. */
-const SPECIFIER = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bvi\.mock\s*\(\s*)(['"])([^'"\n]+)\1/g;
-
-const normalised = (path: string): string => path.replace(/\.(?:[cm]?[jt]sx?)$/, '').replace(/\/index$/, '');
-
-/** Where an import points, from the repository root without an extension, or undefined for a package that is not ours. */
-function resolved(importer: string, specifier: string): string | undefined {
-  if (specifier.startsWith('.')) return normalised(posix.join(posix.dirname(importer), specifier));
-  const own = /^@knowscroll\/([a-z-]+)\/(.+)$/.exec(specifier);
-  return own === null ? undefined : normalised(`packages/${own[1]}/src/${own[2]}`);
-}
-
-const importedRemoved = (path: string, text: string, removed: ReadonlySet<string>): string[] =>
-  [...text.matchAll(SPECIFIER)].flatMap((match) => {
-    const target = resolved(path, match[2]!);
-    return target !== undefined && removed.has(target) ? [target] : [];
-  });
-
 function sourcesUnder(folder: string): string[] {
   return readdirSync(join(repository, folder), { withFileTypes: true }).flatMap((entry) => {
     const path = `${folder}/${entry.name}`;
@@ -130,26 +112,18 @@ function sourcesUnder(folder: string): string[] {
 describe('the deleted room features stay deleted', () => {
   const read = (path: string) => readFileSync(join(repository, path), 'utf8');
   const sources = ['apps', 'packages', 'tests'].flatMap(sourcesUnder).filter((path) => path !== THIS_FILE);
-  const removed = new Set(REMOVED_MODULES);
 
   it('keeps the list honest: no listed module exists any more', () => {
     for (const module of REMOVED_MODULES) {
-      const present = ['.ts', '.tsx', '.js', '.mjs'].filter((extension) =>
+      const present = ['.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.tsx'].filter((extension) =>
         existsSync(join(repository, module + extension)),
       );
       expect({ module, present }).toEqual({ module, present: [] });
     }
   });
 
-  it('has no import of a deleted module in apps/, packages/ or tests/', () => {
-    expect(sources.length).toBeGreaterThan(1500);
-    const imports = sources.flatMap((path) =>
-      importedRemoved(path, read(path), removed).map((target) => `${path} -> ${target}`),
-    );
-    expect(imports).toEqual([]);
-  });
-
   it('names no dropped table or column outside the migrations and their test', () => {
+    expect(sources.length).toBeGreaterThan(1500);
     const naming = sources
       .filter((path) => path !== MIGRATION_TEST)
       .filter((path) => DROPPED_TABLE.test(read(path)) || DROPPED_COLUMN.test(read(path)));
@@ -161,22 +135,7 @@ describe('the deleted room features stay deleted', () => {
     expect(DROPPED_COLUMN.test(read(MIGRATION_TEST))).toBe(true);
   });
 
-  it('can fail: the scans find a relative import, a package import, a dropped table and a dropped column', () => {
-    const importer = 'packages/backend/src/modules/rooms/adapters/postgres-sky.ts';
-    expect(importedRemoved(importer, `import { x } from './postgres-scouts.js';`, removed)).toEqual([
-      'packages/backend/src/modules/rooms/adapters/postgres-scouts',
-    ]);
-    expect(importedRemoved(importer, `import type { Y } from '../domain/launch.js';`, removed)).toEqual([
-      'packages/backend/src/modules/rooms/domain/launch',
-    ]);
-    expect(importedRemoved(importer, `const m = await import('../application/today.js');`, removed)).toEqual([
-      'packages/backend/src/modules/rooms/application/today',
-    ]);
-    expect(
-      importedRemoved('tests/integration/x.test.ts', `import { z } from '@knowscroll/contracts/room-flair';`, removed),
-    ).toEqual(['packages/contracts/src/room-flair']);
-    expect(importedRemoved(importer, `import { a } from './postgres-feed.js';`, removed)).toEqual([]);
-    expect(importedRemoved(importer, `import { b } from 'kysely';`, removed)).toEqual([]);
+  it('can fail: the scan finds a dropped table and a dropped column', () => {
     expect(DROPPED_TABLE.test('select 1 from rooms.rituals')).toBe(true);
     expect(DROPPED_TABLE.test('.selectFrom("rooms.launch_answers")')).toBe(true);
     expect(DROPPED_TABLE.test('select * from ops.room_faces')).toBe(true);

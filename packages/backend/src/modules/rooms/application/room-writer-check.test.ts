@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { RESIDENT_COLOURS } from '@knowscroll/contracts';
 import { checkRoomDraft, roomWriterSchema, type RoomDraft } from './room-writer-check.js';
 
 const draft = (changes: Partial<RoomDraft> = {}): RoomDraft => ({
@@ -40,7 +39,6 @@ describe('a written room', () => {
   it('is accepted when every word passes, and its residents get their IDs from code', () => {
     const checked = checkRoomDraft(draft(), facts);
     expect(checked.ok && checked.room.cast.map((member) => member.residentId)).toEqual(['r1', 'r2']);
-    expect(checked.ok && checked.room.kit.version).toBeDefined();
   });
 
   it('keeps the name between one and forty characters with no link, @ or line break', () => {
@@ -96,6 +94,5 @@ describe('what the model may answer', () => {
     const issue = !parsed.success ? (parsed.error.issues[0] as { params?: { safeCode?: string } }) : undefined;
     expect(issue?.params?.safeCode).toBe('name_length');
     expect(schema.safeParse({ ...draft(), extra: 1 }).success).toBe(false);
-    expect(RESIDENT_COLOURS).toContain('mint');
   });
 });

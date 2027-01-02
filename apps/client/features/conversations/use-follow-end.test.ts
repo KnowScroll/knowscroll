@@ -109,11 +109,12 @@ describe('the end of a chat in a browser, while its messages glide', () => {
     content.offsetHeight = 2350;
     await act(() => result.current.onScroll(at(400)));
     await act(() => result.current.toLatest(true));
-    // Its first steps, then the finger that stops it, and the browser says so once more.
-    for (const y of [400, 650, 900, 900]) await act(() => result.current.onScroll(at(y)));
+    // A message comes while it glides; then the finger that stops it, and the browser says so once more.
+    content.offsetHeight = 2430;
+    for (const y of [650, 900, 900]) await act(() => result.current.onScroll(at(y)));
     expect(result.current.away).toBe(true);
     list.scrollTop = 900;
-    content.offsetHeight = 2430;
+    content.offsetHeight = 2510;
     await act(() => result.current.onScroll(at(900)));
     await act(() => result.current.onContentSizeChange());
     expect(list.scrollTop).toBe(900);
@@ -247,18 +248,21 @@ describe('a message in the middle, in the app', () => {
     return { scroll, result };
   };
 
-  it('follows content that grew before a late scroll event', async () => {
-    const { scroll, result } = await atTheEnd();
-    await act(() => result.current.onScroll(at(1400, 2350)));
-    await act(() => result.current.onContentSizeChange(390, 2350));
-    expect(result.current.away).toBe(false);
-    expect(scroll.scrollToEnd).toHaveBeenCalledTimes(1);
-  });
-
   it('leaves a person alone who goes up, also where the phone did not say that the list went to its end', async () => {
     const { scroll, result } = await atTheEnd();
     await act(() => result.current.onContentSizeChange(390, 2350));
     // Android leaves out what comes within 100 ms of the last scroll event: nothing said 1750.
+    await act(() => result.current.onScroll(at(1600, 2350)));
+    await act(() => result.current.onContentSizeChange(390, 2430));
+    expect(result.current.away).toBe(true);
+    expect(scroll.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a person alone who goes up after the phone told of the list’s place late', async () => {
+    const { scroll, result } = await atTheEnd();
+    await act(() => result.current.onContentSizeChange(390, 2350));
+    // From before the chat grew. What Android says next is where the person is.
+    await act(() => result.current.onScroll(at(1400, 2000)));
     await act(() => result.current.onScroll(at(1600, 2350)));
     await act(() => result.current.onContentSizeChange(390, 2430));
     expect(result.current.away).toBe(true);

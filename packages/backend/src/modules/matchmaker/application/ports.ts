@@ -129,8 +129,6 @@ export interface ReadyRoom {
 export interface InviteStore {
   /** Stores an invitation for the scope's universe; one for a person and room only. */
   insert(scope: PersonalScopeTx, accountId: string, invite: NewInvite): Promise<'inserted' | 'exists'>;
-  /** The caller's invitations that wait: not lapsed, unanswered or answered yes, and not yet joined, oldest first. */
-  waiting(scope: PersonalScopeTx, accountId: string, now: Date): Promise<readonly InviteRow[]>;
   /** The caller's invitation by ID; none for another person's or an unknown one. */
   byId(scope: PersonalScopeTx, accountId: string, inviteId: string): Promise<InviteRow | undefined>;
   /** Records the answer and when it was given. */

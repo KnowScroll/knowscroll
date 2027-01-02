@@ -2,7 +2,8 @@ import { ROOM_PRESENCE_LEASE_MS } from '@knowscroll/contracts';
 import type { CheckPersonalOwnerActive, PersonalAuthority, PersonalScopeTx } from '../../../identity/public.js';
 import { roomAcceptsPosts } from '../../domain/membership.js';
 import type { ResidentId } from '../../domain/residents/roles.js';
-import { residentFor, route, type RouteDecision, type RouteFacts } from '../../domain/residents/router.js';
+import { roleOfTrigger } from '../../domain/residents/roles.js';
+import { route, type RouteDecision, type RouteFacts } from '../../domain/residents/router.js';
 import { CAST_DUE_ROUNDS, type CastDueJob } from '../../events.js';
 import { queueCastDue } from './cast-schedule.js';
 import { residentOfRoleIn, type MessageRow, type RoomLock, type RoomPorts, type RoomRow } from '../ports.js';
@@ -28,7 +29,7 @@ async function factsOf(
 ): Promise<RouteFacts> {
   const author = cause.authorAccountId;
   // The room's resident of the role the trigger asks for: the one whose hourly count the caps compare.
-  const speaker = residentOfRoleIn(room, residentFor(job.trigger));
+  const speaker = residentOfRoleIn(room, roleOfTrigger(job.trigger));
   const fresh = await p.presence.freshForResidents(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), 2);
   const [authorMember, keptOut, authorMessages, listeners, after, typingUntil, decidedBefore, counts, scopeSpent] =
     await Promise.all([
@@ -147,7 +148,7 @@ export function makeCastDue(p: CastDuePorts): CastDue {
         });
       } else if (decision.kind !== 'drop') {
         // The router only speaks or refuses for a resident the room has, so the speaker is there.
-        const speaker = residentOfRoleIn(room, residentFor(job.trigger));
+        const speaker = residentOfRoleIn(room, roleOfTrigger(job.trigger));
         if (speaker !== undefined) await record(p, scope, lock, job, speaker.residentId, decision, now);
       }
     });

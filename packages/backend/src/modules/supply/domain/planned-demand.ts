@@ -55,7 +55,6 @@ export function storablePlannedIntent(candidate: unknown): PlannedIntent | undef
   while (storedBytes(intent) > PLANNED_INTENT_MAX_BYTES) {
     if (brief.length <= 1) return undefined;
     brief = storableText(brief.slice(0, Math.max(1, Math.floor(brief.length * 0.75))));
-    if (brief === '') return undefined;
     intent = { ...intent, brief };
   }
   return intent;
