@@ -484,7 +484,6 @@ function ReadyDiscussion({
           />
           <ThreadEncounter
             scope={scope}
-            readHref={(assetId) => `/scroll/${assetId}`}
             episode={current}
             series={rootContent.sequence.kind === 'series'}
             total={episodes.length}

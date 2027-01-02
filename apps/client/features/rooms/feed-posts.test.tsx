@@ -28,7 +28,6 @@ const mockFeed: { current: { controller: Partial<RoomFeedController>; state: Roo
 };
 jest.mock('./use-room', () => ({
   useRoomFeed: () => mockFeed.current,
-  useRoomSky: () => ({ controller: {}, state: {} }),
 }));
 const mockKept: { current: unknown } = { current: { status: 'ready', items: [] } };
 jest.mock('../saved/use-kept', () => ({ useKept: () => mockKept.current }));
@@ -37,7 +36,6 @@ jest.mock('../../providers/account-scope', () => ({
     state: { status: 'signed_in', scope: { active: true, storage: { get: () => undefined } } },
   }),
 }));
-jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 
 const id = (n: number) => `0199e000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);

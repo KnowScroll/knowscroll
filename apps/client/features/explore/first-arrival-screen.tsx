@@ -11,14 +11,10 @@ import { UniverseBackdrop } from '../universe/universe-backdrop';
 import { FirstArrivalHint } from './first-arrival-hint';
 
 /**
- * A03 "First arrival": how to move around, on the spatial ground, with no survey. The export
- * draws a Reel already playing underneath; no starter Reel or Scroll exists yet (the experience
- * API arrives with the thin journey), so the screen says plainly that nothing is ready instead of
- * showing authored content, and the hint says the gestures apply once something plays (there is
- * nothing to swipe and no Continue tab yet). "Got it" dismisses the hint for this session
- * (remembering it per account and device needs the AccountScope store, #226). With no title bar,
- * the status line is the screen heading. Without the Reel, the hint stacks above the status
- * instead of floating at y≈470 over it as drawn. While the server can't say who is signed in, nobody is asked to sign in.
+ * A03 "First arrival", what Explore shows a signed-out visitor: how to move around, with no survey. No Reel plays behind it,
+ * so the hint stacks above the status instead of floating over it as drawn, and "Got it" dismisses it for this visit only.
+ * With no title bar, the status line is the screen heading. While the server can't say who is signed in, nobody is asked to
+ * sign in.
  */
 export function FirstArrivalScreen() {
   const router = useRouter();

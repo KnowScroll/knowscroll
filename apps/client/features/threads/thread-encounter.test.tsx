@@ -37,7 +37,6 @@ describe('a Scroll in a room thread’s player', () => {
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
         <ThreadEncounter
           scope={scope}
-          readHref={(assetId) => `/scroll/${assetId}`}
           episode={episode}
           series
           total={3}
