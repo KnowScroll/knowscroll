@@ -9,7 +9,6 @@
 - The design exports `v2/design/KnowScroll-design-v2.1/` and `v2/design/v3/` are checked byte for byte in CI. Do not edit or add files there.
 - Write short plain sentences. Say whether a thing is planned, implemented or verified on a running world, and link the evidence.
 - The repository is public: no secrets, signed URLs or personal data.
-- `STATUS.md` is kept by whoever coordinates the work.
 
 ## Check what you changed
 
