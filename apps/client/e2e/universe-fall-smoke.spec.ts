@@ -152,7 +152,8 @@ for (const [label, size] of [
   });
 }
 
-// Where Back and Escape go is the same code at every size, so this journey is on the phone alone.
+// Where Back and Escape go is the same code at every size, so the whole journey is on the phone; the desktop's card, which stands
+// elsewhere, has the short one after it.
 test('Back and Escape go back before the plunge, to the hole’s card with the keyboard in it; Escape leaves from inside overhead, to the galaxy with the keys live', async ({
   page,
 }) => {
@@ -188,6 +189,20 @@ test('Back and Escape go back before the plunge, to the hole’s card with the k
   await expect(hole(page)).toBeVisible();
   await pressWhereItIs(page, '-');
   await at(page, 'Cluster');
+});
+
+test('on a desktop Escape before the plunge brings the hole’s card back with the keyboard in it', async ({ page }) => {
+  test.setTimeout(300_000);
+  // The way to the card is drawn at once; the fall itself moves, or there would be nothing to call off.
+  await toCard(page, { width: 1440, height: 900 }, true);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await fallIn(page).click();
+  await expect(skip(page)).toBeVisible();
+  await pressWhereItIs(page, 'Escape');
+  await expect(layer(page)).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toBeFocused();
+  await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
 });
 
 test.describe('with motion reduced', () => {

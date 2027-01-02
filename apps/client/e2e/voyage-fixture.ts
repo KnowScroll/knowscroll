@@ -282,9 +282,12 @@ export const programCounts = (page: Page): Promise<{ linked: number; deleted: nu
 function keepFlightLines(): void {
   const lines: string[] = [];
   (window as unknown as { __ksFlightLines: string[] }).__ksFlightLines = lines;
+  let before = '';
   new MutationObserver(() => {
     const text = document.querySelector('[data-testid="voyage-flight-line"]')?.textContent ?? '';
-    if (text !== '' && lines[lines.length - 1] !== text) lines.push(text);
+    // The line is empty between flights, so two flights to one place in a row are two lines.
+    if (text !== '' && before !== text) lines.push(text);
+    before = text;
   }).observe(document, { subtree: true, childList: true, characterData: true });
 }
 
@@ -486,6 +489,18 @@ export async function serveStationRoom(page: Page): Promise<void> {
  */
 export const landed = (page: Page): Promise<void> =>
   expect(page.getByTestId('voyage-flight')).toHaveCount(0, { timeout: 30_000 });
+
+/**
+ * Does what starts a flight, and waits until that flight has begun and has landed. The view changes before the flight starts, so
+ * {@link landed} alone can answer before takeoff. That it began is read from the lines kept so far, which stay after a landing:
+ * open with {@link VoyageOptions.flightLines}.
+ */
+export async function fly(page: Page, start: () => Promise<void>): Promise<void> {
+  const before = (await flightLines(page)).length;
+  await start();
+  await expect.poll(async () => (await flightLines(page)).length, { timeout: 30_000 }).toBeGreaterThan(before);
+  await landed(page);
+}
 
 /** The readout's two lines as one, for the pull request. */
 export const readoutOf = async (page: Page): Promise<string> =>

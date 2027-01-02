@@ -46,7 +46,7 @@
   "apps/client/e2e/thread-whatif-smoke.spec.ts": 1,
   "apps/client/e2e/universe-animations-smoke.spec.ts": 8,
   "apps/client/e2e/universe-empty-sky-smoke.spec.ts": 5,
-  "apps/client/e2e/universe-groups-smoke.spec.ts": 6,
+  "apps/client/e2e/universe-groups-smoke.spec.ts": 5,
   "apps/client/e2e/universe-maps-smoke.spec.ts": 8,
   "apps/client/e2e/universe-moving-smoke.spec.ts": 4,
   "apps/client/e2e/universe-outer-smoke.spec.ts": 10,

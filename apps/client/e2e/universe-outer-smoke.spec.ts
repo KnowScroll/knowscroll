@@ -196,7 +196,7 @@ test.describe('on a phone', () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    await openOuter(page, { size, calm: true });
+    await openOuter(page, { size });
     await goOut(page);
     await expect(page.getByTestId('outer-line')).toHaveText('14 friends');
 

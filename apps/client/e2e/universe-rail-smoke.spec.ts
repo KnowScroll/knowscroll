@@ -144,14 +144,15 @@ test('the Universe keys still work after a click on the rail, and leave a field 
 
 /** Every control the person presses to move around the Universe, which is drawn 44 px tall, answers a 48 px press area. */
 for (const size of [
-  { width: 320, height: 640 },
-  { width: 390, height: 844 },
+  // The narrowest is measured while everything moves; the other stands still.
+  { width: 320, height: 640, calm: false },
+  { width: 390, height: 844, calm: true },
 ] as const)
   test(`at ${String(size.width)} wide the rail, the header pills and the chips have a 48 px press area, drawn as before (#932)`, async ({
     page,
   }) => {
     test.setTimeout(240_000);
-    await openVoyage(page, [], { size, calm: true, left: 'at CI system 0' });
+    await openVoyage(page, [], { size, calm: size.calm, left: 'at CI system 0' });
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to Star', { timeout: 60_000 });
     await landed(page);
     // For each button: the drawn box, and the box that answers a press (the drawing plus the unseen reach inside it).

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
 import {
   flightLines,
+  fly,
   frameLine,
   frameStamps,
   keepNoteLines,
@@ -41,7 +42,7 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   // Every flight is drawn in software here, at a few frames a second when the runner is busy.
   test.setTimeout(240_000);
   const paths: string[] = [];
-  await openVoyage(page, paths, { stamps: true, programs: true });
+  await openVoyage(page, paths, { stamps: true, programs: true, flightLines: true });
   await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
   const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
@@ -53,19 +54,17 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
 
   const flights: string[] = [];
   let from = (await frameStamps(page)).length;
-  await system.click();
+  await fly(page, () => system.click());
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
   const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
   await expect(planet).toBeVisible({ timeout: 30_000 });
-  await landed(page);
   flights.push(`to the star: ${await flightFrom(page, from)}`);
   numbers.push(`star: ${await readoutOf(page)}`);
   await shot(page, 'voyage-2-star');
 
   from = (await frameStamps(page)).length;
-  await tapOrbitingTarget(planet);
+  await fly(page, () => tapOrbitingTarget(planet));
   await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
-  await landed(page);
   flights.push(`to the planet: ${await flightFrom(page, from)}`);
   await shot(page, 'voyage-3-planet');
   // The globe turns slowly: some of its regions face you, each a named button.
@@ -75,9 +74,8 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   // One stop in by key: the camera falls to the ground on the same world.
   await page.getByTestId('voyage-stage').focus();
   from = (await frameStamps(page)).length;
-  await page.keyboard.press('+');
+  await fly(page, () => page.keyboard.press('+'));
   await expect(page.getByRole('button', { name: 'Back to CI planet 2', exact: true })).toBeVisible();
-  await landed(page);
   flights.push(`to the ground: ${await flightFrom(page, from)}`);
   numbers.push(`ground: ${await readoutOf(page)}`);
   await shot(page, 'voyage-4-ground');
@@ -97,9 +95,8 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
 
   // The Back pill climbs one stop: the ground to the planet, the planet to the star, the star to the universe.
   from = (await frameStamps(page)).length;
-  await page.getByRole('button', { name: 'Back to CI planet 2', exact: true }).click();
+  await fly(page, () => page.getByRole('button', { name: 'Back to CI planet 2', exact: true }).click());
   await expect(page.getByRole('button', { name: 'Back to CI system 0', exact: true })).toBeVisible();
-  await landed(page);
   flights.push(`up to the planet: ${await flightFrom(page, from)}`);
   await page.getByRole('button', { name: 'Back to CI system 0', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
