@@ -22,26 +22,20 @@ export const press = (page: Page, key: string) => reader(page).press(key);
 
 export const topOf = (page: Page) => scroller(page).evaluate((node) => node.scrollTop);
 
-/**
- * Waits until the page has stopped: opening glides to the first paragraph, and a key glides to the next. It counts pictures the browser has
- * drawn and not time, because on a busy machine a glide can stand still for a tenth of a second and then go on.
- */
+/** Waits until the page has stopped: opening glides to the first paragraph, and a key glides to the next. */
 export async function atRest(page: Page) {
-  await scroller(page).evaluate(
-    (node, pictures) =>
-      new Promise<void>((resolve) => {
-        let last = node.scrollTop;
-        let still = 0;
-        const look = () => {
-          still = node.scrollTop === last ? still + 1 : 0;
-          last = node.scrollTop;
-          if (still >= pictures) resolve();
-          else requestAnimationFrame(look);
-        };
-        requestAnimationFrame(look);
-      }),
-    10,
-  );
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const now = await topOf(page);
+        const still = now === last;
+        last = now;
+        return still;
+      },
+      { intervals: [100, 100, 200, 200, 400] },
+    )
+    .toBe(true);
 }
 
 /** Reads on with the arrow key until this paragraph is the one being read: the next one can be in sight, lower down. */
