@@ -270,7 +270,6 @@ function evaluate(s: ComposerSnapshot, policy: ComposerPolicy) {
 
 const byKey = (a: EncounterRef, b: EncounterRef) => (refKey(a) < refKey(b) ? -1 : refKey(a) > refKey(b) ? 1 : 0);
 
-/** Compares two numbers for a sort. */
 const byNumber = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
