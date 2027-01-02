@@ -70,3 +70,21 @@ export class AxeBuilder extends Axe {
     return super.analyze();
   }
 }
+
+/** The serious and critical faults of the page, or of the part of it at `within`. */
+export async function seriousViolations(page: Page, within?: string) {
+  const axe = new AxeBuilder({ page });
+  if (within !== undefined) axe.include(within);
+  const { violations } = await axe
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return violations
+    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+    .map(({ id, nodes }) => ({
+      rule: id,
+      targets: nodes.map(
+        ({ target, html, failureSummary }) =>
+          `${target.join(' ')} ${html.slice(0, 160)} ${failureSummary?.slice(0, 200) ?? ''}`,
+      ),
+    }));
+}

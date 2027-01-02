@@ -1,5 +1,8 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { ROOM_NOT_COVERED_LINE, type RoomIdentity, type RoomYou } from '@knowscroll/contracts';
+import { fadesDone } from './axe';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
@@ -838,4 +841,13 @@ export async function channelList(page: Page): Promise<Locator> {
 export async function openChannel(page: Page, name: string | RegExp) {
   const list = await channelList(page);
   await list.getByRole('link', { name: typeof name === 'string' ? new RegExp(`^${name}`, 'u') : name }).click();
+}
+
+/** Screenshots are written only when `KS_ROOM_SHOTS` names a folder (outside the repository). */
+export async function shoot(page: Page, name: string): Promise<void> {
+  const folder = process.env['KS_ROOM_SHOTS'];
+  if (folder === undefined) return;
+  mkdirSync(folder, { recursive: true });
+  await fadesDone(page);
+  await page.screenshot({ path: join(folder, `${name}.png`) });
 }

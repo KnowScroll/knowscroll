@@ -1,10 +1,8 @@
-import { AxeBuilder } from './axe';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { deviPostId, feedRoutes, feedRow, feedWorld, findId, sourcePostId, type FeedWorld } from './rooms-feed-fixture';
-import { openChannel, roomFixture } from './rooms-fixture';
+import { openChannel, roomFixture, shoot } from './rooms-fixture';
 
 /**
  * People's posts and votes in the Feed (v3 R-8b, T3 "Rooms with residents") in the production export over labelled HTTP fixtures.
@@ -13,26 +11,6 @@ import { openChannel, roomFixture } from './rooms-fixture';
  * names, roles and contrast at 390 and 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never
  * inside the repository).
  */
-const shotsFolder = process.env['KS_ROOM_SHOTS'];
-async function shoot(page: Page, name: string) {
-  if (shotsFolder === undefined) return;
-  mkdirSync(shotsFolder, { recursive: true });
-  await page.screenshot({ path: join(shotsFolder, `${name}.png`) });
-}
-
-async function seriousViolations(page: Page, within?: string) {
-  const builder = new AxeBuilder({ page });
-  if (within !== undefined) builder.include(within);
-  const results = await builder
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes.slice(0, 4).map((node) => `${node.target.join(' ')}  ${node.html.slice(0, 100)}`),
-    }));
-}
 
 const VIEWPORTS = [
   { name: 'phone', size: { width: 390, height: 844 } },
@@ -188,7 +166,6 @@ test('phone: a member posts a find with a source, sees it in the Feed as theirs,
   await page.getByTestId('post-mode-source').click();
   await page.getByTestId('post-source').fill('https://example.org/lensing');
   await expect(page.getByTestId('post-send')).toBeEnabled();
-  await page.waitForTimeout(300);
   await shoot(page, 'phone-post-sheet');
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByTestId('post-send').click();

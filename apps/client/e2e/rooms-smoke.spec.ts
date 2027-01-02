@@ -1,10 +1,8 @@
-import { AxeBuilder } from './axe';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { ROOM_NOT_COVERED_LINE } from '@knowscroll/contracts';
 import { id } from './encounter-fixture';
-import { channelList, generalId, room, roomFixture, type RoomCall } from './rooms-fixture';
+import { channelList, generalId, room, roomFixture, shoot, type RoomCall } from './rooms-fixture';
 
 /**
  * The room as a place (v3 R-1, Rooms v6) in the production export over labelled HTTP fixtures: # general under the room's header, the
@@ -12,26 +10,6 @@ import { channelList, generalId, room, roomFixture, type RoomCall } from './room
  * settings, and the desktop's three panes. Axe covers names, roles and contrast. With `KS_ROOM_SHOTS` set to a folder, each step also
  * saves a screenshot there (for the PR; never inside the repository).
  */
-const shotsFolder = process.env['KS_ROOM_SHOTS'];
-async function shoot(page: Page, name: string) {
-  if (shotsFolder === undefined) return;
-  mkdirSync(shotsFolder, { recursive: true });
-  await page.screenshot({ path: join(shotsFolder, `${name}.png`) });
-}
-
-async function seriousViolations(page: Page, within?: string) {
-  const builder = new AxeBuilder({ page });
-  if (within !== undefined) builder.include(within);
-  const results = await builder
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes.slice(0, 4).map((node) => `${node.target.join(' ')}  ${node.html.slice(0, 100)}`),
-    }));
-}
 
 const callsTo = (calls: readonly RoomCall[], path: string) => calls.filter((call) => call.path === path);
 
@@ -351,7 +329,6 @@ test('the room menu holds About and guidelines, AI here, Pins and Room sky, and 
   // What is not built yet, or has moved, is not there.
   for (const gone of ['menu-members', 'menu-topics', 'menu-feed', 'menu-share', 'menu-notifications'])
     await expect(page.getByTestId(gone)).toHaveCount(0);
-  await page.waitForTimeout(400);
   await shoot(page, 'phone-4-room-menu');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
 
@@ -515,7 +492,6 @@ test('from any message a member can ask a resident about it, challenge it, hear 
   ])
     await expect(page.getByTestId(testID)).toBeVisible();
   await expect(page.getByTestId('menu-ask-about')).toContainText('Ask Nova about this');
-  await page.waitForTimeout(400);
   await shoot(page, 'phone-9-message-options');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
 
@@ -543,7 +519,6 @@ test('from any message a member can ask a resident about it, challenge it, hear 
   await expect(page.getByTestId('start-topic-sheet')).toBeVisible();
   await expect(page.getByTestId('start-topic-title')).toHaveValue('Huh. Then what is it?');
   await page.getByTestId('start-topic-tag-question').click();
-  await page.waitForTimeout(400);
   await shoot(page, 'phone-10-start-topic');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
   await page.getByTestId('start-topic-submit').click();
@@ -660,7 +635,6 @@ test('the room menu shows the limits to everyone, and says asked turns have thei
   await expect(page.getByTestId('limits-unprompted')).toContainText(
     'at most 8 an hour and one reply for every 3 messages',
   );
-  await page.waitForTimeout(400);
   await shoot(page, 'phone-13-limits');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
 });

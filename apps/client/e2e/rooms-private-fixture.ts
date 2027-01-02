@@ -76,7 +76,6 @@ export async function privateRoomFixture(
     deleted: false,
     /** When the reader's own link ends, once they made one in this fixture. */
     ownLinkEnds: undefined as string | undefined,
-    otherLinks: 0,
   };
   const summary = () => ({
     roomId: privateRoomId,
@@ -161,7 +160,6 @@ export async function privateRoomFixture(
     }
     if (path === '/v1/rooms/private/links/revoke') {
       state.ownLinkEnds = undefined;
-      state.otherLinks = 0;
       return route.fulfill({ json: receipt(body, 'room.link-revoke') });
     }
     if (path === '/v1/rooms/private/delete') {
@@ -225,7 +223,7 @@ export async function privateRoomFixture(
           memberTotal: 3,
           maker: mira,
           invitesOpen: state.invitesOpen,
-          ...(maker ? { activeLinks: (state.ownLinkEnds === undefined ? 0 : 1) + state.otherLinks } : {}),
+          ...(maker ? { activeLinks: state.ownLinkEnds === undefined ? 0 : 1 } : {}),
           sky: { lit: 0, of: 7, state: 'forming', finished: 0 },
         },
       });

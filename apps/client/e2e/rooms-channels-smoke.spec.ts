@@ -1,5 +1,5 @@
-import { AxeBuilder } from './axe';
-import { expect, test, type Page } from '@playwright/test';
+import { seriousViolations } from './axe';
+import { expect, test } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { channelList, generalId, room, roomFixture, type RoomCall } from './rooms-fixture';
 
@@ -9,20 +9,6 @@ import { channelList, generalId, room, roomFixture, type RoomCall } from './room
  * its dot goes, and at desktop width the people are in a panel beside the channel with who is not here now. Axe covers names, roles and
  * contrast at 390 and 1440.
  */
-async function seriousViolations(page: Page, within?: string) {
-  const builder = new AxeBuilder({ page });
-  if (within !== undefined) builder.include(within);
-  const results = await builder
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes.slice(0, 4).map((node) => `${node.target.join(' ')}  ${node.html.slice(0, 100)}`),
-    }));
-}
-
 const callsTo = (calls: readonly RoomCall[], path: string) => calls.filter((call) => call.path === path);
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
@@ -72,7 +58,6 @@ test('a member lands in # general, opens the list in v5’s order with a red dot
   await expect(list.getByRole('img', { name: 'new' })).toHaveCount(2);
   await expect(list.getByTestId(`channel-row-${generalId}`)).toHaveAttribute('aria-current', 'page');
   await expect(list.getByText(/Activities|Today/u)).toHaveCount(0);
-  await page.waitForTimeout(400);
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
 
   // Escape puts the list away, and the title, which is named for what it opens, opens it again.
