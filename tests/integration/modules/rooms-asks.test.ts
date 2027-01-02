@@ -73,10 +73,9 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
   async function gathering(kind: 'engine' | 'private' = 'engine') {
     at(0);
     let roomId: string;
-    let slug = '';
     let asha: Friend, ravi: Friend, kenji: Friend;
     if (kind === 'engine') {
-      ({ roomId, slug } = await seedRoom(world));
+      ({ roomId } = await seedRoom(world));
       [asha, ravi, kenji] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
     } else {
       [asha, ravi, kenji] = [
@@ -92,7 +91,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
     const claim = unwrap(
       await say(world, ravi, roomId, general, 'So the Moon alone explains why the tides swing so far every month'),
     );
-    return { roomId, slug, general, asha, ravi, kenji, claim };
+    return { roomId, general, asha, ravi, kenji, claim };
   }
 
   /** How many requests the rooms scope has spent today (the budget window is the database's day). */
