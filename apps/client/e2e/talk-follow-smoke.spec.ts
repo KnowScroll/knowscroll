@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { livePair } from './live-fixture';
 import { openPair, pairWorld } from './talk-pair-fixture';
 
@@ -10,6 +10,8 @@ import { openPair, pairWorld } from './talk-pair-fixture';
  */
 const phone = { width: 390, height: 844 };
 const list = (page: Page) => page.getByTestId('conversation-messages');
+const atEnd = (page: Page) =>
+  list(page).evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1);
 const place = (page: Page) => list(page).evaluate((node) => node.scrollTop);
 
 /** The list has stopped: it stands in the same place for some drawn frames. */
@@ -20,6 +22,21 @@ const rests = (page: Page) =>
       still = node.scrollTop === before ? still + 1 : 0;
     }
   });
+
+/** A finger that moves in steps of 50 px. The list must have followed each before the next: nothing takes it back meanwhile. */
+async function drag(page: Page, session: CDPSession, by: number) {
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] });
+  const [from, step] = by < 0 ? [200, 50] : [650, -50];
+  let seen = await place(page);
+  await touch('touchStart', from);
+  for (let gone = step; Math.abs(gone) <= Math.abs(by) && !(by > 0 && (await atEnd(page))); gone += step) {
+    await touch('touchMove', from + gone);
+    await expect.poll(async () => Math.sign((await place(page)) - seen)).toBe(Math.sign(by));
+    seen = await place(page);
+  }
+  await touch('touchEnd');
+}
 
 const ways: Record<string, (page: Page, by: number) => Promise<void>> = {
   'the wheel': async (page, by) => {
@@ -35,8 +52,8 @@ const ways: Record<string, (page: Page, by: number) => Promise<void>> = {
   },
   'a finger': async (page, by) => {
     const session = await page.context().newCDPSession(page);
-    const touch = { x: 195, y: 420, yDistance: -by, speed: 2400, gestureSourceType: 'touch' } as const;
-    await session.send('Input.synthesizeScrollGesture', touch);
+    if (by < 0) return drag(page, session, by);
+    while (!(await atEnd(page))) await drag(page, session, 400);
   },
 };
 
