@@ -9,6 +9,7 @@ export {
   type ApiOriginOptions,
 } from './api-client';
 export { createQueryClient, queryRetryDelay, shouldRetryQuery } from './query-client';
+export { withinTimeLimit } from './time-limit';
 export { healthQueryKey, healthQueryOptions } from './health';
 export {
   createOperatorSession,

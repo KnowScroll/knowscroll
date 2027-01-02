@@ -7,7 +7,7 @@ import {
   type FeatureSight,
   type FeatureSights,
 } from '@knowscroll/contracts';
-import { ACCESS_QUERY_KEY, type AccountScope, type KeyValueStore } from '@knowscroll/client-core';
+import { ACCESS_QUERY_KEY, withinTimeLimit, type AccountScope, type KeyValueStore } from '@knowscroll/client-core';
 import { scopeStorage } from '../platform/scope-storage';
 import { useAccountScope } from './account-scope';
 import { useAsking } from './use-asking';
@@ -86,7 +86,10 @@ function SignedInAccess({
   const { data, isError, failureCount, refetch } = useQuery({
     queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
     queryFn: async ({ signal }): Promise<AccessAnswer> => {
-      const answer = await scope.api.account.access(undefined, { signal });
+      // The tab bar and the gated screens wait for it, so it always ends, also on a connection that is dead without saying so.
+      const answer = await withinTimeLimit(signal, (limited) =>
+        scope.api.account.access(undefined, { signal: limited }),
+      );
       const { admin, features } = answerOf(answer, 'on');
       return { version: answer.version, admin, features };
     },

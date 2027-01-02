@@ -11,6 +11,7 @@ import {
   type SessionAccount,
   type SessionClient,
 } from '@knowscroll/contracts';
+import { ANSWER_LIMIT_MS } from './time-limit';
 
 type Fetch = (input: Request, init?: RequestInit) => Promise<Response>;
 
@@ -130,7 +131,7 @@ async function deletionOutcome(response: Response | undefined): Promise<Deletion
 
 export function createAuthClient(options: AuthClientOptions): AuthClient & DeletionReceiptClient {
   const fetchImplementation: Fetch = options.fetch ?? ((request, init) => globalThis.fetch(request, init));
-  const timeoutMs = options.timeoutMs ?? 10_000;
+  const timeoutMs = options.timeoutMs ?? ANSWER_LIMIT_MS;
 
   async function send(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response | undefined> {
     const headers = new Headers({ accept: 'application/json' });

@@ -46,7 +46,7 @@ function Draft() {
 
 async function mount(
   store: KeyValueStore,
-  asks: () => Promise<Response>,
+  asks: (signal: AbortSignal) => Promise<Response>,
   who: 'a' | 'b' | 'unreached' = 'a',
   children?: ReactNode,
 ) {
@@ -58,7 +58,7 @@ async function mount(
     newQueryClient: () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } }),
     fetch: (request: Request) => {
       const { pathname } = new URL(request.url);
-      if (pathname === '/v1/account/access') return asks();
+      if (pathname === '/v1/account/access') return asks(request.signal);
       if (pathname === '/auth/session' && session.who === 'unreached')
         return Promise.reject(new TypeError('no network'));
       if (pathname === '/auth/session')
@@ -267,6 +267,61 @@ describe('what the person may use', () => {
     manager.session.who = 'a';
     await comesBack((state) => listeners.forEach((listener) => listener(state)));
     await waitFor(() => expect(told()).toContain('hidden'));
+  });
+
+  // A connection that is dead without saying so: the request is sent, and neither an answer nor an error comes.
+  describe('while the server never answers', () => {
+    const open = new Set<AbortSignal>();
+    const hangs = (signal: AbortSignal) =>
+      new Promise<Response>((_, reject) => {
+        open.add(signal);
+        signal.addEventListener('abort', () => {
+          open.delete(signal);
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      });
+    const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+    beforeEach(() => {
+      open.clear();
+      jest.useFakeTimers();
+    });
+
+    it('says after 10 s that it cannot be reached, asks again by itself, and takes the answer that comes then', async () => {
+      const asks = jest.fn(hangs);
+      await mount(memoryStore(), asks);
+      await pass(9_000);
+      expect([told(), asks.mock.calls.length]).toEqual(['unknown', 1]);
+      await pass(1_001);
+      expect([told(), open.size]).toEqual(['failed', 0]);
+      asks.mockImplementation(() => Promise.resolve(answer({ talk: 'coming' })));
+      await pass(30_001);
+      expect(told()).toContain('coming');
+      // The limit went with the answer: nothing ends later, and what is shown stays.
+      await pass(60_000);
+      expect([told().includes('coming'), asks.mock.calls.length]).toEqual([true, 2]);
+    });
+
+    it('shows the answer this device kept, before the limit and after it', async () => {
+      const store = memoryStore();
+      await mount(store, () => Promise.resolve(answer({ talk: 'coming' })));
+      await pass(0);
+      expect(told()).toContain('coming');
+      const left = copyOf(store);
+      await screen.unmount();
+      await mount(left, hangs);
+      await pass(0);
+      expect(told()).toContain('coming');
+      await pass(15_000);
+      expect(told()).toContain('coming');
+    });
+
+    it('leaves no request behind when the account goes', async () => {
+      const manager = await mount(memoryStore(), hangs);
+      await pass(0);
+      expect(open.size).toBe(1);
+      await act(async () => void (await manager.signOut()));
+      expect(open.size).toBe(0);
+    });
   });
 
   it('forgets the last answer on the device at sign-out, and uses none for an account that has none yet', async () => {
