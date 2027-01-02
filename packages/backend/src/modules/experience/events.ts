@@ -22,6 +22,6 @@ export const pruneCoverOutcomesQueue = defineQueue({
     deleteAfterSeconds: 86_400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'own-database' },
   schedule: { cron: '22,52 * * * *', payload: { v: 1 } },
 });

@@ -25,7 +25,7 @@ export const sweepSignInRecordsQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/15 * * * *', payload: { v: 1 } },
 });
 
@@ -45,7 +45,7 @@ export const clearExplorationQueue = defineQueue({
     deleteAfterSeconds: 172800,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2, reaches: 'own-database' },
 });
 
 /** Fixed cron or a strictly advancing finite-pass continuation; neither selects user effects. */
@@ -72,7 +72,7 @@ export const recoverClearOperationsQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/5 * * * *', payload: { v: 1 } },
 });
 
@@ -99,7 +99,7 @@ export const deleteAccountQueue = defineQueue({
     deleteAfterSeconds: 2 * 24 * 60 * 60,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2, reaches: 'own-database' },
 });
 
 /**
@@ -120,7 +120,7 @@ export const recoverAccountDeletionsQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/5 * * * *', payload: { v: 1 } },
 });
 
@@ -146,5 +146,5 @@ export const buildDataExportQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2, reaches: 'own-database' },
 });
