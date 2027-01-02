@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   INVITE_CLOSED_LINE,
@@ -63,7 +63,6 @@ export function MatchInviteCard({
   const [found, setFound] = useState<'full' | 'closed_to_you'>();
   const [waiting, setWaiting] = useState(invite.answer === 'yes');
   const [notice, setNotice] = useState<keyof typeof failureNotice>();
-  const mounted = useRef(true);
   const { room } = invite;
   const line = found === 'closed_to_you' ? INVITE_CLOSED_LINE : found === 'full' ? INVITE_FULL_LINE : inviteLine(room);
 
@@ -72,7 +71,7 @@ export function MatchInviteCard({
     setAnswering(wanted);
     setNotice(undefined);
     const outcome = await answerMatchInvite(scope, invite.inviteId, wanted);
-    if (outcome.kind === 'ended' || !mounted.current) return;
+    if (outcome.kind === 'ended') return;
     setAnswering(undefined);
     if (outcome.kind === 'done') {
       if (wanted === 'no') setAway(true);

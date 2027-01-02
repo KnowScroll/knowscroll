@@ -205,8 +205,6 @@ export interface ContributionMaterial {
   readonly turnId: string;
   /** The number of the message the turn is about (answered unprompted, or pointed at by an ask), among `messages` (counted from 1). */
   readonly focus?: number;
-  /** What the member asked, when the ask pointed at a message or named a resident in one. */
-  readonly asked?: PointedAskKind;
   readonly roomName: string;
   readonly topicMeaning: string | undefined;
   readonly guidelines: string | undefined;

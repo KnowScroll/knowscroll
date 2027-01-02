@@ -1,4 +1,9 @@
-import { UniverseDeltaSchema, type UniverseDelta, type GeographyObject } from '@knowscroll/contracts';
+import {
+  UniverseDeltaSchema,
+  type UniverseDelta,
+  type GeographyObject,
+  type GeographyRoute,
+} from '@knowscroll/contracts';
 import type { PersonalScopeTx, RecordingScopeTx } from '../../identity/public.js';
 import type { Catalogue } from '../domain/catalogue.js';
 import { EVALUATION } from '../domain/evaluation.js';
@@ -41,6 +46,19 @@ export function publicPlaceOf(p: Place, parentId: string | undefined): Geography
     originTransitionId: p.originTransitionId,
     parent: { kind: p.kind === 'system' ? 'universe' : p.kind === 'region' ? 'planet' : 'system', id: parentId },
   } as GeographyObject;
+}
+/** The public form of a route whose ends' ids are already known. */
+export function publicRoute(r: Route, fromObjectId: string, toObjectId: string): GeographyRoute {
+  return {
+    id: r.id,
+    kind: 'route',
+    fromObjectId,
+    toObjectId,
+    truthStatus: r.truthStatus,
+    relationRevision: r.relationRevision,
+    originTransitionId: r.originTransitionId,
+    status: r.status,
+  };
 }
 /**
  * What an evaluation leaves behind once its facts are committed: each place's last support and next look, and the
@@ -144,7 +162,7 @@ export async function applyProposal(
   if (prepared.kind !== 'prepared' || !(await p.ownerActive(scope))) return retry('source_changed');
   const fresh = prepared.context;
   const view: GeographyView = { state, objects: fresh.facts.objects, routes: fresh.facts.routes, aliases: [] };
-  if (!validView(view, c.universeId, catalogue)) return { kind: 'refused', reason: 'stored_structure' };
+  if (!validView(view, catalogue)) return { kind: 'refused', reason: 'stored_structure' };
   // New reading since the context was frozen does not void a proposal: it applies when every
   // operation still holds on today's authority. Support that was withdrawn, corrected or retracted
   // makes it fail here as `source_changed`.
@@ -314,7 +332,6 @@ export async function applyProposal(
  */
 export function validView(
   view: Pick<GeographyView, 'state' | 'objects' | 'routes' | 'aliases'>,
-  universeId: string,
   catalogue: Catalogue,
   options: { readonly subset?: boolean } = {},
 ): boolean {
@@ -346,7 +363,6 @@ export function validView(
       if (o.kind === 'region' && !catalogue.topic(parent.conceptId)?.facets.some((f) => f.id === o.conceptId))
         return false;
     }
-    publicPlace(o, universeId, view.objects);
   }
   const relations = new Set<string>();
   for (const r of view.routes) {

@@ -51,6 +51,9 @@ const violations = async (page: Page) =>
     .map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html.slice(0, 160)).join(' | ')}`);
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Invite to CI series' });
+/** Their app reads the thread now, as it does when a person comes back to it, and not at its next turn in some 15 s. */
+const readsAgain = (page: Page) =>
+  page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
 const inviteSent = (world: PartyWorld) => world.calls.filter(({ path }) => path === '/v1/social/threads/invite');
 
 closesItsPages();
@@ -80,9 +83,8 @@ for (const appearance of ['dark', 'light'] as const)
 
     // The line is under the messages for the one who invited and, without a new message, for everybody else.
     await expect(ravi.getByTestId('invite-line')).toHaveText(`You invited Kenji fixture. ${LINE}`);
-    await expect(asha.getByTestId('invite-line')).toHaveText(`Ravi fixture invited Kenji fixture. ${LINE}`, {
-      timeout: 20_000,
-    });
+    await readsAgain(asha);
+    await expect(asha.getByTestId('invite-line')).toHaveText(`Ravi fixture invited Kenji fixture. ${LINE}`);
     await shot(asha, `line-390-${appearance}`);
     await openThreadCard(asha);
     const waiting = asha.getByText('Ravi fixture invited them · waiting for an answer');

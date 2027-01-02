@@ -37,7 +37,7 @@ export function RoomRow({ item, found }: { readonly item: RoomListItem; readonly
     <TalkRow
       label={rowName(
         `${kind} ${item.room.name}`,
-        searched ? roomRowSubtitle(item) : line,
+        roomRowSubtitle(item),
         marks.mentions?.label,
         marks.unread?.label,
         marks.muted?.label,

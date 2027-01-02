@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HARNESS_PROMPT_VERSION, buildPrompt, escapeData } from './prompt.js';
+import { buildPrompt, escapeData } from './prompt.js';
 
 const base = {
   roleId: 'fixture.echo',
@@ -24,16 +24,6 @@ describe('the harness framing', () => {
       ].join('\n'),
       user: '<context bundle="fixture.bundle:1">\n<context-item ref="fixture:item-1" kind="evidence">\nThe word is: lantern\n</context-item>\n</context>\nReply now with the JSON object only.',
     });
-  });
-
-  it('puts the role instructions in the system text and context items, escaped, in the user text', () => {
-    const prompt = buildPrompt(base);
-    expect(prompt.system).toContain('Return {"ok": true}.');
-    expect(prompt.system).toContain(`framing ${HARNESS_PROMPT_VERSION}`);
-    expect(prompt.system).not.toContain('lantern');
-    expect(prompt.user).toContain(
-      '<context-item ref="fixture:item-1" kind="evidence">\nThe word is: lantern\n</context-item>',
-    );
   });
 
   it('repeats a refused answer to revise as escaped data after the context, never in the instructions', () => {

@@ -1,4 +1,4 @@
-import { COUNTER_FROM, aboutTitle, usuallyPhrase } from './ask-copy';
+import { aboutTitle, usuallyPhrase } from './ask-copy';
 
 describe('the words of the Ask sheet', () => {
   it('says a usual time only when there is one, in the words a person would use', () => {
@@ -15,9 +15,5 @@ describe('the words of the Ask sheet', () => {
     expect(aboutTitle('How a lighthouse guides ships through fog and over long dark coastlines')).toBe(
       'How a lighthouse guides ships…',
     );
-  });
-
-  it('shows a counter only near the 280-character limit', () => {
-    expect(COUNTER_FROM).toBe(240);
   });
 });

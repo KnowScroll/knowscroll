@@ -7,7 +7,6 @@ import { makeReadKeepEntry, makeSetKeepPlace } from '../application/keep-place.j
 import type { KeepPorts } from '../application/keep-ports.js';
 import { KEEP_PLACE_USE_CASES, type KeepPlaceUseCases } from '../public.js';
 import { keepStore } from './keep-store.js';
-/** Explicit opt-in factory; no application/HTTP composition is changed by this prerequisite. */
 export function keepPlaceUseCases(
   deps: Pick<KeepPorts, 'withScope' | 'fenceOwn' | 'target'> &
     Partial<Pick<KeepPorts, 'store' | 'now' | 'advance' | 'notify'>>,

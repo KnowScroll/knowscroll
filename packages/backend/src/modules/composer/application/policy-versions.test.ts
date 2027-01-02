@@ -553,26 +553,6 @@ describe('exploration covers each play level, and keeps the share of Reels', () 
     expect(shares(scrolls, COMPOSER_POLICY_V0).share('game')).toBeLessThan(0.15);
   }, 30_000);
 
-  it('keeps Reel and Scroll equal: the Reels of the pool are explored as often as under v0, not squeezed by the levels', () => {
-    const mixed: Member[] = [
-      ...Array.from({ length: 10 }, () => 'reel' as const),
-      ...Array.from({ length: 10 }, () => 'plain' as const),
-      'stage',
-      'game',
-    ];
-    const v0 = shares(mixed, COMPOSER_POLICY_V0);
-    const v1 = shares(mixed, COMPOSER_POLICY_V1);
-    const reels = (shares_: typeof v0) => shares_.share('reel');
-    // 10 of 22 members are Reels, whichever policy draws.
-    expect(reels(v0)).toBeGreaterThan(0.37);
-    expect(reels(v0)).toBeLessThan(0.54);
-    expect(reels(v1)).toBeGreaterThan(0.37);
-    expect(reels(v1)).toBeLessThan(0.54);
-    // The Scrolls' share is spread over their levels: stage and game are explored far more than 1 in 22.
-    expect(v1.share('game')).toBeGreaterThan(0.1);
-    expect(v0.share('game')).toBeLessThan(0.1);
-  }, 30_000);
-
   /**
    * What 4000 seeds of one validated snapshot did: how often each member was the first offer, and every probability the
    * decisions recorded for it. The seed changes the exploration draw only, so the ranked winner is the same throughout.

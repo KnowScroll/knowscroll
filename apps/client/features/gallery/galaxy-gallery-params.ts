@@ -1,5 +1,5 @@
 import type { GalaxyStop } from '../universe/voyage/galaxy/galaxy-stops';
-import { first, type Raw } from './gallery-params';
+import { finiteNumber, first, type Raw } from './gallery-params';
 
 /** A stop named in the address: the stop, and the star and planet by name where it needs them. */
 export interface NamedStop {
@@ -36,10 +36,6 @@ export interface GalaxyGalleryParams {
 
 const STOPS: readonly GalaxyStop[] = ['cluster', 'galaxy', 'heart', 'star', 'planet', 'ground'];
 
-const number = (value: string | undefined): number | null => {
-  const read = Number(value);
-  return value !== undefined && value !== '' && Number.isFinite(read) ? read : null;
-};
 const named = (value: string | undefined): string | null => (value === undefined || value === '' ? null : value);
 
 /** `stop:star:planet`, as `from` names a place. */
@@ -57,7 +53,7 @@ function stopNamed(text: string | undefined): NamedStop | null {
  */
 export function readGalaxyParams(raw: Raw): GalaxyGalleryParams {
   const stop = first(raw['stop']) === 'hole' ? 'heart' : first(raw['stop']);
-  const q = number(first(raw['q']));
+  const q = finiteNumber(first(raw['q']));
   return {
     at: {
       stop: STOPS.find((known) => known === stop) ?? 'galaxy',
@@ -65,8 +61,8 @@ export function readGalaxyParams(raw: Raw): GalaxyGalleryParams {
       planet: named(first(raw['planet'])),
     },
     scale: first(raw['scale']) === 'b' ? 'b' : 'a',
-    t: number(first(raw['t'])),
-    turn: number(first(raw['turn'])) ?? 0,
+    t: finiteNumber(first(raw['t'])),
+    turn: finiteNumber(first(raw['turn'])) ?? 0,
     card: first(raw['card']) === '1',
     gl: first(raw['gl']) !== '0',
     readout: first(raw['readout']) === '1',

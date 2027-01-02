@@ -29,7 +29,7 @@ type Projection = z.infer<typeof ConversationContentProjectionSchema>;
  * decide access.
  *
  * Per ref: `available` (the revision is the current admitted one), `corrected` (admitted, but a
- * newer revision exists; both revisions' metadata are returned, the original ref is kept) or
+ * newer revision exists; the original ref is kept, and the current revision is returned with its metadata) or
  * `unavailable` (withdrawn, missing, ordered for a thread, or lacking a published summary). Input is
  * limited to 100 refs.
  */

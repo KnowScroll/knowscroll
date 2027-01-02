@@ -2,7 +2,7 @@ import { layout } from '@knowscroll/design-tokens';
 import { CHAT_RAIL_WIDTH } from './chat-rail';
 
 /** The narrowest the conversation itself may get before a side column is dropped. */
-export const CHAT_MIN_WIDTH = 400;
+const CHAT_MIN_WIDTH = 400;
 
 /** The width of Talk's list as the first column of a desktop (Talk v-3). */
 export const LIST_COLUMN_WIDTH = 360;

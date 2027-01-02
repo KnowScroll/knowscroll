@@ -23,7 +23,6 @@ import {
   type RoomPorts,
   type RoomRow,
 } from './ports.js';
-import type { StarActName } from './ports.js';
 import { resultOf } from '../domain/debate.js';
 import {
   DEBATE_MIN_VOTERS,
@@ -163,9 +162,9 @@ export async function momentsOfStars(
   scope: PersonalScopeTx,
   lock: RoomLock,
   viewerAccountId: string,
-  stars: readonly { act: StarActName; sourceKey: string; day: string; constellation: number }[],
+  stars: readonly { act: StarAct; sourceKey: string; day: string; constellation: number }[],
 ): Promise<RoomStar[]> {
-  const keysOf = (act: StarActName) => stars.filter((star) => star.act === act).map((star) => star.sourceKey);
+  const keysOf = (act: StarAct) => stars.filter((star) => star.act === act).map((star) => star.sourceKey);
   const sources = await p.sky.sources(lock, { answers: keysOf('answer_useful') });
   const authorIds = [
     ...new Set(

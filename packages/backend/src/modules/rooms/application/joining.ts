@@ -1,6 +1,6 @@
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { RULES, type RoomKind } from '../domain/kinds.js';
-import { defaultAiLevel, joinDecision, type AiLevel, type JoinDecision } from '../domain/membership.js';
+import { joinDecision, type JoinDecision } from '../domain/membership.js';
 import type { EnteredRoom } from './gate.js';
 import { earlierPlaceOf, type RoomPorts } from './ports.js';
 
@@ -10,9 +10,6 @@ import { earlierPlaceOf, type RoomPorts } from './ports.js';
  */
 export const maxMembersOf = (p: Pick<RoomPorts, 'privateRooms'>, kind: RoomKind): number =>
   kind === 'private' ? p.privateRooms.maxMembers : RULES[kind].maxMembers;
-
-/** The AI level a person who joins this kind of room starts at (their own choice replaces it). */
-export const startingAiLevel = (kind: RoomKind): AiLevel => defaultAiLevel(kind);
 
 /**
  * Whether the caller, who is not a member, may join this room now: the kind's rule, the room's status, an earlier removal, an

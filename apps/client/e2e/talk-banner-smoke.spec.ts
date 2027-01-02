@@ -13,6 +13,8 @@ import { pairAddress } from './talk-pair-fixture';
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
 const settings = '/account/notifications';
+/** The app's first reads of these say what was waiting when it opened. */
+const LISTS = ['/v1/social/conversations/inbox', '/v1/social/threads/inbox'];
 
 const banner = (page: Page) => page.getByTestId('chat-banner');
 async function wears(page: Page, preferences: Record<string, unknown>) {
@@ -38,12 +40,28 @@ async function seriousViolations(page: Page) {
 async function at(page: Page, address: string, viewport = phone) {
   const live = livePair();
   await live.join(page, 'asha');
-  const talk = await openTalkList(page, viewport, { address });
-  await expect.poll(() => live.connected('asha')).toBe(true);
-  // What was waiting when the app opened is no news.
-  await page.waitForTimeout(500);
+  /** Opens a page whose app is connected and knows what was waiting already: only what comes after that is news. */
+  const opens = async <T>(place: string, open: () => Promise<T>) => {
+    // The page that is being left may still read and connect too: only what comes after it counts.
+    let before: number | undefined;
+    page.once('framenavigated', () => (before = live.joined('asha')));
+    const lists = LISTS.map((list) =>
+      page.waitForResponse((answer) => before !== undefined && answer.url().endsWith(list)),
+    );
+    const opened = await open();
+    await Promise.all(lists.map(async (answer) => (await answer).finished()));
+    // Talk's unread mark (Ravi's message waits from the start) is drawn from the same read of the chats as the banner.
+    if (place === settings)
+      await expect(page.getByTestId('destination-conversations')).toHaveAccessibleDescription('Unread messages');
+    // A chat that is open on a phone has no such mark. That the page is idle after the answers is the nearest sign.
+    else await page.evaluate(() => new Promise((idle) => requestIdleCallback(idle)));
+    await expect.poll(() => live.joined('asha') > (before ?? Infinity)).toBe(true);
+    return opened;
+  };
+  const talk = await opens(address, () => openTalkList(page, viewport, { address }));
   await expect(banner(page)).toHaveCount(0);
   return {
+    opens: (place: string) => opens(place, () => page.goto(place)),
     /** Somebody writes, and her app hears that there is something to read. */
     hears: (who: 'ravi' | 'meera' | 'kenji', words: string) => {
       talk.says(who, words);
@@ -157,8 +175,7 @@ test('on a desktop the list beside a chat tells it, and elsewhere the banner sta
   talk.hears('meera', 'look at this one');
   await expect(page.getByRole('link', { name: /^Meera fixture, unread, look at this one/ })).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
-  await page.goto(settings);
-  await page.waitForTimeout(800);
+  await talk.opens(settings);
   talk.hears('kenji', 'and this one');
   await expect(banner(page)).toContainText('and this one');
   const { x, width } = (await banner(page).boundingBox())!;

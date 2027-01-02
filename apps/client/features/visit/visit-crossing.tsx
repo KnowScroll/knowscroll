@@ -150,9 +150,7 @@ export function VisitCrossing({
               {...(recordFrame ? { onFrameTime: recordFrame } : {})}
             />
           )}
-          {state.skipped ? (
-            <View pointerEvents="none" style={[styles.fill, styles.veil, { opacity: veilOf(state) }]} />
-          ) : null}
+          {state.skipped ? <View pointerEvents="none" style={[styles.fill, { opacity: veilOf(state) }]} /> : null}
         </View>
       ) : null}
       {state.mode === 'cut' ? <View pointerEvents="none" style={styles.fill} testID="visit-crossing-cut" /> : null}
@@ -213,7 +211,6 @@ function Arrival({ onDone }: { readonly onDone: () => void }) {
 const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, backgroundColor: GROUND },
   flash: { backgroundColor: FLASH },
-  veil: { backgroundColor: GROUND },
   // Read, not seen: one pixel, clipped, still in the page so that a change to it is announced.
   line: { position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });

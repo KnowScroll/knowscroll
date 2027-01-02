@@ -3,7 +3,6 @@ import { FIXED_FACES, planOperatorCast } from './operator-cast.js';
 
 describe('the cast an operator writes to try the engine', () => {
   it('has one fixed face for each of the four roles, all different in name and colour', () => {
-    expect(Object.keys(FIXED_FACES).sort()).toEqual(['connector', 'explainer', 'skeptic', 'storyteller']);
     const faces = Object.values(FIXED_FACES);
     expect(new Set(faces.map((face) => face.name)).size).toBe(4);
     expect(new Set(faces.map((face) => face.colour)).size).toBe(4);

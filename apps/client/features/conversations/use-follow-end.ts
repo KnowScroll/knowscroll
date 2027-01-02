@@ -64,6 +64,8 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
   const ref = useRef<ScrollViewInstance>(null);
   const nearEnd = useRef(!startAtTop);
   const [away, setAway] = useState(startAtTop);
+  /** In a browser: where the list was when it was last seen or put somewhere, and how high its content was then. */
+  const known = useRef<{ readonly y: number; readonly height: number }>(undefined);
   /** How high the list and its content are, as an app is told. */
   const size = useRef({ list: 0, content: 0 });
   /** A row that goes to the middle as soon as both are known. */
@@ -77,6 +79,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
     if (Platform.OS === 'web') {
       const { list, height } = onPage(ref.current);
       list.scrollTop = Math.max(0, height - list.clientHeight);
+      known.current = { y: list.scrollTop, height };
     } else ref.current.scrollToEnd({ animated: false });
   }, []);
   useEffect(toEnd, [changeKey, toEnd]);
@@ -96,6 +99,15 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
       onScroll: (event) => {
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         const height = Platform.OS === 'web' && ref.current !== null ? onPage(ref.current).height : contentSize.height;
+        if (Platform.OS === 'web') {
+          const { y } = contentOffset;
+          const before = known.current;
+          // React Native Web measures the content only as it tells of a scroll, up to 100 ms late. If that has grown (letters that
+          // arrived late) and the list did not go up, the end is further away, but not because of the reader.
+          // `onContentSizeChange` follows it.
+          if (nearEnd.current && before !== undefined && height > before.height && y >= before.y) return;
+          known.current = { y, height };
+        }
         reads(contentOffset.y + layoutMeasurement.height >= height - NEAR_END);
       },
       follow: () => reads(true),
@@ -132,6 +144,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
           const box = (row as unknown as HTMLElement).getBoundingClientRect();
           const y = box.top - list.getBoundingClientRect().top + list.scrollTop;
           list.scrollTop = middleOf({ y, height: box.height }, list.clientHeight, under);
+          known.current = { y: list.scrollTop, height };
           reads(list.scrollTop + list.clientHeight >= height - NEAR_END);
           placed();
           return;
@@ -166,6 +179,8 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         if (scroll === null) return;
         if (Platform.OS === 'web') {
           const { list, height } = onPage(scroll);
+          // On the way there every place is judged by itself: a person can stop it.
+          known.current = undefined;
           // Its own `scrollTo`: React Native Web puts another one on the element.
           scroll.scrollTo({ y: Math.max(0, height - list.clientHeight), animated: glide });
         } else scroll.scrollToEnd({ animated: glide });

@@ -388,11 +388,7 @@ describe('direct Reel response boundaries', () => {
   });
 
   it('continues valid direct Reel lineage and confirms Save after acknowledgement', async () => {
-    const saved = false;
-    const app = await mount({
-      saved,
-      action: () => Promise.resolve(json({ ...action, kind: saved ? 'unsave' : 'save', saved: !saved })),
-    });
+    const app = await mount();
     expect(await screen.findByText(document.title)).toBeOnTheScreen();
     expect(screen.getByTestId('direct-reel-page')).toBeOnTheScreen();
     expect(
@@ -407,14 +403,14 @@ describe('direct Reel response boundaries', () => {
     await waitFor(() =>
       expect(screen.getByRole('togglebutton', { name: 'Save' })).toHaveProp(
         'accessibilityState',
-        expect.objectContaining({ checked: saved }),
+        expect.objectContaining({ checked: false }),
       ),
     );
     await fireEvent.press(screen.getByRole('togglebutton', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.getByRole('togglebutton', { name: 'Save' })).toHaveProp(
         'accessibilityState',
-        expect.objectContaining({ checked: !saved }),
+        expect.objectContaining({ checked: true }),
       ),
     );
     await app.unmount();

@@ -1,11 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import type { OutgoingMessage, QuoteView } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
 import { Button, FootBand, PopIn, Rise, TypingDots, useHeight, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
 import { ConnectionPill, OutgoingBubble } from './message-views';
 import { useChatSides } from './use-chat-sides';
 import type { FollowEnd } from './use-follow-end';
+
+/** React Native Web is silent in between, and somebody can go up in that time: in a browser the chat hears every step. */
+const everyMs = Platform.OS === 'web' ? 1 : 100;
 
 /**
  * The scrolling part of a chat: its messages at the foot, the way to the earlier ones at the top, and the note that there
@@ -59,7 +62,7 @@ export function ChatScroll({
         onScroll={onScroll}
         onContentSizeChange={onContentSizeChange}
         onLayout={end.onLayout}
-        scrollEventThrottle={100}
+        scrollEventThrottle={everyMs}
         testID={testID}
       >
         {first}

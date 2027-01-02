@@ -254,7 +254,7 @@ aggregates. Per-topic-format O counts usable qualification measurements and Q qu
 unknown measurements enter neither. Format twins retain one explanation identity for established
 novelty and do not fabricate conceptual variety.
 
-`ReadPreparedActivity` is retained for direct legacy compatibility fixtures only (explicit
+`READ_PREPARED_ACTIVITY` is retained for direct legacy compatibility fixtures only (explicit
 `legacyPreparedRead: true`; absent from shipped providers). Its bounded read contains: actual latest 20 activated
 encounters within 24h, indexed candidate-relevant established explanation/facet probes independent
 of the 24h window, requested-topic aggregates, candidate-bounded current Hide and scope watermark.

@@ -5,7 +5,7 @@ import type { AccountScope, RoomController } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AiHere } from './ai-here';
 import { AiNoticeCard } from './ai-notice';
-import { id, inhabitants, member, membersHandle, membersState, roomState, type Member } from './room-fixtures';
+import { id, member, membersHandle, membersState, roomState, type Member } from './room-fixtures';
 import { RoomMenu } from './room-menu';
 
 const mockPush = jest.fn();
@@ -120,6 +120,7 @@ describe('the room menu (V5_P12)', () => {
       expect(screen.getByTestId(testID)).toBeOnTheScreen();
     expect(screen.getByTestId('menu-pins')).toHaveTextContent('Pins1');
     expect(screen.getByTestId('menu-ai')).toHaveTextContent('AI hereLively');
+    // No moderation page: the operator looks after engine rooms (D-501).
     for (const gone of ['menu-moderation', 'menu-feed', 'menu-members', 'menu-topics', 'menu-share', 'menu-guidelines'])
       expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.getByTestId('menu-notify')).toHaveTextContent('NotificationsMentions');
@@ -207,18 +208,12 @@ describe('the room menu (V5_P12)', () => {
     await fireEvent.press(screen.getByTestId('menu-about'));
     expect(screen.getByText('Be kind. Say where an idea came from.')).toBeOnTheScreen();
     expect(screen.getByText('Stars, planets, black holes.')).toBeOnTheScreen();
-    expect(inhabitants).toHaveLength(2);
   });
 
   it('says there are no guidelines when none were written', async () => {
     await open(member());
     await fireEvent.press(screen.getByTestId('menu-about'));
     expect(screen.getByText('This room has no written guidelines.')).toBeOnTheScreen();
-  });
-
-  it('has no moderation page: engine rooms are looked after by the operator', async () => {
-    await open(member());
-    expect(screen.queryByTestId('menu-moderation')).toBeNull();
   });
 
   it('leaves the room from the menu', async () => {
