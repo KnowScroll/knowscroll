@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
 import { landed, openVoyage, programCounts, shot, VOYAGE_READS, type VoyageOptions } from './voyage-fixture';
@@ -118,7 +118,7 @@ test.describe('at the planet stop (390 x 844)', () => {
     const layer = page.getByTestId('voyage-globe-press');
     await expect(layer).toHaveAttribute('tabindex', '-1');
     await expect(layer).toHaveAttribute('aria-hidden', 'true');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     await region(page, 5).click();
     await expect(mapNamed(page, 'CI region 5, a region of CI planet 2')).toBeVisible();
   });
@@ -162,15 +162,6 @@ test('a tap on the planet’s map far from every region chooses nothing', async 
   await page.waitForTimeout(800);
   await expect(mapNamed(page, MAP)).toBeVisible();
 });
-
-/** Axe over the whole page; serious and critical findings fail. */
-async function expectNoSeriousViolations(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(serious.map((v) => ({ rule: v.id, nodes: v.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
-}
 
 /** What a map says, for a person and for assistive technology: nothing about closed land, and only formed regions named. */
 async function expectNothingClosed(page: Page): Promise<void> {
@@ -225,7 +216,7 @@ for (const size of SIZES) {
         'CI region 7, a region',
       ]);
       await expectNothingClosed(page);
-      await expectNoSeriousViolations(page);
+      expect(await seriousViolations(page)).toEqual([]);
       await shot(page, `maps-2-planet-map-${size.label}`);
 
       await region(page, 5).click();
@@ -237,7 +228,7 @@ for (const size of SIZES) {
       await expect(page.getByTestId('map-open')).toBeVisible();
       await expect(page.getByTestId('map-alternate')).toHaveText('Read as a Scroll');
       await expectNothingClosed(page);
-      await expectNoSeriousViolations(page);
+      expect(await seriousViolations(page)).toEqual([]);
       await shot(page, `maps-3-region-from-row-${size.label}`);
 
       // Back: the region's map to the planet's, then the planet's to the ground it was opened from.
@@ -388,7 +379,6 @@ const mapColours = (page: Page): Promise<string[]> =>
     const painted: string[] = [];
     for (const element of screen.querySelectorAll<HTMLElement | SVGElement>('*')) {
       if (!element.checkVisibility() || element.getBoundingClientRect().width === 0) continue;
-      // The "you were here" ripple and anything else that moves is not a colour of the screen.
       const style = getComputedStyle(element);
       const name = element.tagName.toLowerCase();
       const ownText = [...element.childNodes].some((node) => node.nodeType === 3 && (node.textContent ?? '').trim());

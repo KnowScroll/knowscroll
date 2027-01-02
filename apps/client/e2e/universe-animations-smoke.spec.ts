@@ -203,7 +203,7 @@ const planet = (page: Page) => page.getByRole('button', { name: 'CI planet 2, a 
 test.describe('the three steps down at 390 x 844', () => {
   test('a system is entered by ship, a planet by a glide down to its globe, and a world by opening its map', async ({
     page,
-  }, testInfo) => {
+  }) => {
     const written = await openUniverse(page);
     await expect(system(page)).toBeVisible({ timeout: 60_000 });
     await page.waitForTimeout(500);
@@ -253,7 +253,6 @@ test.describe('the three steps down at 390 x 844', () => {
         /region\/open|activate|observations|formation\/(claim|acknowledge)/.test(path),
       ),
     ).toBe(false);
-    expect(testInfo.errors).toEqual([]);
   });
 
   test('Back jumps to the end frame and then goes back', async ({ page }) => {
@@ -287,7 +286,7 @@ test.describe('the three steps down at 390 x 844', () => {
 test.describe('the first open', () => {
   test('plays once for the account, whole, claiming it only once its picture can be drawn, and ends on the tab it was drawing beneath', async ({
     page,
-  }, testInfo) => {
+  }) => {
     const written = await openUniverse(page, { claim: true });
     await expect(page.getByTestId('first-open')).toBeVisible({ timeout: 60_000 });
     expect(written.claims).toHaveLength(1);
@@ -306,7 +305,6 @@ test.describe('the first open', () => {
     await expect(system(page)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('first-open')).toHaveCount(0);
     expect(written.claims).toHaveLength(1);
-    expect(testInfo.errors).toEqual([]);
   });
 
   test('Skip is always there, ends it at once, and counts as seen', async ({ page }) => {

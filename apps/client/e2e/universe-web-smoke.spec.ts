@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
 import { tabRound } from './tab-round';
-import { landed, openVoyage, shot, type VoyageOptions } from './voyage-fixture';
+import { current, landed, openVoyage, rail, shot, type VoyageOptions } from './voyage-fixture';
 
 /**
  * The web stop of the Universe's Round 7.3 look on trial (#811): between "Other universes" and your first stars, your
@@ -14,8 +14,6 @@ import { landed, openVoyage, shot, type VoyageOptions } from './voyage-fixture';
  */
 
 const stageOf = (page: Page) => page.getByTestId('voyage-stage');
-const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
-const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const stopButton = (page: Page, name: string) => rail(page).getByRole('button', { name: `Go to ${name}`, exact: true });
 const here = (page: Page) => page.getByRole('button', { name: 'You are here: your first stars', exact: true });
 const system = (page: Page) => page.getByRole('button', { name: 'CI system 0, a star', exact: true });
@@ -66,15 +64,6 @@ const onStage = (page: Page): Promise<void> => stageOf(page).focus();
 async function stepOut(page: Page): Promise<void> {
   await onStage(page);
   await page.keyboard.press('-');
-}
-
-async function seriousViolations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
 }
 
 /** Where a locator's box is. */

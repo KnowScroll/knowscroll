@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
+import { current, landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * Moving between stops in the Universe's new look on trial (Wave 4, part 2, #880): a long pinch crosses several stops,
@@ -8,8 +8,6 @@ import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
  * the screen reports (the rail's current stop, the header), never on a moment inside a flight.
  */
 
-const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
-const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 /**
  * A trackpad's scroll: `count` small wheel events of `deltaY` on the stage, sent in one go as a trackpad sends them

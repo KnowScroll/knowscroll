@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
@@ -10,8 +10,8 @@ import { emptyInbox, isInboxPath } from './empty-inbox';
  */
 const shots = process.env['KS_SHOT_DIR'];
 
-async function openUniverse(page: Page, size: { width: number; height: number }, objects: number) {
-  const world = sceneFixture(objects);
+async function openUniverse(page: Page, size: { width: number; height: number }) {
+  const world = sceneFixture(1);
   world.systemFinds.finds = [
     { assetId: fixtureId(600), assetRevision: 1, kind: 'reel', title: 'How attention picks its words' },
     { assetId: fixtureId(601), assetRevision: 1, kind: 'scroll', title: 'Why transformers read in parallel' },
@@ -63,15 +63,6 @@ async function openUniverse(page: Page, size: { width: number; height: number },
   return { calls };
 }
 
-async function expectNoSeriousViolations(page: Page) {
-  if (process.env['KS_SKIP_AXE']) return;
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(serious.map((v) => ({ rule: v.id, nodes: v.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
-}
-
 for (const { name, size } of [
   { name: 'phone', size: { width: 390, height: 844 } },
   { name: 'desktop', size: { width: 1440, height: 900 } },
@@ -81,7 +72,7 @@ for (const { name, size } of [
       page,
     }) => {
       // One system and nothing under it.
-      const { calls } = await openUniverse(page, size, 1);
+      const { calls } = await openUniverse(page, size);
       await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
       // On the desktop a first click picks a far system; the card's Open goes in.
       const openSystem = page.getByRole('button', { name: 'Open system' });
@@ -91,7 +82,7 @@ for (const { name, size } of [
       await expect(sheet.getByRole('link', { name: 'Watch How attention picks its words' })).toBeVisible();
       await expect(sheet.getByRole('link', { name: 'Read Why transformers read in parallel' })).toBeVisible();
       if (shots) await page.screenshot({ path: `${shots}/system-finds-${name}.png` });
-      await expectNoSeriousViolations(page);
+      expect(await seriousViolations(page)).toEqual([]);
       // Opening the list only read: nothing was opened, activated or recorded.
       expect(calls.filter((call) => /open|activate|observations|actions/.test(call.path))).toEqual([]);
       await sheet.getByRole('link', { name: 'Watch How attention picks its words' }).click();

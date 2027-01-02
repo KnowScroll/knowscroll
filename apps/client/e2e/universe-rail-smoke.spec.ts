@@ -1,29 +1,18 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
-import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
+import { current, landed, openVoyage, rail, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * The level rail of the Universe's Round 7.3 look on trial (#811): at the right edge, one dot per stop you can go to
  * from where you are, the current one named; each is a button "Go to …" that flies there. With the switch off there is
  * no rail.
  */
-const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
 const stop = (page: Page, name: string) => rail(page).getByRole('button', { name: `Go to ${name}`, exact: true });
 const listed = (page: Page): Promise<(string | null)[]> =>
   rail(page)
     .getByRole('button')
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
-const current = (page: Page) => rail(page).locator('[aria-current="true"]');
-
-async function seriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => ({ rule: v.id, nodes: v.nodes.map((node) => node.target.join(' ')) }));
-}
 
 for (const size of [
   { name: 'a phone', width: 390, height: 844, calm: false },

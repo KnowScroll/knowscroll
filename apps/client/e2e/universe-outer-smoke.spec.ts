@@ -1,7 +1,7 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
-import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
+import { current, landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * The Universe's outer stop (#811, Round 7.3), in a real browser over authored HTTP fixtures: past the rim of your
@@ -74,7 +74,6 @@ async function onStage(page: Page): Promise<void> {
   await stageOf(page).focus();
 }
 
-const current = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ }).locator('[aria-current="true"]');
 /** Says which stop the rail has current ("First stars" is your stars, "Universe" the web above them). */
 const atStop = (page: Page, name: string) => expect(current(page)).toHaveAttribute('aria-label', `Go to ${name}`);
 
@@ -109,15 +108,6 @@ const handlesOf = (page: Page): Promise<string[]> =>
   friendButtons(page).evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute('data-testid')!.replace('outer-friend-', '')),
   );
-
-async function seriousViolations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
-}
 
 test.describe('on a phone', () => {
   const size = { width: 390, height: 844 };
@@ -552,8 +542,8 @@ test.describe('by a pinch on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true });
   const size = { width: 390, height: 844 };
 
-  /** Two fingers on the stage, `from` px apart, taken to `to`; lifted unless `hold`. */
-  async function pinch(page: Page, from: number, to: number, hold = false): Promise<void> {
+  /** Two fingers on the stage, `from` px apart, taken to `to`, then lifted. */
+  async function pinch(page: Page, from: number, to: number): Promise<void> {
     const cdp = await page.context().newCDPSession(page);
     const at = { x: 195, y: 422 };
     const fingers = (spread: number) => [
@@ -566,7 +556,6 @@ test.describe('by a pinch on a touch screen', () => {
         type: 'touchMove',
         touchPoints: fingers(from + ((to - from) * step) / 8),
       });
-    if (hold) await shot(page, 'outer-phone-pinch-half');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();
   }

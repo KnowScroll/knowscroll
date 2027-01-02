@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
 import {
@@ -11,6 +11,7 @@ import {
   MEMBER_ROOM_ID,
   notesSeen,
   openVoyage,
+  paintedColours,
   SECOND_ROOM_ID,
   programCounts,
   readoutOf,
@@ -230,31 +231,6 @@ test('with the trial on, a lost WebGL context that the browser restores brings 3
   });
 });
 
-/**
- * What the Universe screen paints, in page order: the colour of each visible piece of text, each background that is not
- * transparent, each border that has a width, and each SVG shape's fill and stroke. The tab bar and the rest of the app
- * follow the appearance; the Universe screen does not (D-400). Inherited colour on an empty box is not painted, so it
- * is left out. So is the frame-rate readout: its words change with time, so two runs never read alike.
- */
-const universeColours = (page: Page): Promise<string[]> =>
-  page.getByTestId('voyage-stage').evaluate((stage) => {
-    const screen = stage.closest('[data-ks-appearance]') ?? stage;
-    const painted: string[] = [];
-    for (const element of screen.querySelectorAll<HTMLElement | SVGElement>('*')) {
-      if (element.closest('[data-testid="universe-frame-rate"]')) continue;
-      if (!element.checkVisibility() || element.getBoundingClientRect().width === 0) continue;
-      const style = getComputedStyle(element);
-      const name = element.tagName.toLowerCase();
-      const ownText = [...element.childNodes].some((node) => node.nodeType === 3 && (node.textContent ?? '').trim());
-      if (ownText) painted.push(`${name} "${(element.textContent ?? '').trim().slice(0, 24)}" text ${style.color}`);
-      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') painted.push(`${name} background ${style.backgroundColor}`);
-      if (parseFloat(style.borderTopWidth) > 0) painted.push(`${name} border ${style.borderTopColor}`);
-      if (element instanceof SVGElement && name !== 'svg')
-        painted.push(`${name} fill ${style.fill} stroke ${style.stroke}`);
-    }
-    return painted;
-  });
-
 test('looks the same in Light and in Dark, at every stop and in the region card (D-400)', async ({ browser }) => {
   test.setTimeout(240_000);
   const seen: Record<string, string[][]> = {};
@@ -267,20 +243,21 @@ test('looks the same in Light and in Dark, at every stop and in the region card 
     const stops: string[][] = [];
     const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
-    stops.push(await universeColours(page));
+    stops.push(await paintedColours(page));
     await system.click();
     await page.getByRole('button', { name: 'CI planet 2, a planet', exact: true }).click({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /^CI region \d, a region$/ }).first()).toBeVisible({
       timeout: 30_000,
     });
-    stops.push(await universeColours(page));
+    stops.push(await paintedColours(page));
     await page.getByTestId('voyage-stage').focus();
     await page.keyboard.press('+');
     const region = page.getByRole('button', { name: 'CI region 4, a region', exact: true });
     await expect(region).toBeVisible({ timeout: 30_000 });
     await region.click();
-    await page.waitForTimeout(1500);
-    stops.push(await universeColours(page));
+    await expect(page.getByTestId('map-contents')).toContainText('CI card title', { timeout: 30_000 });
+    await expect(page.getByTestId('map-waiting')).toHaveCount(0);
+    stops.push(await paintedColours(page));
     await shot(page, `voyage-6-region-card-${appearance}`);
     seen[appearance] = stops;
     await page.close();
@@ -406,7 +383,6 @@ test('the landmarks earned on a planet stand on its globe as pennants, never as 
  * rest they show nothing but the shades; and with the switch off they are not in the page at all. What they look like in
  * a flight is looked at in frames, never waited for here.
  */
-const hiddenLayer = (page: Page, testID: string) => page.getByTestId(testID);
 const opacityOf = (locator: Locator) => locator.evaluate((node) => Number(getComputedStyle(node).opacity));
 
 test('the new look has its screen layers, hidden from assistive technology, and at rest only the shades show', async ({
@@ -418,7 +394,7 @@ test('the new look has its screen layers, hidden from assistive technology, and 
     timeout: 60_000,
   });
   for (const id of ['voyage-effects', 'voyage-scene-effects']) {
-    const layer = hiddenLayer(page, id);
+    const layer = page.getByTestId(id);
     await expect(layer).toHaveCount(1);
     await expect(layer).toHaveAttribute('aria-hidden', 'true');
     expect(await layer.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
@@ -499,7 +475,6 @@ test('the List view chip has a glass fill, and Return waits for a planet you hav
   await planet.click();
   await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^CI region \d, a region$/ }).first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(800);
   expect.soft(await backgroundOf(list)).toBe(GLASS);
   await shot(page, 'leftovers-3-planet');
   await page.getByTestId('voyage-stage').focus();
@@ -508,7 +483,6 @@ test('the List view chip has a glass fill, and Return waits for a planet you hav
   await expect(page.getByRole('button', { name: 'CI region 4, a region', exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await page.waitForTimeout(800);
   expect.soft(await backgroundOf(list)).toBe(GLASS);
   await shot(page, 'leftovers-4-ground');
 
@@ -517,7 +491,6 @@ test('the List view chip has a glass fill, and Return waits for a planet you hav
   await page.getByRole('button', { name: 'Back to CI system 0', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
   await expect(page.getByTestId('universe-list')).toBeVisible();
-  await page.waitForTimeout(800);
   await shot(page, 'leftovers-5-star-after-back');
   expect.soft(await page.getByTestId('universe-return').count()).toBe(0);
   await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
@@ -538,9 +511,8 @@ test('Lately dims the written names of quiet systems to 0.7, and they are whole 
   const cream = await colourOf(name);
   await shot(page, 'leftovers-2a-universe');
   await page.getByRole('button', { name: 'Lately', exact: true }).click();
-  await page.waitForTimeout(600);
+  await expect.poll(() => colourOf(name)).toBe('rgba(255, 251, 240, 0.72)');
   await shot(page, 'leftovers-2b-lately');
-  expect.soft(await colourOf(name)).toBe('rgba(255, 251, 240, 0.72)');
   await page.getByRole('button', { name: 'Lately', exact: true }).click();
   await expect.poll(() => colourOf(name)).toBe(cream);
 });
@@ -770,7 +742,7 @@ test('typing lights the systems that hold a match, dims the rest, and choosing a
   await expect(rings(page)).toHaveCount(0);
   await expect(page.getByTestId('voyage-search-sky')).toBeAttached();
 
-  // Clearing the field returns to the flat dim; closing search takes the sky's answer away.
+  // Closing search takes the sky's answer away.
   await searchField(page).fill('region 4');
   await expect(rings(page)).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -873,6 +845,20 @@ async function chrome(page: Page): Promise<{ name: string; box: Box }[]> {
   });
 }
 
+/** Keeps every line the frame-rate readout shows from now on in `window.ksTouchLines`. */
+const keepTouchLines = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { ksTouchLines: string[] }).ksTouchLines = seen;
+    const readout = document.querySelector('[data-testid="universe-frame-rate"]');
+    if (readout !== null)
+      new MutationObserver(() => seen.push(readout.textContent ?? '')).observe(readout, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+  });
+
 const boxOf = async (locator: Locator): Promise<Box> => (await locator.boundingBox())!;
 
 /** The frame-rate readout lies over no control, heading, hint or notice, and inside the screen. */
@@ -908,7 +894,6 @@ async function expectCaptionClear(page: Page, size: { width: number; height: num
     expect(apart(box, notice), `${where}: caption over the notice`).toBe(true);
     for (const region of regions) expect(apart(box, region), `${where}: caption over a region's target`).toBe(true);
     for (const { name, box: other } of others) {
-      if (other.width >= size.width * 0.9 && other.height >= size.height * 0.9) continue;
       // The caption's own heading is one of the parts.
       if (name === 'CI planet 2') continue;
       expect(apart(box, other), `${where}: caption over ${name}`).toBe(true);
@@ -1002,17 +987,7 @@ test.describe('a desktop, 1440 x 900', () => {
     // W A S D fly the ship (the readout's touch line says so) and move no stop. The line lasts only while the keys hold
     // the ship (0.7 s after the last press), so every line the readout shows is recorded as it is shown, and looked
     // through after: a busy machine can draw the readout too late for a look at the page to catch it.
-    await page.evaluate(() => {
-      const seen: string[] = [];
-      (window as unknown as { ksTouchLines: string[] }).ksTouchLines = seen;
-      const readout = document.querySelector('[data-testid="universe-frame-rate"]');
-      if (readout !== null)
-        new MutationObserver(() => seen.push(readout.textContent ?? '')).observe(readout, {
-          subtree: true,
-          childList: true,
-          characterData: true,
-        });
-    });
+    await keepTouchLines(page);
     await page.getByTestId('voyage-stage').focus();
     for (let press = 0; press < 3; press++) await page.keyboard.press('w');
     await expect
@@ -1190,15 +1165,6 @@ test('a room’s station stands clear of every sun, at the whole universe and at
  */
 const LATELY_NOTE = 'Lately: stars with nothing new for a month go calm and grey.';
 
-async function seriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({ rule: violation.id, nodes: violation.nodes.map((node) => node.target.join(' ')) }));
-}
-
 /** Where the ship stands before anything has moved it: the middle of the stage, 0.675 of the way down (`SHIP_LAYOUT`). */
 async function parkedShip(page: Page) {
   const stage = (await page.getByTestId('voyage-stage').boundingBox())!;
@@ -1314,17 +1280,7 @@ test.describe('the ship’s sheet and Recentre', () => {
     });
     await landed(page);
     // The readout's touch line lasts only while the keys hold the ship: record every line it shows.
-    await page.evaluate(() => {
-      const seen: string[] = [];
-      (window as unknown as { ksTouchLines: string[] }).ksTouchLines = seen;
-      const readout = document.querySelector('[data-testid="universe-frame-rate"]');
-      if (readout !== null)
-        new MutationObserver(() => seen.push(readout.textContent ?? '')).observe(readout, {
-          subtree: true,
-          childList: true,
-          characterData: true,
-        });
-    });
+    await keepTouchLines(page);
     const recentre = page.getByRole('button', { name: 'Recentre the ship', exact: true });
     await expect(recentre).toHaveCount(0);
     await page.getByTestId('voyage-stage').focus();
@@ -1438,7 +1394,6 @@ test.describe('the places beside the rail', () => {
     });
     await landed(page);
     await page.getByTestId('voyage-stage').focus();
-    let overlapsSeen = 0;
     for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowRight']) {
       await page.keyboard.press(key);
       await page.waitForTimeout(300);
@@ -1468,9 +1423,7 @@ test.describe('the places beside the rail', () => {
           .map((place) => place.id);
       });
       expect(under).toEqual([]);
-      overlapsSeen += under.length;
     }
-    expect(overlapsSeen).toBe(0);
     expect(await seriousViolations(page)).toEqual([]);
     await shot(page, 'musts-rail-turned-390x844');
   });

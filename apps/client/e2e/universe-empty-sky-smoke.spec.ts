@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount } from '../features/universe/universe.fixture';
 import { openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
@@ -12,16 +12,6 @@ import { openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 const stageOf = (page: Page) => page.getByTestId('voyage-stage');
 const SPARK_LINE = 'An invitation, not something you have. Opening it is how your universe begins.';
-
-/** What a person using a screen reader or a keyboard could be left with: serious or critical findings only. */
-async function seriousViolations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
-}
 
 /** The empty sky is up: the voyage's stage with its sparks, and none of what the plain empty screen has. */
 async function skyIsUp(page: Page): Promise<void> {

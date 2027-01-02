@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { historySettled } from './history-settled';
-import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
+import { at, landed, openVoyage, press, rail, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * The fall into a galaxy's black hole, in the person's own Universe (#983, part of #928): from the hole's card, "Fall in" plays
@@ -10,8 +10,6 @@ import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
  * "Skip" to go ahead where the next step is not what they check.
  */
 
-const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
-const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const topic = (page: Page, name: string) => page.getByRole('button', { name: `${name}, a star`, exact: true });
 const hole = (page: Page) => page.getByRole('button', { name: 'The heart of CI system 0, a black hole', exact: true });
@@ -22,19 +20,8 @@ const leave = (page: Page) => page.getByTestId('galaxy-fall-leave');
 const layer = (page: Page) => page.getByTestId('galaxy-fall');
 const backTo = (page: Page, name: string) => page.getByRole('button', { name: `Back to ${name}`, exact: true });
 
-/** A key pressed after the stage has been given the keyboard: for the way to the galaxy, before any fall. */
-const press = async (page: Page, key: string): Promise<void> => {
-  await page.getByTestId('voyage-stage').focus();
-  await page.keyboard.press(key);
-};
 /** A key pressed where the keyboard is, as a person's is: it must not be given to the stage first, or a fall that lost it would not show. */
 const pressWhereItIs = (page: Page, key: string): Promise<void> => page.keyboard.press(key);
-
-/** Where a stop is: the rail's current stop, once the flight there has landed. */
-async function at(page: Page, stop: string): Promise<void> {
-  await expect(current(page)).toHaveAttribute('aria-label', `Go to ${stop}`, { timeout: 30_000 });
-  await landed(page);
-}
 
 /** Opens the Universe at the galaxy CI system 0, where the person left it, and its black hole's card. */
 async function toCard(page: Page, size: { width: number; height: number }, calm = false): Promise<string[]> {
