@@ -20,14 +20,12 @@ type Ready = Extract<RoomFeed, { status: 'ready' }>;
 
 // --- Words (pure) ---------------------------------------------------------------------------
 
-const metadataOf = (content: ConversationContentProjection | undefined) =>
-  content === undefined
-    ? undefined
-    : content.status === 'available'
-      ? content.metadata
-      : content.status === 'corrected'
-        ? content.current.metadata
-        : undefined;
+const metadataOf = (content: ConversationContentProjection) =>
+  content.status === 'available'
+    ? content.metadata
+    : content.status === 'corrected'
+      ? content.current.metadata
+      : undefined;
 
 /** The Reel or Scroll a post is about, as a card; none for a member's post that cites a source. */
 export const postCard = (post: RoomFeedPost): ConversationContentProjection | undefined =>
@@ -177,7 +175,7 @@ export interface RoomFeedState {
   readonly window: RoomFeedWindow;
   readonly offline: boolean;
   readonly working: boolean;
-  /** The last change (to the memory) was refused; the screen says so and shows how it stands. */
+  /** The server refused the last vote or mute; cleared when the next change starts. */
   readonly refused: boolean;
 }
 
@@ -255,7 +253,11 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
   }
 
   /** One command, answered the same way for every outcome: working while it runs, a refusal shown with the room as it stands. */
-  async function change(intent: string, send: (commandId: string) => Promise<unknown>): Promise<boolean> {
+  async function change<T>(
+    intent: string,
+    send: (commandId: string) => Promise<T>,
+    accepted: (value: T) => void | Promise<void>,
+  ): Promise<boolean> {
     if (state.working) return false;
     publish({ working: true, refused: false });
     const outcome = await run(intent, send);
@@ -270,7 +272,7 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
       await load();
       return false;
     }
-    await load();
+    await accepted(outcome.value);
     return true;
   }
 
@@ -291,36 +293,23 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
       publish({ window });
       await load();
     },
-    async vote(discussionId, voted) {
-      if (state.working) return false;
-      publish({ working: true, refused: false });
-      const outcome = await run(`vote:${discussionId}:${String(voted)}`, (commandId) =>
-        scope.api.rooms.votePost({ version: VERSION, commandId, roomId, discussionId, voted }),
-      );
-      publish({ working: false });
-      if (outcome.kind === 'ended') return false;
-      if (outcome.kind === 'offline') {
-        publish({ offline: true });
-        return false;
-      }
-      if (outcome.kind === 'refused') {
-        publish({ refused: true });
-        await load();
-        return false;
-      }
-      const { votes } = outcome.value;
-      const view = state.view;
-      if (view !== undefined)
-        publish({
-          view: {
-            ...view,
-            posts: view.posts.map((post) =>
-              post.discussionId === discussionId ? { ...post, votes, youVoted: voted } : post,
-            ),
-          },
-        });
-      return true;
-    },
+    vote: (discussionId, voted) =>
+      change(
+        `vote:${discussionId}:${String(voted)}`,
+        (commandId) => scope.api.rooms.votePost({ version: VERSION, commandId, roomId, discussionId, voted }),
+        ({ votes }) => {
+          const view = state.view;
+          if (view === undefined) return;
+          publish({
+            view: {
+              ...view,
+              posts: view.posts.map((post) =>
+                post.discussionId === discussionId ? { ...post, votes, youVoted: voted } : post,
+              ),
+            },
+          });
+        },
+      ),
     async post(draft) {
       if (state.working || draft.link === undefined) return { kind: 'refused' };
       publish({ working: true, refused: false });
@@ -358,8 +347,11 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
       return { kind: result, discussionId };
     },
     setMuted: (muted) =>
-      change(`ai-level:${muted ? 'off' : 'lively'}`, (commandId) =>
-        scope.api.rooms.preferences({ version: VERSION, commandId, roomId, aiLevel: muted ? 'off' : 'lively' }),
+      change(
+        `ai-level:${muted ? 'off' : 'lively'}`,
+        (commandId) =>
+          scope.api.rooms.preferences({ version: VERSION, commandId, roomId, aiLevel: muted ? 'off' : 'lively' }),
+        load,
       ),
   };
 }

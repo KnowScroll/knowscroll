@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { openPair, pairWorld, type PairWorld, type Who } from './talk-pair-fixture';
 
@@ -219,6 +219,7 @@ test('reacting with any emoji: from the keys to the + and back, and the friend j
   const search = picker(page).getByRole('combobox', { name: 'Search emoji' });
   await expect(search).toBeFocused();
   await search.fill('party parrot');
+  await expect(picker(page).getByRole('gridcell').first()).toHaveAccessibleName('party parrot');
   await search.press('Enter');
   await expect(menu).toBeHidden();
   await expect.poll(() => world.reactionsOn(won)).toEqual(['asha::party-parrot:']);

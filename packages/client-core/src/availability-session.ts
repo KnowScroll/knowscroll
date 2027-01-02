@@ -1,5 +1,4 @@
 import type { AccountScope } from './account-scope';
-import { talkFailure } from './talk-failure';
 
 /** The words a friend's availability can be shown as. Anything else is shown as nothing. */
 export type AvailabilityWord = 'online' | 'recently_active';
@@ -94,9 +93,8 @@ export function createAvailabilitySession(options: AvailabilitySessionOptions): 
         if (cursor === undefined) break;
       }
       publish(fresh);
-    } catch (error) {
+    } catch {
       // No answer: what is shown ages out on its own lease; nothing is extended.
-      if (talkFailure(error) === 'ended') return;
     }
   }
 

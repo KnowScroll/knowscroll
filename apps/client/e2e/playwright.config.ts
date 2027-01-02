@@ -31,10 +31,15 @@ export default defineConfig({
   testMatch: '*.spec.ts',
   forbidOnly: true,
   retries: 0,
-  workers: 1,
+  // Two tests side by side, those of one file too: a CI machine has four cores, and a page that draws the Universe in
+  // software keeps more than one busy. `split.mjs` reads the number here and plans each machine for it.
+  workers: 2,
+  fullyParallel: true,
   reporter: [['list']],
   outputDir: process.env.KS_E2E_OUTPUT_DIR ?? '../test-results',
-  use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure' },
+  // Recording a trace of every test takes about a quarter of the time of the whole run. CI records none: it keeps the error
+  // and the page of each failed test (`e2e-failures-…`, an artifact of the run).
+  use: { ...devices['Desktop Chrome'], trace: process.env.CI ? 'off' : 'retain-on-failure' },
   projects: [
     { name: 'production', testIgnore: gallerySpecs, use: { baseURL: `http://127.0.0.1:${production}` } },
     { name: 'gallery', testMatch: gallerySpecs, use: { baseURL: `http://127.0.0.1:${gallery}` } },

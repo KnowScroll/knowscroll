@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount } from '../features/universe/universe.fixture';
 import { openVoyage, shot, VOYAGE_READS } from './voyage-fixture';

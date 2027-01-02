@@ -21,10 +21,7 @@ const refused = () =>
   new ORPCError('SHARING_UNAVAILABLE', { status: 403, data: problemDetails('SHARING_UNAVAILABLE') });
 
 type Api = Record<string, (input: never) => Promise<unknown>>;
-function scopeOf(
-  rooms: Api,
-  recording: { on: boolean; generation: number } = { on: true, generation: 4 },
-): AccountScope & { calls: { name: string; input: unknown }[] } {
+function scopeOf(rooms: Api): AccountScope & { calls: { name: string; input: unknown }[] } {
   const calls: { name: string; input: unknown }[] = [];
   const wrapped = Object.fromEntries(
     Object.entries(rooms).map(([name, handler]) => [
@@ -35,12 +32,7 @@ function scopeOf(
       },
     ]),
   );
-  const session = {
-    getState: () => ({ policy: { on: recording.on, generation: recording.generation } }),
-    generation: () => Promise.resolve(recording.generation),
-    refresh: () => Promise.resolve(true),
-  };
-  return { active: true, api: { rooms: wrapped }, calls, recording: session } as unknown as AccountScope & {
+  return { active: true, api: { rooms: wrapped }, calls } as unknown as AccountScope & {
     calls: { name: string; input: unknown }[];
   };
 }

@@ -48,8 +48,7 @@ export interface OperatorSession {
 }
 
 /**
- * The Operator screen's state for one account scope (#248, D-044). It only reads. A 404 from either
- * route means the account is not an operator, and nothing more is asked. Answers that arrive after
+ * The Operator screen's state for one account scope (#248, D-044). It only reads. Answers that arrive after
  * the scope ended are dropped by its fenced requests and by `active`.
  */
 export function createOperatorSession(owner: OperatorOwner): OperatorSession {
