@@ -86,9 +86,9 @@ function SignedInAccess({
   const { data, isError, failureCount, refetch } = useQuery({
     queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
     queryFn: async ({ signal }): Promise<AccessAnswer> => {
-      const { version, ...answer } = await scope.api.account.access(undefined, { signal });
-      const { admin, features } = answerOf({ version, ...answer }, 'on');
-      return { version, admin, features };
+      const answer = await scope.api.account.access(undefined, { signal });
+      const { admin, features } = answerOf(answer, 'on');
+      return { version: answer.version, admin, features };
     },
     // `useAsking` does both, on a phone as on the web.
     refetchOnWindowFocus: false,
