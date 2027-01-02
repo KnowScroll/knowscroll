@@ -166,19 +166,13 @@ export function contentProviders() {
 /**
  * The `Catalogue` port (#674, D-419) over the process's pool, for every process that reads the topic catalogue: it keeps the
  * current release for a few seconds and reads a newer one without a restart. Shared tables only; composition roots only.
- * The release is read before the process takes work, because a first read inside a personal transaction would wait for a
- * second pool connection while it holds that person's lock. If this read fails, the first reader tries again.
  */
 export function catalogueProviders(tokens: { readonly database: symbol }) {
   return [
     {
       provide: CATALOGUE,
       inject: [tokens.database],
-      useFactory: async (db: Kysely<Database>): Promise<Catalogue> => {
-        const catalogue = makeCatalogue(db);
-        await catalogue.current().catch(() => undefined);
-        return catalogue;
-      },
+      useFactory: (db: Kysely<Database>): Catalogue => makeCatalogue(db),
     },
   ];
 }

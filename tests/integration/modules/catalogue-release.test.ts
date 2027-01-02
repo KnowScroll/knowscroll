@@ -6,7 +6,6 @@ import type { CatalogueSnapshot } from '@knowscroll/backend/modules/content';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
 import {
   appendRelease,
-  catalogueProviders,
   catalogueStatus,
   makeCatalogue,
   makeReadAdmittedCoverageMapping,
@@ -546,18 +545,6 @@ describe('The topic catalogue as data (labelled CI fixtures, real PostgreSQL)', 
         expect(await catalogue.release(1)).toBe(pinned);
         expect(await catalogue.release(current.releaseId)).toBe(current);
         expect(await catalogue.current()).toBe(current);
-        return undefined;
-      });
-      expect(seen.queries).toBe(before);
-    });
-
-    it('is in memory before the process takes work, so the first read asks the pool for nothing', async () => {
-      const { seen, handle } = counting();
-      const catalogue = await catalogueProviders({ database: Symbol('Database') })[0]!.useFactory(handle);
-      const person = await seedPerson(db());
-      const before = seen.queries;
-      await withScope()(person.authority, async () => {
-        expect((await catalogue.current()).concept('earth')).toBeDefined();
         return undefined;
       });
       expect(seen.queries).toBe(before);
