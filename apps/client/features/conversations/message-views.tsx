@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
 import { clockTime, type OutgoingMessage, type QuoteView } from '@knowscroll/client-core';
 import { borderWidth, content, layout, radius, spacing, universe } from '@knowscroll/design-tokens';
@@ -20,6 +20,8 @@ import {
   useDisplay,
   useTalkTheme,
 } from '@knowscroll/ui';
+import { EndlessMotion } from '../../platform/endless-motion';
+import type { LoopMotion } from '../../platform/loop-motion';
 import { bigEmoji } from '../../providers/emoji';
 import { useChatSides } from './use-chat-sides';
 import { WorkPaper } from './work-card';
@@ -99,36 +101,21 @@ export function AwayDivider() {
   );
 }
 
+const RIPPLE: LoopMotion = {
+  duration: 1600,
+  pace: 'slows',
+  frames: [
+    { at: 0, opacity: 0.6, scale: 1 },
+    { at: 1, opacity: 0, scale: 2.6 },
+  ],
+};
+
 /** The dot of the line: a still core with one ring that spreads and fades; under reduced motion the ring holds still. */
 function RippleDot({ colour }: { readonly colour: string }) {
   const { reducedMotion } = useDisplay();
-  const [spread] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (reducedMotion) {
-      spread.setValue(0);
-      return undefined;
-    }
-    const loop = Animated.loop(
-      Animated.timing(spread, {
-        toValue: 1,
-        duration: 1600,
-        easing: (progress) => 1 - (1 - progress) ** 2,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reducedMotion, spread]);
-  const scale = spread.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] });
-  const opacity = spread.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] });
   return (
     <View style={styles.dotBox} aria-hidden testID="new-since-dot">
-      <Animated.View
-        style={[
-          styles.dotRing,
-          { borderColor: colour, opacity: reducedMotion ? 0.5 : opacity, transform: [{ scale }] },
-        ]}
-      />
+      <EndlessMotion motion={RIPPLE} still={reducedMotion} style={[styles.dotRing, { borderColor: colour }]} />
       <View style={[styles.dotCore, { backgroundColor: colour }]} />
     </View>
   );
@@ -362,7 +349,7 @@ const styles = StyleSheet.create({
   awayRule: { flex: 1, height: borderWidth.hairline },
   dotBox: { width: 12, height: 12, alignItems: 'center', justifyContent: 'center' },
   dotCore: { width: 8, height: 8, borderRadius: 4 },
-  dotRing: { position: 'absolute', width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
+  dotRing: { position: 'absolute', width: 8, height: 8, borderRadius: 4, borderWidth: 1, opacity: 0.5 },
   mine: { alignSelf: 'flex-end' },
   theirs: { alignSelf: 'flex-start' },
   time: { marginTop: 5, marginBottom: 2, marginHorizontal: 3, alignSelf: 'flex-start', minHeight: 12 },
