@@ -1,8 +1,8 @@
 /**
  * The sky (v3 R-5, D-174 to D-176) over real PostgreSQL: what earns a room a star and what does not, the daily cap, a
  * constellation of seven stars and the vote that names it, a debate that closes by vote, who can read the sky, and what
- * leaving, a Clear and a deletion take back. CI fixture accounts; a fixture row stands for an old tap on the removed Spot
- * the flaw (labelled, never provider output); no model is called here.
+ * leaving, a Clear and a deletion take back. CI fixture accounts; a resident's message is a fixture row (never provider
+ * output); no model is called here.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -25,7 +25,6 @@ import {
   say,
   seedRoom,
   setPresence,
-  startTopic,
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
@@ -146,14 +145,12 @@ describe('the sky (real PostgreSQL)', () => {
       const own = unwrap(await say(world, asha, roomId, question, 'My own answer'));
       expect((await markUseful(world, asha, roomId, question, own.messageId)).kind).toBe('refused');
       // A resident's message in the question: inserted as the router would have (fixture row), marked by a person.
-      const aiTurn = randomUUID();
       const aiMessage = randomUUID();
       await sql`
         insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, resident_id, ai_kind,
           body_text, recorded_at)
         values (${aiMessage}::uuid, ${question}::uuid, 99, 99, 'ai', 'r1', 'explanation', 'An explanation',
           ${world.clock.now})`.execute(world.db);
-      void aiTurn;
       expect((await markUseful(world, ravi, roomId, question, aiMessage)).kind).toBe('ok');
       // General chat is conversation, not an answer to anything.
       const general = (await memberView(world, asha, roomId)).general.discussionId;
@@ -742,6 +739,5 @@ describe('the sky (real PostgreSQL)', () => {
     await skyOf(world, asha, roomId);
     unwrap(await setPresence(world, asha, roomId));
     expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(before);
-    void startTopic;
   });
 });

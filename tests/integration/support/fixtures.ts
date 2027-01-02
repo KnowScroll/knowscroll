@@ -4,9 +4,8 @@ import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { PersonalAuthority } from '@knowscroll/backend/modules/identity';
 
 /**
- * CI fixtures: rows a test needs that later stories create through real flows (accounts and
- * universes through S1.3 sign-in, assets through Phase 2 admission). Every ID is random, so a
- * fixture can never collide with or be mistaken for product data.
+ * CI fixtures: a person (account and universe) and an asset written straight to their rows, without sign-in or admission.
+ * Every ID is random, so a fixture can never collide with or be mistaken for product data.
  */
 export interface FixturePerson {
   readonly accountId: string;

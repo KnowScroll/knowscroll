@@ -66,8 +66,8 @@ describe('private rooms (real PostgreSQL)', () => {
     }
     return friends;
   };
-  const read = async (who: Friend, roomId: string, on: RoomWorld = world): Promise<RoomView> =>
-    unwrap(await on.rooms.read(who.authority, { version, readId: randomUUID(), roomId }));
+  const read = async (who: Friend, roomId: string): Promise<RoomView> =>
+    unwrap(await world.rooms.read(who.authority, { version, readId: randomUUID(), roomId }));
   const rowOf = (roomId: string) =>
     world.db.selectFrom('rooms.rooms').selectAll().where('room_id', '=', roomId).executeTakeFirstOrThrow();
   const leave = (who: Friend, roomId: string) =>
