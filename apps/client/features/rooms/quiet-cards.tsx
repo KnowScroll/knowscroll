@@ -48,18 +48,17 @@ export function QuestionReplyCard({
   );
 }
 
-const card = {
-  gap: spacing[2],
-  padding: spacing[3],
-  marginHorizontal: layout.gutter,
-  marginVertical: spacing[2],
-  borderWidth: borderWidth.regular,
-  borderColor: content.ink,
-  borderRadius: radius.card,
-  backgroundColor: content.paper,
-} as const;
-
 const styles = StyleSheet.create({
-  reply: { ...card, backgroundColor: content.paper, boxShadow: elevation.raised },
+  reply: {
+    gap: spacing[2],
+    padding: spacing[3],
+    marginHorizontal: layout.gutter,
+    marginVertical: spacing[2],
+    borderWidth: borderWidth.regular,
+    borderColor: content.ink,
+    borderRadius: radius.card,
+    backgroundColor: content.paper,
+    boxShadow: elevation.raised,
+  },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
 });
