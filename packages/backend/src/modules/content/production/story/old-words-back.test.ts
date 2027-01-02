@@ -133,3 +133,47 @@ describe('a page that gets its old words back in the last hand', () => {
     expect(doubts).toEqual(['p7', 'p8', 'p9']);
   });
 });
+
+describe('a sentence of old words that a late check refuses', () => {
+  const finished = async (over: Readonly<Record<number, string>>) => {
+    const given = withPages(over);
+    const { ask } = scripted({ pages: {} }, allGood);
+    const { told: now, verdicts } = await finishStory(ask, research, given, STAGED, MANY);
+    return { given: textsOf(given), texts: textsOf(now), third: verdicts['p3'] };
+  };
+  const doubted = { verdict: 'false', why: expect.stringContaining('were afraid') as string };
+
+  it('stays with its doubt when only it says who is meant further on', async () => {
+    const { given, texts, third } = await finished({
+      2: `${filler(2)} Henry Winstanley and his men were afraid.`,
+      5: `${filler(5)} Then Winstanley's men lit the lamp.`,
+    });
+    expect(texts).toEqual(given);
+    expect(third).toMatchObject(doubted);
+  });
+
+  it('stays too when the one that leans on it says so', async () => {
+    const { given, texts, third } = await finished({
+      2: `${filler(2)} All were afraid. Henry Winstanley stood among them.`,
+      5: `${filler(5)} Then Winstanley lit the lamp.`,
+    });
+    expect(texts).toEqual(given);
+    expect(third).toMatchObject(doubted);
+  });
+
+  it('goes when the story says elsewhere who that is, or never names them again', async () => {
+    const afraid = `${filler(2)} Henry Winstanley and his men were afraid.`;
+    const elsewhere = await finished({ 2: afraid, 5: `${filler(5)} Then Henry Winstanley lit the lamp.` });
+    expect(elsewhere).toMatchObject({ third: GOOD() });
+    expect(elsewhere.texts[2]).toBe(filler(2));
+    expect((await finished({ 2: afraid })).texts[2]).toBe(filler(2));
+  });
+
+  it('goes when it only begins with a capital before a month', async () => {
+    const { texts } = await finished({
+      2: `${filler(2)} In March they were afraid.`,
+      5: `${filler(5)} In the end all slept in the house.`,
+    });
+    expect(texts[2]).toBe(filler(2));
+  });
+});

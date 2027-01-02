@@ -10,7 +10,7 @@ import { paragraphOfFault } from './word-faults.js';
 const POINTS_BACK = /\b(?:he|she|they|it|him|her|them|his|its|their|this|that|these|those|there|so)\b/iu;
 
 /** What is left of a paragraph: also without the sentences that lean on one that is gone. */
-function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
+export function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
   let cut = false;
   const kept = splitSentences(text).filter((sentence) => {
     const goes = wrong.has(sentence) || (cut && POINTS_BACK.test(sentence));

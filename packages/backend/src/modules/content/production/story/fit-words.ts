@@ -5,7 +5,7 @@ import { chosenFor, type StoryResearch } from './make-story.js';
 import { paragraphIds } from './pages.js';
 import { isWeak, isWrong, weakBeyond, type Verdict } from './picture-check.js';
 import { cutAndReadAgain, mendUntilProven } from './prove-story.js';
-import { doubtsAbout, doubtsOf, isInFrame, withOldWords } from './safe-words.js';
+import { doubtsAbout, doubtsOf, notToCut, withOldWords } from './safe-words.js';
 import type { StoryPlan } from './story-plan.js';
 import { STORY_LIMITS } from './story-writer.js';
 import { wordFaults } from './word-faults.js';
@@ -95,18 +95,18 @@ export async function fitted(
   const { left } = safe;
   // Old words beside new ones: what code can check is checked once more.
   const { truth } = wordFaults(safe.story, { ...chosen, passages: research.passages });
-  const judged = { story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth };
+  const stay = notToCut(safe.story, safe.unproven);
+  const judged = { story: safe.story, unproven: safe.unproven.filter((each) => !stay.has(each)), truth };
   const cut = await cutAndReadAgain(ask, judged, chosen, research.passages, PROVEN[round]);
   const ids = paragraphIds(safe.story);
   const { result: shorter, refused } = cut;
-  const whole = shorter.ok ? retold(book, safe.story, left) : null;
+  const again = shorter.ok ? retold(book, safe.story, left) : null;
+  const whole = again && { ...again, doubts: bothDoubts(again.doubts, doubtsOf([...stay], ids)) };
   const kept = shorter.ok ? shorter.value.kept.map((at) => ids[at] ?? '') : [];
   const now = shorter.ok && whole !== null ? retold(whole, shorter.value.story, kept) : null;
   // The checks read the old words too, wherever they had not changed. What they found there does not go away when the new ones are dropped.
   const found = [doubtsAbout(story, offered, proven.refused), doubtsAbout(story, left, refused)];
   const before = { ...book, doubts: found.reduce(bothDoubts, book.doubts) };
   if (now === null) return unchanged(before);
-  const inFrame = doubtsOf(safe.unproven.filter(isInFrame), paragraphIds(now.story));
-  const after = { ...now, doubts: bothDoubts(now.doubts, inFrame) };
-  return { before, after, from: kept.map((id) => left[ids.indexOf(id)] ?? '') };
+  return { before, after: now, from: kept.map((id) => left[ids.indexOf(id)] ?? '') };
 }
