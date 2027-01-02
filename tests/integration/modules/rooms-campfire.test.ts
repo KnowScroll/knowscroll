@@ -117,8 +117,10 @@ describe('the room as a place (real PostgreSQL)', () => {
       const [asha] = await joined(world, roomId, 1);
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBeUndefined();
       const general = (await memberView(world, asha!, roomId)).general.discussionId;
-      const topic = await startTopic(world, asha!, roomId, 'A topic');
       unwrap(await say(world, asha!, roomId, general, 'in General'));
+      // A room with no topic yet has its General chat's time.
+      expect((await memberView(world, asha!, roomId)).lastMessageAt).toBe('2026-10-24T08:00:00.000Z');
+      const topic = await startTopic(world, asha!, roomId, 'A topic');
       at('2026-10-24T09:00:00Z');
       unwrap(await say(world, asha!, roomId, topic, 'in the topic, later'));
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBe('2026-10-24T09:00:00.000Z');
@@ -132,15 +134,6 @@ describe('the room as a place (real PostgreSQL)', () => {
       expect(await hideMessage(world, roomId, newest.message_id)).toBe('hidden');
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBe('2026-10-24T08:00:00.000Z');
       at(start);
-    });
-
-    it('takes a person’s messages like any discussion', async () => {
-      const { roomId } = await seedRoom(world);
-      const [asha] = await joined(world, roomId, 1);
-      const view = await memberView(world, asha!, roomId);
-      unwrap(await say(world, asha!, roomId, view.general.discussionId, 'Hello General'));
-      const after = await memberView(world, asha!, roomId);
-      expect(after.lastMessageAt).toBe(world.clock.now.toISOString());
     });
   });
 

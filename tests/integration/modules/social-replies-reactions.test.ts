@@ -7,10 +7,9 @@ import {
   type DirectConversationRef,
   type MessageReactionKind,
 } from '@knowscroll/contracts';
-import { eraseCurrentAccount, personalStores } from '@knowscroll/backend/erasure-registry';
-import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
+import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
-import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { deleteAccount } from '../support/delete-account.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   befriend,
@@ -501,7 +500,7 @@ describe('replies and reactions (real PostgreSQL)', () => {
         found.messages[0]?.status === 'available' && found.messages[0].reactions?.map((reaction) => reaction.kind);
       expect(kinds(await threadView(a, aRef))).toEqual(['mind_blown', ':party-parrot:']);
       expect(kinds(await threadView(a, aRef, false))).toEqual(['mind_blown']);
-      // A person who never joined, and one who is outside, cannot react.
+      // A person outside this thread cannot react, not even with a member's reference to it.
       expect(await threadReact(other.c, cRef, original.messageId, 'spark', true)).toEqual({
         kind: 'refused',
         code: 'unavailable',
@@ -592,19 +591,7 @@ describe('replies and reactions (real PostgreSQL)', () => {
       unwrap(await react(a, aRef, theirs.messageId, 'spark', true));
       const cursor = (await snapshot(a, aRef)).catchUpCursor;
 
-      const boss = createBoss(database.settings, 'producer', { onError: () => undefined, onWarning: () => undefined });
-      await boss.start();
-      try {
-        const deleting = deleteAccountFor(database.db, boss, {
-          eraseAccountData: eraseCurrentAccount,
-          lockTimeoutMs: 5_000,
-        });
-        const receiptId = randomUUID();
-        expect((await deleting.request(b.authority, { receiptId })).kind).toBe('accepted');
-        expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      } finally {
-        await boss.stop({ graceful: false });
-      }
+      await deleteAccount(database, b);
 
       // No reaction survives: the leaver's own, and the one on the message they wrote.
       expect(await reactionRows(aRef.conversationId)).toEqual([]);

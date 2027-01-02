@@ -109,7 +109,6 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
     world.clock.now = new Date(world.clock.now.getTime() + 10_000);
     unwrap(await setPresence(world, maker, roomId, 'here'));
     unwrap(await world.rooms.createRoomLink(maker.authority, { version, commandId: randomUUID(), roomId }));
-    // A second link ended long ago and one revoked: both are rows of the room.
     unwrap(await world.rooms.createRoomLink(one.authority, { version, commandId: randomUUID(), roomId }));
 
     const now = world.clock.now;

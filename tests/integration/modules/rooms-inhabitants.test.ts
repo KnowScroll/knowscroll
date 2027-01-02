@@ -425,7 +425,6 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
         .execute();
     });
     expect(await requestState(closedRun.job.requestId)).toMatchObject({ state: 'failed', dispatched: true });
-    await world.db.updateTable('rooms.rooms').set({ status: 'open' }).where('room_id', '=', closed.roomId).execute();
     const asked = await world.db
       .selectFrom('rooms.ai_turns')
       .select(['state', 'dispatched'])
