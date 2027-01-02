@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { useState, type ReactNode } from 'react';
 import { AppState, Text, TextInput, type AppStateStatus } from 'react-native';
 import { createAccountScopeManager, memoryStore, type AccountScope, type KeyValueStore } from '@knowscroll/client-core';
+import { createSecureKeyValueStore } from '../platform/secure-key-value-store';
 import { AccountAccessProvider, useAccountAccess } from './account-access';
 import { AccountScopeProvider } from './account-scope';
 
@@ -82,6 +83,16 @@ async function mount(
   );
   return Object.assign(manager, { session });
 }
+/** A phone as it is between two runs of the app: its encrypted items, read and written over and over by one store. */
+function phone(items = new Map<string, string>()) {
+  const store = createSecureKeyValueStore({
+    getItem: (name) => items.get(name) ?? null,
+    setItem: (name, value) => Promise.resolve(void items.set(name, value)),
+    deleteItem: (name) => Promise.resolve(void items.delete(name)),
+  });
+  return { store, items };
+}
+
 const told = () => screen.getByTestId('told').props['children'] as string;
 
 describe('what the person may use', () => {
@@ -134,6 +145,86 @@ describe('what the person may use', () => {
     await waitFor(() => expect(told()).toBe('failed'));
   });
 
+  it('uses no answer of the account before, when the app was closed in the middle of a change of account', async () => {
+    const { store, items } = phone();
+    let token = 'kss_a';
+    let atTheChange: Map<string, string> | undefined;
+    const manager = createAccountScopeManager({
+      baseUrl: 'https://api.access.test',
+      platform: 'native',
+      store,
+      tokens: {
+        read: () => Promise.resolve(token),
+        // The moment the new token is on the phone: nothing after it happens when the app is closed here.
+        write: (next) => {
+          token = next;
+          atTheChange = new Map(items);
+          return Promise.resolve();
+        },
+        clear: () => Promise.resolve(),
+      },
+      fetch: (request: Request) => {
+        const { pathname } = new URL(request.url);
+        const session = { expiresAt: '2027-11-18T00:00:00.000Z' };
+        if (pathname === '/v1/account/access') return Promise.resolve(answer({ talk: 'on' }));
+        if (pathname === '/auth/session')
+          return Promise.resolve(json(200, { account: account('a'), client: 'native', ...session }));
+        if (pathname === '/auth/redeem')
+          return Promise.resolve(
+            json(200, {
+              account: account('b'),
+              accountCreated: false,
+              replayed: false,
+              session: { kind: 'bearer', token: `kss_${'b'.repeat(43)}`, ...session },
+            }),
+          );
+        return Promise.resolve(json(404, {}));
+      },
+    });
+    await render(
+      <AccountScopeProvider manager={manager}>
+        <AccountAccessProvider store={store}>
+          <Told />
+        </AccountAccessProvider>
+      </AccountScopeProvider>,
+    );
+    await waitFor(() => expect(told()).toContain('"talk":"on"'));
+    await act(async () => void (await store.flush()));
+    await act(
+      async () =>
+        void (await manager.redeem({
+          token: `ksl_${'b'.repeat(43)}`,
+          commandId: '0199c000-0000-7000-8000-000000000001',
+        })),
+    );
+    expect(atTheChange).toBeDefined();
+    await screen.unmount();
+
+    await mount(phone(atTheChange).store, () => Promise.resolve(json(503, {})), 'unreached');
+    await waitFor(() => expect(told()).toBe('failed'));
+  });
+
+  it('takes an answer although the device has no room to keep it, and then keeps no older one', async () => {
+    const full = { is: false };
+    const room = memoryStore();
+    const store: KeyValueStore = {
+      ...room,
+      setItem: (key, value) => {
+        if (full.is) throw new DOMException('full', 'QuotaExceededError');
+        room.setItem(key, value);
+      },
+    };
+    const asks = jest.fn(() => Promise.resolve(answer({ talk: 'on' })));
+    const manager = await mount(store, asks);
+    await waitFor(() => expect(told()).toContain('"talk":"on"'));
+    full.is = true;
+    asks.mockImplementation(() => Promise.resolve(answer({ talk: 'hidden' })));
+    const { scope } = manager.getState() as { scope: AccountScope };
+    await act(() => scope.queryClient.invalidateQueries());
+    await waitFor(() => expect(told()).toContain('"talk":"hidden"'));
+    expect(room.keys().filter((key) => key.endsWith('access'))).toEqual([]);
+  });
+
   it('starts from the last answer on the device when not even the session can be read', async () => {
     const store = memoryStore();
     await mount(store, () => Promise.resolve(answer({ talk: 'hidden', universe: 'hidden' })));
@@ -156,7 +247,13 @@ describe('what the person may use', () => {
   // The server was away at the first start: nobody presses anything, and a page without "Try again" must recover too.
   it.each<[string, (front: (state: AppStateStatus) => void) => void | Promise<void>]>([
     ['on a reconnect', () => act(() => (onlineManager.setOnline(false), onlineManager.setOnline(true)))],
-    ['when the app comes to the front', (front) => act(() => front('active'))],
+    [
+      'when the app comes to the front',
+      async (front) => {
+        await act(() => front('background'));
+        await act(() => front('active'));
+      },
+    ],
     ['after a while', () => act(() => void jest.advanceTimersByTime(30_000))],
   ])('asks for the session again by itself %s', async (_, comesBack) => {
     jest.useFakeTimers();
@@ -172,7 +269,7 @@ describe('what the person may use', () => {
     await waitFor(() => expect(told()).toContain('hidden'));
   });
 
-  it('forgets the last answer on the device at sign-out, and for an account that has none yet', async () => {
+  it('forgets the last answer on the device at sign-out, and uses none for an account that has none yet', async () => {
     const store = memoryStore();
     const first = await mount(store, () => Promise.resolve(answer({ talk: 'hidden' })));
     await waitFor(() => expect(store.keys().filter((key) => key.includes('access'))).toHaveLength(2));
@@ -180,9 +277,14 @@ describe('what the person may use', () => {
     await act(async () => void (await first.signOut()));
     expect(store.keys().filter((key) => key.includes('access'))).toEqual([]);
     await screen.unmount();
-    await mount(left, () => Promise.resolve(json(503, {})), 'b');
-    await waitFor(() => expect(told()).toBe('failed'));
-    expect(left.getItem('ks.scope.last.access')).toBeNull();
+    for (const who of ['b', 'unreached'] as const) {
+      await mount(left, () => Promise.resolve(json(503, {})), who);
+      await waitFor(() => expect(told()).toBe('failed'));
+      // Closed without signing out: what the device holds stays as it is.
+      const closed = copyOf(left);
+      await screen.unmount();
+      for (const key of closed.keys()) left.setItem(key, closed.getItem(key) ?? '');
+    }
   });
 
   it('does not show a feature that the app did not know at the last answer, and keeps one whose switch is gone', async () => {
@@ -226,6 +328,37 @@ describe('what the person may use', () => {
     expect(screen.getByLabelText('draft')).toHaveDisplayValue('half a sentence');
   });
 
+  it.each<['a' | 'unreached', () => Promise<Response>]>([
+    ['a', () => Promise.resolve(json(503, {}))],
+    ['unreached', () => Promise.resolve(answer({}))],
+  ])('asks nothing behind another app, and once when it is in front again (%s)', async (who, asks) => {
+    jest.useFakeTimers();
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+      listeners.add(listener);
+      return { remove: () => void listeners.delete(listener) };
+    });
+    const is = (state: AppStateStatus) => act(() => [...listeners].forEach((listener) => listener(state)));
+    const asked = jest.fn(asks);
+    const manager = await mount(memoryStore(), asked, who);
+    await waitFor(() => expect(told()).toBe('failed'));
+    const sessions = jest.spyOn(manager, 'refresh');
+    const count = () => asked.mock.calls.length + sessions.mock.calls.length;
+
+    const before = count();
+    await act(() => jest.advanceTimersByTimeAsync(30_000));
+    expect(count()).toBe(before + 1);
+    await is('background');
+    await act(() => jest.advanceTimersByTimeAsync(300_000));
+    await act(() => (onlineManager.setOnline(false), onlineManager.setOnline(true)));
+    expect(count()).toBe(before + 1);
+    await is('active');
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    expect(count()).toBe(before + 2);
+    await act(() => jest.advanceTimersByTimeAsync(30_000));
+    expect(count()).toBe(before + 3);
+  });
+
   it('is asked again when the app comes to the front', async () => {
     const listeners: ((state: AppStateStatus) => void)[] = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
@@ -236,7 +369,8 @@ describe('what the person may use', () => {
     await mount(memoryStore(), asks);
     await waitFor(() => expect(told()).toContain('coming'));
     asks.mockImplementation(() => Promise.resolve(answer({})));
-    await act(() => listeners.forEach((listener) => listener('active')));
+    for (const state of ['background', 'active'] as const)
+      await act(() => listeners.forEach((listener) => listener(state)));
     await waitFor(() => expect(told()).not.toContain('coming'));
   });
 });

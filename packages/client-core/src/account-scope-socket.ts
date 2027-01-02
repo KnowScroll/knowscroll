@@ -1,3 +1,4 @@
+import { hashKey } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import {
   FRIEND_TYPING_HINT_MS,
@@ -33,12 +34,16 @@ const ROOM_HINT_QUIET_MS = 300;
 /** The query-key prefix under which Talk's queries live; an inbox hint refreshes only these. */
 export const TALK_QUERY_KEY = 'talk';
 
+/** The key of what the account may use. It is no part of the universe, so a change of the universe does not make it old. */
+export const ACCESS_QUERY_KEY = ['account', 'access'] as const;
+
 /**
  * The account scope's hint socket (blueprint §4, §18): Socket.IO on the API origin, subscribed to
  * the scope's own universe and its inbox (both named by the person's own universe ID). Hints carry
  * no data: a `scope_changed` above what the scope has seen for that scope kind, or a `scope_resync`,
  * marks queries stale so they refetch through authorised HTTP reads. A universe hint refreshes
- * every query of the scope; an inbox hint only Talk's (`TALK_QUERY_KEY`). "io server disconnect"
+ * every query of the scope but what the account may use (`ACCESS_QUERY_KEY`), which a resync and a new connection do; an inbox
+ * hint only Talk's (`TALK_QUERY_KEY`). "io server disconnect"
  * means the server dropped the account's sockets: the manager rechecks the session; a handshake
  * refused as `SCOPE_MISMATCH` (another account or epoch is now this device's) makes it reread the
  * session. Closing it (the scope's first step when it ends) removes every handler first, so no hint
@@ -118,10 +123,12 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
         });
       }
   };
-  const refresh = (kind: Exclude<ScopeRef['kind'], 'room'> | 'all') => {
+  const accessHash = hashKey(scope.queryKey(...ACCESS_QUERY_KEY));
+  const refresh = (what: 'everything' | 'universe' | 'inbox') => {
     if (!scope.active) return;
     void scope.queryClient.invalidateQueries({
-      queryKey: kind === 'inbox' ? scope.queryKey(TALK_QUERY_KEY) : scope.queryKey(),
+      queryKey: what === 'inbox' ? scope.queryKey(TALK_QUERY_KEY) : scope.queryKey(),
+      ...(what === 'universe' ? { predicate: ({ queryHash }) => queryHash !== accessHash } : {}),
     });
   };
   let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -147,7 +154,7 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
         (ack: { ok: boolean; revision?: number }) => {
           if (ack.ok && typeof ack.revision === 'number') highest[kind] = Math.max(highest[kind], ack.revision);
           // Anything committed while this socket was away is only visible by reading again.
-          refresh(kind);
+          refresh(kind === 'universe' ? 'everything' : kind);
         },
       );
   });
@@ -165,7 +172,7 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
     refresh(named.kind);
   });
   socket.on(socketEvents.scopeResync, () => {
-    refresh('all');
+    refresh('everything');
     for (const roomId of desiredRooms) refreshRoom(roomId);
   });
   socket.on(socketEvents.friendTyping, (raw: unknown) => {

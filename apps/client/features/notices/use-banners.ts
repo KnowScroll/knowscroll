@@ -9,11 +9,11 @@ import {
   type MessageBanner,
 } from '@knowscroll/client-core';
 import type { Notice, NoticeKind } from '@knowscroll/contracts';
+import { useAppInFront } from '../../platform/use-app-in-front';
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { useShows } from '../access/shown';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 import { useThreadInbox } from '../threads/use-thread-inbox';
-import { useAppInFront } from './use-banner-clock';
 import { useNotices } from './use-notices';
 
 /** What a list has, once it has been read. A read that failed says nothing, and an empty list is not what it means. */

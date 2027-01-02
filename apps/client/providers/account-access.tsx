@@ -1,6 +1,14 @@
 import { onlineManager, useQuery } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react';
 import {
   AccountAccessSchema,
   byFeature,
@@ -8,8 +16,9 @@ import {
   type FeatureSight,
   type FeatureSights,
 } from '@knowscroll/contracts';
-import type { AccountScope, KeyValueStore } from '@knowscroll/client-core';
+import { ACCESS_QUERY_KEY, type AccountScope, type KeyValueStore } from '@knowscroll/client-core';
 import { scopeStorage } from '../platform/scope-storage';
+import { useAppInFront } from '../platform/use-app-in-front';
 import { useAccountScope } from './account-scope';
 
 /**
@@ -30,8 +39,8 @@ const AccessContext = createContext<AccountAccess>(EVERYTHING);
 /** Under the account scope's storage, so it goes when the app clears what it holds of that account. */
 const LAST_ANSWER = 'access';
 /**
- * The same answer for a start at which even the session can't be read, so nobody knows yet whose app it is. Signing out clears it with
- * every other key under `ks.scope.`.
+ * The same answer with the account it is of, for a start at which even the session can't be read: it is used only if the device still
+ * holds that account's session. Signing out clears it with every other key under `ks.scope.`.
  */
 const LAST_ON_DEVICE = 'ks.scope.last.access';
 const ASK_AGAIN_MS = 30_000;
@@ -46,14 +55,59 @@ function answerOf({ admin, features }: AccessAnswer, unnamed: FeatureSight): Ans
   return { status: 'known', admin, features: byFeature((feature) => features[feature] ?? unnamed) };
 }
 
-function kept(stored: string | null | undefined): Answer | undefined {
-  if (stored === null || stored === undefined) return undefined;
+function parsed(stored: string | null | undefined): unknown {
   try {
-    const parsed = AccountAccessSchema.safeParse(JSON.parse(stored));
-    return parsed.success ? answerOf(parsed.data, 'hidden') : undefined;
+    return JSON.parse(stored ?? 'null');
   } catch {
     return undefined;
   }
+}
+
+function kept(stored: unknown): Answer | undefined {
+  const answer = AccountAccessSchema.safeParse(stored);
+  return answer.success ? answerOf(answer.data, 'hidden') : undefined;
+}
+
+function keptOnDevice(store: KeyValueStore, accountId: string | undefined): Answer | undefined {
+  const copy = parsed(store.getItem(LAST_ON_DEVICE));
+  if (accountId === undefined || typeof copy !== 'object' || copy === null) return undefined;
+  const { accountId: owner, answer } = copy as { accountId?: unknown; answer?: unknown };
+  return owner === accountId ? kept(answer) : undefined;
+}
+
+/** Storage may be full or blocked. The answer counts all the same, and no older one may stay in its place. */
+function keep(store: { set: (value: string) => void; remove: () => void }, value: string): void {
+  try {
+    store.set(value);
+  } catch {
+    store.remove();
+  }
+}
+
+/**
+ * Asks when the app comes to the front and at a reconnect and, while there is no answer, every 30 s. Behind another app or in a hidden
+ * tab it asks nothing.
+ */
+function useAsking(onAsk: () => void, unanswered: boolean): void {
+  const ask = useEffectEvent(onAsk);
+  const front = useAppInFront();
+  const wasBehind = useRef(false);
+  useEffect(() => {
+    if (!front) {
+      wasBehind.current = true;
+      return;
+    }
+    if (wasBehind.current) ask();
+    wasBehind.current = false;
+    return onlineManager.subscribe((online) => {
+      if (online) ask();
+    });
+  }, [front]);
+  useEffect(() => {
+    if (!front || !unanswered) return;
+    const clock = setInterval(ask, ASK_AGAIN_MS);
+    return () => clearInterval(clock);
+  }, [front, unanswered]);
 }
 
 function SignedInAccess({
@@ -65,78 +119,65 @@ function SignedInAccess({
   readonly store: KeyValueStore;
   readonly children: ReactNode;
 }) {
-  const { data, failureCount, refetch } = useQuery({
-    queryKey: scope.queryKey('account', 'access'),
-    queryFn: async ({ signal }) => {
-      const answer = await scope.api.account.access(undefined, { signal });
-      const { admin, features } = answerOf(answer, 'on');
-      const all: AccessAnswer = { version: answer.version, admin, features };
-      scope.storage.set(LAST_ANSWER, JSON.stringify(all));
-      return all;
+  const { data, isError, failureCount, refetch } = useQuery({
+    queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
+    queryFn: async ({ signal }): Promise<AccessAnswer> => {
+      const { version, ...answer } = await scope.api.account.access(undefined, { signal });
+      const { admin, features } = answerOf({ version, ...answer }, 'on');
+      return { version, admin, features };
     },
-    refetchOnWindowFocus: 'always',
-    refetchOnReconnect: 'always',
-    refetchInterval: ({ state }) => (state.status === 'error' ? ASK_AGAIN_MS : false),
+    // `useAsking` does both, on a phone as on the web.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
-  useEffect(() => {
-    // On the web this is the page being shown again, which the query itself already hears.
-    const front = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refetch();
-    });
-    return () => front.remove();
-  }, [refetch]);
+  useAsking(() => void refetch({ cancelRefetch: false }), isError);
   const access = useMemo((): AccountAccess => {
     // A read that fails later leaves the last answer as it is: only an answer changes what the person sees.
-    const known = data === undefined ? kept(scope.storage.get(LAST_ANSWER)) : answerOf(data, 'on');
+    const known = data === undefined ? kept(parsed(scope.storage.get(LAST_ANSWER))) : answerOf(data, 'on');
     if (known !== undefined) return known;
     return failureCount > 0 ? { status: 'failed', askAgain: () => void refetch() } : { status: 'unknown' };
   }, [data, scope, failureCount, refetch]);
   useEffect(() => {
-    // Without an answer for this account, what is there belongs to another one.
-    const own = scope.storage.get(LAST_ANSWER);
-    if (own === undefined) store.removeItem(LAST_ON_DEVICE);
-    else store.setItem(LAST_ON_DEVICE, own);
-  }, [access, scope, store]);
+    if (data === undefined) return;
+    keep(
+      { set: (value) => scope.storage.set(LAST_ANSWER, value), remove: () => scope.storage.remove(LAST_ANSWER) },
+      JSON.stringify(data),
+    );
+    keep(
+      { set: (value) => store.setItem(LAST_ON_DEVICE, value), remove: () => store.removeItem(LAST_ON_DEVICE) },
+      JSON.stringify({ accountId: scope.account.accountId, answer: data }),
+    );
+  }, [data, scope, store]);
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
 }
 
 /**
- * The session can't be read: what the last answer on this device said, or that nothing is known. Nothing else asks for the session
- * again, so this does, until it is read and this goes.
+ * The session can't be read: what the last answer for the account of this device's session said, or that nothing is known. Nothing else
+ * asks for the session again, so this does, until it is read and this goes.
  */
 function UnreachedAccess({
   store,
+  accountId,
   onAskAgain,
   children,
 }: {
   readonly store: KeyValueStore;
+  readonly accountId: string | undefined;
   readonly onAskAgain: () => void;
   readonly children: ReactNode;
 }) {
   const access = useMemo(
-    (): AccountAccess => kept(store.getItem(LAST_ON_DEVICE)) ?? { status: 'failed', askAgain: onAskAgain },
-    [store, onAskAgain],
+    (): AccountAccess => keptOnDevice(store, accountId) ?? { status: 'failed', askAgain: onAskAgain },
+    [store, accountId, onAskAgain],
   );
-  useEffect(() => {
-    const clock = setInterval(onAskAgain, ASK_AGAIN_MS);
-    const front = AppState.addEventListener('change', (state) => {
-      if (state === 'active') onAskAgain();
-    });
-    const stopListening = onlineManager.subscribe((online) => {
-      if (online) onAskAgain();
-    });
-    return () => {
-      clearInterval(clock);
-      front.remove();
-      stopListening();
-    };
-  }, [onAskAgain]);
+  useAsking(onAskAgain, true);
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
 }
 
 /**
  * Reads `GET /v1/account/access` once for the whole app and keeps the answer fresh: at the socket's `scope_resync` (it marks every
- * read of the scope stale), when the app comes to the front, and every 30 s while the server can't be asked.
+ * read of the scope stale), when the app comes to the front, at a reconnect, and every 30 s while
+ * the server can't be asked and the app is in front.
  */
 export function AccountAccessProvider({
   children,
@@ -157,7 +198,7 @@ export function AccountAccessProvider({
       );
     case 'unavailable':
       return (
-        <UnreachedAccess store={store} onAskAgain={askAgain}>
+        <UnreachedAccess store={store} accountId={manager.lastAccountId()} onAskAgain={askAgain}>
           {children}
         </UnreachedAccess>
       );

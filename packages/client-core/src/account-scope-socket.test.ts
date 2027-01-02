@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FRIEND_TYPING_HINT_MS, PRESENCE_HEARTBEAT_MS, ROOM_TYPING_HINT_MS, socketEvents } from '@knowscroll/contracts';
-import { connectScopeSocket } from './account-scope-socket';
+import { ACCESS_QUERY_KEY, connectScopeSocket } from './account-scope-socket';
 import { noticesKey } from './notices';
 import { roomListKey } from './room';
 import { id, visitServer } from './test-support/visit-fixture';
@@ -199,6 +199,35 @@ describe('the scope socket’s inbox hint', () => {
     });
     expect(scope.queryClient.getQueryState(roomListKey(scope))?.isInvalidated).toBe(true);
     expect(scope.queryClient.getQueryState(noticesKey(scope))?.isInvalidated).toBe(true);
+    connection.close();
+  });
+});
+
+describe('the scope socket and what the account may use (#1132)', () => {
+  it('reads it again at a resync and at a new connection, and not for a change of the universe, as each Save is', () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    const [access, saved] = [scope.queryKey(...ACCESS_QUERY_KEY), scope.queryKey('saved')];
+    const fresh = () => [access, saved].forEach((key) => scope.queryClient.setQueryData(key, 'read'));
+    const old = () => [access, saved].map((key) => scope.queryClient.getQueryState(key)?.isInvalidated);
+
+    fresh();
+    fake.handlers.get(socketEvents.scopeChanged)?.({
+      scope: { kind: 'universe', id: scope.account.universeId },
+      revision: 5,
+      eventId: id(906),
+    });
+    expect(old()).toEqual([false, true]);
+
+    fresh();
+    fake.handlers.get(socketEvents.scopeResync)?.();
+    expect(old()).toEqual([true, true]);
+
+    fresh();
+    const subscribed = fake.sent.find(({ event }) => event === socketEvents.subscribeScope);
+    expect(subscribed?.args[0]).toMatchObject({ scope: { kind: 'universe' } });
+    (subscribed?.args[1] as (ack: object) => void)({ ok: true, revision: 5 });
+    expect(old()).toEqual([true, true]);
     connection.close();
   });
 });
