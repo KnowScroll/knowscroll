@@ -70,7 +70,6 @@ function world(
   options: { covered?: (topic: string) => boolean; pool?: readonly Person[] } = {},
 ): World {
   const byUniverse = new Map(people.map((p) => [universe(p), p]));
-  const byAccount = new Map(people.map((p) => [account(p), p]));
   const visits: string[] = [];
   const actors: PersonalAuthority['actor'][] = [];
   const poolReads = { count: 0 };
@@ -85,8 +84,6 @@ function world(
     planetKeys: p.planets,
     systemKeys: p.systems,
   }));
-  const accountsOf = (ids: readonly string[]) =>
-    ids.map((other) => byAccount.get(other)).filter((p) => p !== undefined);
   const ports: MatchPorts = {
     withScope: (authority, work) => {
       const who = byUniverse.get(authority.universeId)!;
@@ -166,7 +163,6 @@ function world(
     rules: () => RULES,
     now: () => NOW,
   };
-  void accountsOf;
   return { ports, visits, actors, poolReads, seen, considered };
 }
 
@@ -272,8 +268,10 @@ describe('the nightly match (v6 5.3)', () => {
     });
 
     it('does not group a person with no formed planet, whatever the pool said', async () => {
-      const inputs = [...four.slice(0, 3), person(4, [], { systems: ['space'] })];
-      expect((await makeMatch(world(inputs).ports)()).groups.filter((g) => g.topic.kind === 'planet')).toEqual([]);
+      const w = world([...four.slice(0, 3), person(4, [])], { pool: four });
+      const result = await makeMatch(w.ports)();
+      expect(result.groups).toEqual([]);
+      expect(result.dropped).toBe(1);
     });
   });
 

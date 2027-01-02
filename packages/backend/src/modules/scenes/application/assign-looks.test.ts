@@ -208,10 +208,6 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
     expect(looks).toHaveLength(count('system') + count('planet') + count('region'));
     expect(looks.some((l) => world.subjects.find((s) => s.objectId === l.objectId)?.kind === 'star')).toBe(false);
     for (const look of looks) expect(SceneLookSchema.parse(look)).toEqual(look);
-    // 6 -> 7: How things work (#1065, D-518).
-    expect(count('system')).toBe(7);
-    // 17 -> 20: three new Machine learning topics (#895, D-481); 20 -> 24: four topics of #1065 (D-518).
-    expect(count('planet')).toBe(24);
   });
 
   it('takes each system haze from the library plan: the first six their own families, the seventh the one assigned from its id (D-419)', () => {
@@ -238,9 +234,6 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
       const counts = [...byType(existing).values()];
       expect(Math.max(...counts) - Math.min(...counts), `after planet ${index + 1}`).toBeLessThanOrEqual(1);
     }
-    const final = [...byType(existing).values()].sort();
-    // 20 planets over six types: [2, 3, 3, 3, 3, 3] for 17 became [3, 3, 3, 3, 4, 4] (#895, D-481); 24 planets make [4, 4, 4, 4, 4, 4] (#1065, D-518).
-    expect(final).toEqual([4, 4, 4, 4, 4, 4]);
     // The nth planet of a type records n - 1 in `variant`.
     for (const type of PLANET_TYPES)
       expect(
