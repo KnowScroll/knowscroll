@@ -10,7 +10,7 @@ import { asWritten, toDrawing } from './to-drawing.js';
 import { tooSmall } from './too-small.js';
 
 /** Draws how one thing works, as a small program. The program is run once, and only what it draws is kept. */
-export const SKETCH_WRITER_VERSION = 'sketch-writer.v5';
+export const SKETCH_WRITER_VERSION = 'sketch-writer.v6';
 
 /** Fewer marks than this is an empty sheet with something forgotten on it. */
 const LEAST_MARKS = 3;
@@ -64,6 +64,10 @@ const textOf = ({ title, pages }: StoryToShow): string => [title, ...pages.map((
 const goOnFrom = (program: string): string =>
   `\n\nTHE SKETCH BEFORE THIS ONE in the same story was drawn by this program:\n${program}\nWhat is in both sketches is the same thing to the reader: take its shapes, places, sizes and colours from there, as they were in the last picture, and change only what your pictures say. When yours shows something else, draw it new, in the same manner.`;
 
+/** On the cover a sketch stands smaller, and `pastTheSides` draws on what its edges cut: that is the ground going on, but of a person it makes a slab. */
+const COVER = `
+u = 0 is the cover too. There the sheet stands smaller in the middle of the screen, and whatever touches its left or right edge is drawn on to the side of the screen. That is right for ground, water, a table, a wall, or an arm that comes in from the side. Every person and animal stands whole on the sheet, with both shoulders, the back and the seat they sit on, and at least 16 free beside them.`;
+
 export function askForSketch({ stage, story, before }: SketchToDraw): StepRequest {
   const drawn = new Map(stage.beats.map(({ p }, index) => [p, index]));
   const lines = story.pages.map((page) => {
@@ -73,10 +77,11 @@ export function askForSketch({ stage, story, before }: SketchToDraw): StepReques
   const yellow = stage.thread
     ? `Yellow is ${story.thread.object}, and nothing else. It is in every picture where it can be seen.`
     : 'Nothing in these pictures is yellow.';
+  const cover = drawn.get(story.pages[0]?.id ?? '') === 0 ? COVER : '';
   return {
     system: RULES,
     reply: 'words',
-    user: `THE STORY\n${story.title}\n${lines.join('\n')}\n\nDRAW ${String(stage.beats.length)} PICTURES of ${stage.words}, on a sheet of ${stage.sheet}:\n${stage.beats.map(({ shows }, u) => `u = ${String(u)}: ${shows}`).join('\n')}\n${yellow}${before === null ? '' : goOnFrom(before)}\n\nAnswer with the JavaScript only.`,
+    user: `THE STORY\n${story.title}\n${lines.join('\n')}\n\nDRAW ${String(stage.beats.length)} PICTURES of ${stage.words}, on a sheet of ${stage.sheet}:\n${stage.beats.map(({ shows }, u) => `u = ${String(u)}: ${shows}`).join('\n')}${cover}\n${yellow}${before === null ? '' : goOnFrom(before)}\n\nAnswer with the JavaScript only.`,
   };
 }
 

@@ -235,6 +235,12 @@ describe('reading a sketch', () => {
     );
     expect(programOf('Here:\n```js\nfunction draw() {}\n```')).toBe('function draw() {}\n');
   });
+  it('tells whoever draws the first page that this is the cover, and nobody else', () => {
+    const { stage, ...rest } = wanted();
+    const beats = stage.beats.map((beat, index) => ({ ...beat, p: `p${String(index + 1)}` }));
+    expect(askForSketch({ ...rest, stage: { ...stage, beats } }).user).toContain('u = 0 is the cover too.');
+    expect(askForSketch(wanted()).user).not.toContain('cover');
+  });
 });
 
 describe('the verdicts about a sketch', () => {
