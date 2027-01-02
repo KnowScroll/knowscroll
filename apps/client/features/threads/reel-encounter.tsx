@@ -149,9 +149,9 @@ export interface ReelMoment {
 
 /**
  * A Reel in a thread or a snippet viewer: a poster with Play until the person plays it, then the
- * player. With a `moment` it starts at the moment's start and pauses at its end, then offers Replay
- * (and whatever `afterEnd` adds). `active` false (the thread's player is folded, a sheet is open) or
- * another screen in front of this one pauses it. Actual playback is an ordinary encounter of the original Reel; showing the poster is not.
+ * player. With a `moment` it starts at the moment's start and pauses at its end, then offers Replay.
+ * `active` false (the thread's player is folded, a sheet is open) or another screen in front of this one pauses it.
+ * Actual playback is an ordinary encounter of the original Reel; showing the poster is not.
  */
 export function ReelEncounter({
   scope,
@@ -168,7 +168,6 @@ export function ReelEncounter({
   stageMaxHeight,
   own,
   small = false,
-  afterEnd,
 }: {
   readonly scope: AccountScope;
   readonly assetId: string;
@@ -195,7 +194,6 @@ export function ReelEncounter({
   readonly own?: OwnReelControls | undefined;
   /** See `ReelPlayer`. */
   readonly small?: boolean;
-  readonly afterEnd?: ReactNode;
 }) {
   const { state, start } = useReelExposure(scope, assetId);
   const startFirst = useEffectEvent(() => {
@@ -322,7 +320,6 @@ export function ReelEncounter({
               setRound((value) => value + 1);
             }}
           />
-          {afterEnd}
         </View>
       ) : null}
     </View>

@@ -144,7 +144,6 @@ export function TopicsList({
   controller,
   state,
   pinnedOnly,
-  canShare = true,
   closeSheet,
 }: {
   readonly scope: AccountScope;
@@ -153,8 +152,6 @@ export function TopicsList({
   readonly state: RoomState;
   /** Only the pinned discussions: the room menu's Pins. */
   readonly pinnedOnly?: boolean;
-  /** Whether this list offers sharing into the room (the room menu opens that sheet itself, never inside its own). */
-  readonly canShare?: boolean;
   /** Set when the list sits in a sheet (the room menu's Topics and Pins): the sheet closes before a discussion opens over it. */
   readonly closeSheet?: () => void;
 }) {
@@ -195,7 +192,7 @@ export function TopicsList({
               testID="new-topic"
             />
           ) : null}
-          {view.canPost && !pinned && canShare ? (
+          {view.canPost && !pinned ? (
             <Button label="Share into room" size="sm" onPress={() => setSharing(true)} testID="share-into-room" />
           ) : null}
         </View>
@@ -269,22 +266,20 @@ export function TopicsList({
             })
         }
       />
-      {canShare ? (
-        <ShareIntoRoomSheet
-          scope={scope}
-          visible={sharing}
-          working={state.working}
-          onClose={() => setSharing(false)}
-          onStart={(start) =>
-            void controller.startDiscussion(start).then((discussionId) => {
-              if (discussionId === undefined) return;
-              // The sheet's close is a Back on the web; navigate once it has landed, or it would undo the push.
-              setSharing(false);
-              afterPendingBack(() => router.push(discussionHref(view.room.roomId, discussionId)));
-            })
-          }
-        />
-      ) : null}
+      <ShareIntoRoomSheet
+        scope={scope}
+        visible={sharing}
+        working={state.working}
+        onClose={() => setSharing(false)}
+        onStart={(start) =>
+          void controller.startDiscussion(start).then((discussionId) => {
+            if (discussionId === undefined) return;
+            // The sheet's close is a Back on the web; navigate once it has landed, or it would undo the push.
+            setSharing(false);
+            afterPendingBack(() => router.push(discussionHref(view.room.roomId, discussionId)));
+          })
+        }
+      />
     </>
   );
 }
