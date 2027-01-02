@@ -134,7 +134,6 @@ export interface SampleScene {
   readonly stations: readonly RoomStation[];
 }
 
-/** The sample's system ids in the order the Voyage page groups them, and the three of the first sample (`sampleSystemId`). */
 export const sampleSystemId = (n: number): string => id(n);
 
 /**

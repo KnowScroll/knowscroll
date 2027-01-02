@@ -91,7 +91,6 @@ export type ReadTopicUnits = (
 export type ApplyProjectedEncounter = (scope: PersonalScopeTx, input: Contribution) => Promise<boolean>;
 export type ReadExplorationSnapshot = (scope: PersonalScopeTx, query: ContextQuery) => Promise<ExplorationSnapshot>;
 export interface ContextPorts {
-  readonly apply: ApplyProjectedEncounter;
   readonly readRevision: (scope: PersonalScopeTx) => Promise<{ readonly revision: number; readonly projected: number }>;
   readonly readTopics: (
     scope: PersonalScopeTx,

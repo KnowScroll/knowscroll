@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { linkPress } from '@knowscroll/ui';
 import type { OperatorUnavailableReason } from './operator-copy';
 import { operatorColor, operatorFont } from './operator-theme';
@@ -11,16 +11,14 @@ export function Mono({
   size = 12,
   color = operatorColor.strong,
   selectable = false,
-  style,
 }: {
   readonly children: ReactNode;
   readonly size?: number;
   readonly color?: string;
   readonly selectable?: boolean;
-  readonly style?: TextStyle;
 }) {
   return (
-    <Text selectable={selectable} style={[{ fontFamily: operatorFont.mono, fontSize: size, color }, style]}>
+    <Text selectable={selectable} style={{ fontFamily: operatorFont.mono, fontSize: size, color }}>
       {children}
     </Text>
   );

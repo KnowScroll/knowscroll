@@ -118,8 +118,7 @@ export function makeSeedTopicCandidates(deps: SeedTopicCandidatesDependencies) {
     }
 
     /** Records a source that could not be seeded; `false` when even that fails (the database is the trouble, not the row). */
-    async function skipSource(source: string, error: unknown): Promise<boolean> {
-      if (error instanceof ResearchRefusal) return false;
+    async function skipSource(source: string): Promise<boolean> {
       try {
         await recordSeedSource(deps.db, { pageUrl: source, outcome: 'seed_failed', links: 0 }, []);
         return true;
@@ -176,8 +175,7 @@ export function makeSeedTopicCandidates(deps: SeedTopicCandidatesDependencies) {
     }
 
     /** Rejects a candidate that could not be stored; `false` when even that fails (the database is the trouble, not the row). */
-    async function rejectBadCandidate(candidateUrl: string, error: unknown): Promise<boolean> {
-      if (error instanceof ResearchRefusal) return false;
+    async function rejectBadCandidate(candidateUrl: string): Promise<boolean> {
       try {
         await settleRejected(deps.db, candidateUrl, 'seed_failed');
         return true;
@@ -195,7 +193,7 @@ export function makeSeedTopicCandidates(deps: SeedTopicCandidatesDependencies) {
       } catch (error) {
         // A source that cannot be turned into candidates (an address the table refuses, a row that will not store) is recorded as failed for good and
         // skipped: it never stops the pass, and it is not read again every pass for ever.
-        if (!(await skipSource(source, error))) throw error;
+        if (!(await skipSource(source))) throw error;
         counts.sourcesRead += 1;
       }
     }
@@ -210,7 +208,7 @@ export function makeSeedTopicCandidates(deps: SeedTopicCandidatesDependencies) {
         await evaluate(candidate.pageUrl, labels);
       } catch (error) {
         // A candidate whose page or row will not store is rejected as `seed_failed` and passed over, so one bad row never wedges the queue.
-        if (!(await rejectBadCandidate(candidate.pageUrl, error))) throw error;
+        if (!(await rejectBadCandidate(candidate.pageUrl))) throw error;
         counts.rejected += 1;
       }
     }

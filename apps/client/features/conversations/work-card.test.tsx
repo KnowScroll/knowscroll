@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { WorkCard, WorkPaper, type WorkCardProps } from './work-card';
@@ -88,11 +88,12 @@ describe('a shared Reel or Scroll in a chat', () => {
   });
 
   it('holds still under a finger that holds it: a long press on a button does not press it', async () => {
+    jest.useFakeTimers();
     const onTogether = jest.fn();
     await draw({ onTogether });
     const button = screen.getByRole('button', { name: 'Read together' });
-    expect(button).toBeOnTheScreen();
-    await fireEvent(button, 'longPress');
+    await userEvent.setup().longPress(button, { duration: 600 });
     expect(onTogether).not.toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });

@@ -70,9 +70,5 @@ export function startBlock(facts: StartFacts): StartBlock | undefined {
   return undefined;
 }
 
-/** The start of the UTC day `at` falls on: the day a room's session cap counts from. */
-export const dayStartOf = (at: Date): Date =>
-  new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
-
 /** Sessions that ended before this moment are past their days and are deleted. */
 export const keptUntil = (now: Date): Date => new Date(now.getTime() - ENDED_KEPT_DAYS * 86_400_000);

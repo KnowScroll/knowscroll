@@ -42,7 +42,7 @@ const STRONG_CLAIM =
   /\b(?:proven|proved|prove[sd]? (?:it|that|this)|proof that|always|never|everyone knows|everybody knows|nobody|no one|obviously|clearly|definitely|certainly|undeniabl[ey]|without (?:a )?doubt|guaranteed|impossible|the only reason|for sure|it'?s a fact|scientists (?:agree|all|know)|all experts|case closed|settled)\b|\b100 ?%/iu;
 
 /**
- * Whether a message states something as settled: not a question, five words or more, and with a strong-claim
+ * Whether a message states something as settled: not a question, four words or more, and with a strong-claim
  * word. "So we've proven it" qualifies; "I think it might" does not.
  */
 export function looksOverstated(text: string): boolean {

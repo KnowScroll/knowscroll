@@ -4,6 +4,22 @@ import { encounteredUnitsOf } from '../../personal-context/public.js';
 import { PLANNER_LIMITS, opportunityIssue } from '../domain/proposal.js';
 import type { FrozenContext, PlannerPorts, PlannerState } from './ports.js';
 
+/** The evidence facts a proposal cites: the qualified readings, each with its reference. */
+export function evidenceFacts(
+  rows: FrozenContext['snapshot']['supportingEvidence'],
+  hash: PlannerPorts['hash'],
+  limit?: number,
+) {
+  return rows
+    .filter((x) => x.qualified)
+    .slice(0, limit) // before hashing: this runs under the person's lock
+    .map((x) => ({
+      ref: `e:${x.exposureId}:${hash(x)}`,
+      explanationUnitId: x.explanationUnitId,
+      topicIds: x.topics.filter((t) => t.role !== 'incidental').map((t) => t.topicId),
+    }));
+}
+
 /** What freezing a Planner context needs: reads, the clock and the hash, never a write or a wake. */
 export type ContextPorts = Pick<
   PlannerPorts,
@@ -55,14 +71,7 @@ export async function prepareContext(
     provisionalLimit: 0,
   });
   if (snapshot.proofAvailability !== 'available') throw new Error('PLANNER_PROOF_UNAVAILABLE');
-  const evidence = snapshot.supportingEvidence
-    .filter((x) => x.qualified)
-    .slice(0, PLANNER_LIMITS.evidence)
-    .map((x) => ({
-      ref: `e:${x.exposureId}:${p.hash(x)}`,
-      explanationUnitId: x.explanationUnitId,
-      topicIds: x.topics.filter((t) => t.role !== 'incidental').map((t) => t.topicId),
-    }));
+  const evidence = evidenceFacts(snapshot.supportingEvidence, p.hash, PLANNER_LIMITS.evidence);
   const facts = {
     evaluatedAt,
     topics: topicIds,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { planSnapshot } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { PRIVATE_ROOM_DEFAULTS, RULES } from '../domain/kinds.js';
-import { maxMembersOf, startingAiLevel } from './joining.js';
+import { maxMembersOf } from './joining.js';
 import type { CastMember } from '../domain/residents/cast.js';
 import { settleAfterExit } from './member-exit.js';
 import { hasResident, residentTopicOf, type RoomLock, type RoomPorts, type RoomRow } from './ports.js';
@@ -82,11 +82,6 @@ describe('a room with no residents', () => {
       'ROOMS_NO_RESIDENT_TOPIC',
     );
     expect(residentTopicOf(engineRoom)).toEqual({ kind: 'system', id: 'machine-learning' });
-  });
-
-  it('starts a private member with the AI Off and an engine member Quieter', () => {
-    expect(startingAiLevel('private')).toBe('off');
-    expect(startingAiLevel('engine')).toBe('quieter');
   });
 });
 

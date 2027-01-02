@@ -281,15 +281,9 @@ export interface GeographyAccountingHeader {
   readonly generation?: number;
 }
 export interface GeographyRun extends Omit<GeographyRunHeader, 'hasContext'> {
-  readonly id: string;
-  readonly desiredRevision: number;
-  readonly status: 'queued' | 'prepared' | 'blocked' | 'unknown' | 'accepted' | 'rejected' | 'stale' | 'insufficient';
-  readonly claimId?: string;
-  readonly claimUntil?: string;
   readonly context?: GeographyContext;
   readonly proposal?: GeographyProposal;
   readonly attemptId?: string;
-  readonly outcome?: string;
 }
 export interface GeographyStore {
   root(scope: RecordingScopeTx): Promise<{ readonly accountId: string; readonly revision: number }>;

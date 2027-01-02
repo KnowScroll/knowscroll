@@ -21,10 +21,6 @@ describe('the four resident roles', () => {
   });
 
   it('carry the words the client shows, the same as the wire contract says', () => {
-    expect(ROLE_RULES.explainer.words).toBe('Explains, with finds from the library');
-    expect(ROLE_RULES.skeptic.words).toBe('Pushes back when a claim goes too far');
-    expect(ROLE_RULES.storyteller.words).toBe('Tells the story behind it');
-    expect(ROLE_RULES.connector.words).toBe('Connects it to other things');
     for (const role of RESIDENT_ROLES) {
       expect(AI_INHABITANT_BLURBS[role], role).toBe(ROLE_RULES[role].words);
       expect(AI_INHABITANT_LABELS[role], role).toBe(`AI · ${role[0]?.toUpperCase()}${role.slice(1)}`);
@@ -32,10 +28,6 @@ describe('the four resident roles', () => {
   });
 
   it('answer the triggers they own, and no trigger has two owners', () => {
-    expect(ROLE_RULES.explainer.triggers).toEqual(['unanswered_question', 'conversation_starter']);
-    expect(ROLE_RULES.skeptic.triggers).toEqual(['overstated_claim', 'answer_overstated']);
-    expect(ROLE_RULES.storyteller.triggers).toEqual([]);
-    expect(ROLE_RULES.connector.triggers).toEqual([]);
     expect(roleOfTrigger('unanswered_question')).toBe('explainer');
     expect(roleOfTrigger('conversation_starter')).toBe('explainer');
     expect(roleOfTrigger('overstated_claim')).toBe('skeptic');

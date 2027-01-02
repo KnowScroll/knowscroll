@@ -4,6 +4,7 @@ import type { ComposerSnapshot, PreparedEvidenceInput, SemanticAssessments } fro
 import { sourceSeriesId } from '../domain/vertical-rules.js';
 import { OTHER_FORMAT_RESERVE } from './vertical-candidates.js';
 import type { InterestRollups, ReadPreparedEvidenceInput } from './ports.js';
+import { refKey } from '../domain/policy.js';
 
 /**
  * Durable bound for the complete private decision input. The SQL limit on a stored decision is
@@ -16,7 +17,6 @@ const refOf = (encounter: EncounterRef): EncounterRef => ({
   assetId: encounter.assetId,
   assetRevision: encounter.assetRevision,
 });
-const keyOf = (encounter: EncounterRef): string => `${encounter.assetId}@${String(encounter.assetRevision)}`;
 
 type EvidenceQuery = Parameters<ReadPreparedEvidenceInput>[1];
 
@@ -185,13 +185,13 @@ function systemTopicsOf(
 
 /** Stored assessments may name candidates that are no longer retrieved; only present ones inform ranking. */
 function presentAssessments(input: SnapshotInput): SemanticAssessments | undefined {
-  const retrieved = new Set(input.candidates.map(keyOf));
-  const entries = input.semanticAssessments?.entries.filter((entry) => retrieved.has(keyOf(entry)));
+  const retrieved = new Set(input.candidates.map(refKey));
+  const entries = input.semanticAssessments?.entries.filter((entry) => retrieved.has(refKey(entry)));
   return input.semanticAssessments && entries?.length ? { ...input.semanticAssessments, entries } : undefined;
 }
 
 function candidateRow(input: SnapshotInput, encounter: EncounterSnapshot): ComposerSnapshot['candidates'][number] {
-  const link = input.links.find((l) => keyOf(l.target) === keyOf(encounter));
+  const link = input.links.find((l) => refKey(l.target) === refKey(encounter));
   return {
     encounter,
     admitted: true,
@@ -246,7 +246,7 @@ function protectedKeys(snapshot: ComposerSnapshot): readonly string[] {
   return snapshot.candidates
     .filter((c) => c.encounter.kind !== stickyFormat)
     .slice(0, OTHER_FORMAT_RESERVE)
-    .map((c) => keyOf(c.encounter));
+    .map((c) => refKey(c.encounter));
 }
 
 /**
@@ -263,7 +263,7 @@ function keepFirst(
   const room = count - reserved.size;
   let taken = 0;
   const kept = snapshot.candidates.filter((c) => {
-    const key = keyOf(c.encounter);
+    const key = refKey(c.encounter);
     if (reserved.has(key)) return true;
     if (reserve.includes(key) || taken >= room) return false;
     taken += 1;
@@ -274,7 +274,7 @@ function keepFirst(
     topicIds: new Set(kept.flatMap((c) => c.encounter.topics.map((t) => t.topicId))),
     assetIds: new Set(kept.map((c) => c.encounter.assetId)),
   };
-  const keptKeys = new Set(kept.map((c) => keyOf(c.encounter)));
+  const keptKeys = new Set(kept.map((c) => refKey(c.encounter)));
   const { evidence, semanticAssessments } = snapshot;
   return {
     ...snapshot,
@@ -285,7 +285,7 @@ function keepFirst(
       ? {
           semanticAssessments: {
             ...semanticAssessments,
-            entries: semanticAssessments.entries.filter((e) => keptKeys.has(keyOf(e))),
+            entries: semanticAssessments.entries.filter((e) => keptKeys.has(refKey(e))),
           },
         }
       : {}),

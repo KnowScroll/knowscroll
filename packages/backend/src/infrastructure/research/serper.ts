@@ -63,8 +63,6 @@ export interface SerperOptions {
   readonly timeoutMs: number;
   /** Test seam only; the composition root never passes it. */
   readonly fetch?: typeof fetch;
-  /** Test seam only; the composition root never passes it. */
-  readonly url?: string;
 }
 
 /** Reads at most {@link MAX_RESPONSE_BYTES}; `undefined` for a larger or non-UTF-8 body. */
@@ -143,14 +141,9 @@ function outcomeOfStatus(status: number): SearchOutcome {
  * HTTP status when one arrived. A request that may have left and has no answer (a timeout, a reset, an interrupted read, a 502 or 504) is
  * `unknown`: the caller records it and never retries it. The key, the query's answer text and the provider's message never leave
  * this function. Refuses to run inside a database transaction.
- *
- * The endpoint, header, body and answer shape were confirmed by one real call the coordinator made on 9 Dec 2026 (`POST https://google.serper.dev/search`,
- * header `X-API-KEY`, a JSON body with `q` and `num`, the very body this sends: HTTP 200, the top-level keys `credits`, `organic` and `searchParameters`, and organic items with
- * `displayedLink`, `link`, `position`, `snippet` and `title`). This adapter has not itself made a call to the provider yet.
  */
 export function serperSearch(options: SerperOptions): WebSearch {
   const fetchImplementation = options.fetch ?? fetch;
-  const url = options.url ?? SERPER_SEARCH_URL;
   return async (query): Promise<SearchOutcome> => {
     try {
       assertOutsideTransaction('serper');
@@ -163,7 +156,7 @@ export function serperSearch(options: SerperOptions): WebSearch {
     try {
       let response: Response;
       try {
-        response = await fetchImplementation(url, {
+        response = await fetchImplementation(SERPER_SEARCH_URL, {
           method: 'POST',
           redirect: 'manual',
           signal: controller.signal,
