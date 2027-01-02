@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { answerAccess } from './access-answer';
@@ -96,15 +96,6 @@ async function shot(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
 }
 
-async function expectNoSeriousViolations(page: Page) {
-  if (process.env['KS_SKIP_AXE']) return;
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(serious.map((v) => ({ rule: v.id, nodes: v.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
-}
-
 test.describe('a phone, 390 x 844', () => {
   const size = { width: 390, height: 844 };
 
@@ -131,7 +122,7 @@ test.describe('a phone, 390 x 844', () => {
     await expect(sheet).toContainText('Plain finish · Waiting for its planet');
     await expect(sheet).toContainText('Missed a week? Nothing here goes away. Orbits just start fresh on Monday.');
     await shot(page, 'collection-phone-sheet');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     // Escape closes the sheet, as it closes every other card.
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
@@ -209,7 +200,7 @@ test.describe('a phone, 390 x 844', () => {
     await shot(page, 'collection-phone-globe');
     await chip.click();
     await expect(page.getByTestId('universe-collection-sheet')).toContainText('Gold finish · On CI planet 2');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 
   test('with reduced motion the landed states are drawn at once and nothing moves', async ({ page }) => {
@@ -225,7 +216,7 @@ test.describe('a phone, 390 x 844', () => {
       () => document.getAnimations().filter((animation) => animation.playState === 'running').length,
     );
     expect(animations).toBe(0);
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 
   test('See it flies to the planet a landmark stands on, and the large card stays put away after (#694)', async ({
@@ -260,7 +251,7 @@ test.describe('a phone, 390 x 844', () => {
     await expect(sheet).toContainText('Gold finish · Waiting for its planet');
     await expect(sheet).toContainText('If a planet forms for its topic, the landmark will stand there.');
     await shot(page, 'landmark-waiting-sheet-phone');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     await page.reload();
     await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
     await expect(page.getByTestId('universe-landmark-chip')).toBeVisible();
@@ -305,18 +296,14 @@ for (const size of [
       await openUniverse(page, size, { formed: true });
       // On a screen this short the full card would sit under the sun and its label: it is the one line.
       await expect(page.getByTestId('universe-landmark-card')).toHaveCount(0);
-      expect((await page.getByTestId('universe-landmark-chip').boundingBox())!.height).toBeLessThanOrEqual(48);
+      const chip = (await page.getByTestId('universe-landmark-chip').boundingBox())!;
+      expect(chip.height).toBeLessThanOrEqual(48);
       const sun = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
       const sunBox = (await sun.boundingBox())!;
       const centre = { x: sunBox.x + sunBox.width / 2, y: sunBox.y + sunBox.height / 2 };
-      for (const part of [page.getByTestId('universe-landmark-card'), page.getByTestId('universe-landmark-chip')]) {
-        // Only the one that is drawn has a box to ask for.
-        const box = (await part.count()) > 0 ? await part.boundingBox() : null;
-        if (box)
-          expect(
-            centre.x >= box.x && centre.x <= box.x + box.width && centre.y >= box.y && centre.y <= box.y + box.height,
-          ).toBe(false);
-      }
+      expect(
+        centre.x >= chip.x && centre.x <= chip.x + chip.width && centre.y >= chip.y && centre.y <= chip.y + chip.height,
+      ).toBe(false);
       await shot(page, `collection-short-${String(size.width)}-overview`);
       await page.mouse.click(centre.x, centre.y);
       await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
@@ -400,7 +387,7 @@ test.describe('the smallest phone, 320 x 568', () => {
       expect(apart(chipBox, titleBox)).toBe(true);
       expect(hintBox.y + hintBox.height).toBeLessThanOrEqual((await list.boundingBox())!.y);
       await shot(page, `globe-hint-320-${String(objects)}`);
-      await expectNoSeriousViolations(page);
+      expect(await seriousViolations(page)).toEqual([]);
     });
   }
 });
@@ -423,7 +410,7 @@ test.describe('a desktop, 1440 x 900', () => {
     ).toBeVisible();
     await expect(page.getByTestId('universe-landmark-card')).toHaveCount(0);
     await shot(page, 'collection-desktop-panel');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 
   test('the zoom buttons step aside while a search card is open and return when it closes', async ({ page }) => {
@@ -435,7 +422,7 @@ test.describe('a desktop, 1440 x 900', () => {
     await expect(zoomIn).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Zoom out' })).toHaveCount(0);
     await shot(page, 'search-no-zoom-desktop');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Close Browse' }).click();
     await expect(zoomIn).toBeVisible();
   });
@@ -451,6 +438,6 @@ test.describe('a desktop, 1440 x 900', () => {
     await section.getByRole('button', { name: 'The Leaning Axis, Gold finish, on CI planet 2' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
     await shot(page, 'collection-desktop-planet');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 });

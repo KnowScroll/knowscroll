@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
-import { keepNoteLines, notesSeen, shot, VOYAGE_READS } from './voyage-fixture';
+import { keepNoteLines, notesSeen, paintedColours, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * A friend's universe (U06) in the production export, over an authored HTTP fixture (the friend and their
@@ -142,18 +142,6 @@ async function openVisit(page: Page, size: { width: number; height: number }, op
   if (options.bare !== true) await expect(page.getByTestId('visitor-bar')).toBeVisible({ timeout: 60_000 });
 }
 
-async function expectNoSeriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  const serious = results.violations.filter(
-    (violation) => violation.impact === 'serious' || violation.impact === 'critical',
-  );
-  expect(
-    serious.map((violation) => ({ rule: violation.id, nodes: violation.nodes.map((node) => node.target.join(' ')) })),
-  ).toEqual([]);
-}
-
 test('a phone: one bar with Leave first, the options behind the initial, one lock chip, and the tab bar kept', async ({
   page,
 }) => {
@@ -178,7 +166,7 @@ test('a phone: one bar with Leave first, the options behind the initial, one loc
   await expect(page.getByRole('link', { name: 'Explore', exact: true })).toBeVisible();
   await expect(page.getByTestId('visit-private-parts')).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/visit-phone.png` });
-  await expectNoSeriousViolations(page);
+  expect(await seriousViolations(page)).toEqual([]);
 });
 
 test('a desktop: the rail is kept with Universe current', async ({ page }) => {
@@ -186,7 +174,7 @@ test('a desktop: the rail is kept with Universe current', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Universe', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Keep', exact: true })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/visit-desktop.png` });
-  await expectNoSeriousViolations(page);
+  expect(await seriousViolations(page)).toEqual([]);
 });
 
 test('a friend’s universe in the new look: their systems and planets, every continent in colour, nothing on a planet named', async ({
@@ -208,7 +196,7 @@ test('a friend’s universe in the new look: their systems and planets, every co
   await page.waitForTimeout(2000);
   await expect(page.getByRole('button', { name: /, a region$/ })).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/visit-new-look-planet-390x844.png` });
-  await expectNoSeriousViolations(page);
+  expect(await seriousViolations(page)).toEqual([]);
 });
 
 test('a friend’s universe in the new look is tinted teal, under the names, hidden from assistive technology', async ({
@@ -288,7 +276,7 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(2);
   await expect(page.locator('canvas').first()).toHaveAttribute('aria-hidden', 'true');
   await shot(page, 'visit-common-on-390x844');
-  await expectNoSeriousViolations(page);
+  expect(await seriousViolations(page)).toEqual([]);
 
   // Off again: the dim and the dimmed names go, the rings stay.
   await on.click();
@@ -410,7 +398,7 @@ test('a friend’s universe in the new look: a heading with their name, a guest�
   await expect(page.locator('[data-testid^="voyage-common-ring-"]')).toHaveCount(2);
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
   await shot(page, 'words-guest-390x844');
-  await expectNoSeriousViolations(page);
+  expect(await seriousViolations(page)).toEqual([]);
   await expect(page.getByTestId('universe-note')).toHaveCount(0, { timeout: 15_000 });
   expect(await notesSeen(page)).toEqual([GUEST_NOTE]);
   // Looking sent no write.
@@ -460,33 +448,6 @@ test('with the switch off coming home says nothing', async ({ page }) => {
   expect(await notesSeen(page)).toEqual([]);
   await expect(page.getByTestId('universe-note-line')).toHaveCount(0);
 });
-
-/**
- * What the visit paints, in page order, from the element that carries the screen's appearance: the colour of each
- * visible piece of text, each background that is not transparent, each border that has a width, and each SVG shape's
- * fill and stroke. The words of the frame-rate readout change with time, so it is left out. A gradient's id carries
- * React's generated part (`voyage-scene-r5-tint`, and after `r9` comes `ra`), which shifts when anything else on the page mounts a moment earlier
- * in one load than in the other, so that part is dropped: the comparison is about colours, not ids (#1006).
- */
-const paintedColours = (page: Page): Promise<string[]> =>
-  page.getByTestId('voyage-stage').evaluate((stage) => {
-    const screen = stage.closest('[data-ks-appearance]') ?? stage;
-    const painted: string[] = [];
-    const withoutGeneratedIds = (paint: string) => paint.replace(/(url\("#[^"]*?)-r[0-9a-v]+-/g, '$1-r-');
-    for (const element of screen.querySelectorAll<HTMLElement | SVGElement>('*')) {
-      if (element.closest('[data-testid="universe-frame-rate"]')) continue;
-      if (!element.checkVisibility() || element.getBoundingClientRect().width === 0) continue;
-      const style = getComputedStyle(element);
-      const name = element.tagName.toLowerCase();
-      const ownText = [...element.childNodes].some((node) => node.nodeType === 3 && (node.textContent ?? '').trim());
-      if (ownText) painted.push(`${name} "${(element.textContent ?? '').trim().slice(0, 24)}" text ${style.color}`);
-      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') painted.push(`${name} background ${style.backgroundColor}`);
-      if (parseFloat(style.borderTopWidth) > 0) painted.push(`${name} border ${style.borderTopColor}`);
-      if (element instanceof SVGElement && name !== 'svg')
-        painted.push(withoutGeneratedIds(`${name} fill ${style.fill} stroke ${style.stroke}`));
-    }
-    return painted;
-  });
 
 test('a friend’s universe in the new look looks the same in Light and in Dark (D-400)', async ({ browser }) => {
   test.setTimeout(240_000);
@@ -563,7 +524,7 @@ test.describe('the crossing to a friend', () => {
     await expect(target).toHaveAttribute('aria-hidden', 'true');
     await expect(target).toHaveAttribute('tabindex', '-1');
     await expect(target).toHaveCSS('pointer-events', 'none');
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 
   test('after the film the camera falls into their Universe, timed on the readout as a fall, with no flight line', async ({

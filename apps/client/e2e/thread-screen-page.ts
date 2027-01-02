@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { fadesDone } from './axe';
 import { id } from './encounter-fixture';
 
 /** What a person presses on an open thread (D-509), for the tests that use one. The fixtures' thread is "CI series". */
@@ -10,7 +11,7 @@ export async function openThreadCard(page: Page): Promise<Locator> {
   const card = page.getByRole('dialog', { name: threadName });
   await expect(card).toBeVisible();
   // The card slides in: contrast and places are judged once it has settled.
-  await page.waitForTimeout(700);
+  await fadesDone(page);
   return card;
 }
 

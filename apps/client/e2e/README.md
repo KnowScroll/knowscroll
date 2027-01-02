@@ -41,7 +41,8 @@ machine). It fails if the parts together do not hold every listed test exactly o
 selects anything but the part, or if a test of the part has no result. So a test must not depend on
 another test having run: give each its own page and data. `KS_E2E_SPECS` (spec file names) limits a run
 to those files, with the same guarantees; `client build` asks `split.mjs size 380 8` for the number of
-machines: 380 seconds of recorded test time each on average, with the config's workers, and at most eight machines.
+machines: one per 380 seconds of recorded test time with the config's workers, but at most eight and none empty,
+so the average can be higher.
 
 `times.json` only affects the balance. A test that is new or renamed counts as the average of its
 file. When the machines drift apart, record again from the job logs of a passing run:

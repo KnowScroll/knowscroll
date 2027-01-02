@@ -178,7 +178,7 @@ async function reelRoutes(page: Page, world: WatchWorld, who: Who, scope: { acco
   );
   // A browser seeks a video by asking for byte ranges, so the media answers them as a media server does.
   await page.route('**/media/gesture-fixture', (route) => {
-    const range = /^bytes=(d*)-(d*)$/.exec(route.request().headers()['range'] ?? '');
+    const range = /^bytes=(\d*)-(\d*)$/.exec(route.request().headers()['range'] ?? '');
     if (range === null)
       return route.fulfill({
         status: 200,

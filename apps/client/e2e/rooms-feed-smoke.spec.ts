@@ -1,67 +1,31 @@
-import { AxeBuilder } from './axe';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-import { id } from './encounter-fixture';
-import { feedRoutes, feedRow, feedWorld, findId, type FeedWorld } from './rooms-feed-fixture';
-import { channelList, openChannel, roomFixture } from './rooms-fixture';
+import { seriousViolations } from './axe';
+import { expect, test } from '@playwright/test';
+import { feedWorld, findId, openRoomWithFeed } from './rooms-feed-fixture';
+import { channelList, openChannel, shoot } from './rooms-fixture';
 
 /**
  * The residents' feed (v3 R-8) in the production export over labelled HTTP fixtures. A member sees what residents found in the
  * library on the Feed's row in the room's list and in the Feed channel: each find a real Reel or Scroll, a short note from a resident that is always labelled AI,
- * with no vote and no count of people; a Quieter reader's notes are held back,
+ * with the members' votes and no count of who is here; a Quieter reader's notes are held back,
  * an Off reader is listed none, and a room whose library has nothing new says so. Axe covers names, roles and contrast at 390 and
  * 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
-const shotsFolder = process.env['KS_ROOM_SHOTS'];
-async function shoot(page: Page, name: string) {
-  if (shotsFolder === undefined) return;
-  mkdirSync(shotsFolder, { recursive: true });
-  await page.screenshot({ path: join(shotsFolder, `${name}.png`) });
-}
-
-async function seriousViolations(page: Page, within?: string) {
-  const builder = new AxeBuilder({ page });
-  if (within !== undefined) builder.include(within);
-  const results = await builder
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes.slice(0, 4).map((node) => `${node.target.join(' ')}  ${node.html.slice(0, 100)}`),
-    }));
-}
 
 const VIEWPORTS = [
   { name: 'phone', size: { width: 390, height: 844 } },
   { name: 'desktop', size: { width: 1440, height: 900 } },
 ] as const;
-const scope = { accountId: id(1), privacyEpoch: 1 };
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
-
-async function open(page: Page, size: { width: number; height: number }, world: FeedWorld) {
-  const { address } = await roomFixture(page, size, {
-    others: 1,
-    lastMessageMinutesAgo: 5,
-    noticeSeen: true,
-    feed: () => feedRow(world),
-  });
-  const { calls } = await feedRoutes(page, world, scope);
-  await page.goto(address);
-  return { calls };
-}
 
 for (const { name, size } of VIEWPORTS) {
   test(`${name}: the list says who found something, the Feed lists the finds, and a resident's profile shows what they remember`, async ({
     page,
   }) => {
     const world = feedWorld();
-    await open(page, size, world);
+    await openRoomWithFeed(page, size, world);
 
     // The Feed's row in the list: who found something and how long ago, with a red dot. No number of people.
     const list = await channelList(page);
@@ -102,15 +66,13 @@ for (const { name, size } of VIEWPORTS) {
     await expect(page.getByTestId('resident-rhythm')).toContainText('Looks at the room about 3 times a day');
     await expect(page.getByTestId('resident-rhythm')).toContainText('Each posts at most once every 6 hours');
     await expect(page.getByTestId('resident-rhythm')).toContainText('Residents cannot vote, message you');
-    // The sheet fades in over 140 ms: look at it, and check it, once it has settled.
-    await page.waitForTimeout(300);
     await shoot(page, `${name}-resident-profile`);
     expect(await seriousViolations(page)).toEqual([]);
   });
 }
 
 test('phone: a post in a resident’s profile opens, and stays open as the sheet goes', async ({ page }) => {
-  await open(page, VIEWPORTS[0].size, feedWorld());
+  await openRoomWithFeed(page, VIEWPORTS[0].size, feedWorld());
   await openChannel(page, /^Feed/u);
   await page.getByTestId('feed-resident-r1').click();
   await page.getByTestId(`resident-recent-${findId}`).click();
@@ -120,7 +82,7 @@ test('phone: a post in a resident’s profile opens, and stays open as the sheet
 });
 
 test('phone: a Quieter reader’s notes are held back and the line says where to read them', async ({ page }) => {
-  await open(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'quieter' }));
+  await openRoomWithFeed(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'quieter' }));
   await openChannel(page, /^Feed/u);
   const first = page.getByTestId(`feed-post-${findId}`);
   await expect(first).toContainText('Nova found something. The note is in the talk.');
@@ -135,7 +97,7 @@ test('phone: a Quieter reader’s notes are held back and the line says where to
 test('phone: for a reader whose AI is Off the list names no find, the feed lists nothing and says why', async ({
   page,
 }) => {
-  await open(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'off' }));
+  await openRoomWithFeed(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'off' }));
   const list = await channelList(page);
   await expect(list.getByRole('link', { name: /^Feed/u })).toHaveCount(0);
   // The Feed's address still opens it, where the reason is told.
@@ -148,7 +110,7 @@ test('phone: for a reader whose AI is Off the list names no find, the feed lists
 });
 
 test('phone: a room whose library has nothing new says so, and invents nothing', async ({ page }) => {
-  await open(page, VIEWPORTS[0].size, feedWorld({ posts: false }));
+  await openRoomWithFeed(page, VIEWPORTS[0].size, feedWorld({ posts: false }));
   const list = await channelList(page);
   await expect(list.getByRole('link', { name: /^Feed/u })).toHaveCount(0);
   await page.goto(`${page.url().replace(/\/$/u, '')}/feed`);
@@ -159,7 +121,7 @@ test('phone: a room whose library has nothing new says so, and invents nothing',
 });
 
 test('phone: a member sees what the residents remember and no editor', async ({ page }) => {
-  await open(
+  await openRoomWithFeed(
     page,
     VIEWPORTS[0].size,
     feedWorld({ memory: { state: 'ready', text: 'People compared lensing with modified gravity.' } }),

@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, sceneFixture } from '../features/universe/universe.fixture';
 import { answerAccess } from './access-answer';
@@ -135,15 +135,6 @@ async function shot(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
 }
 
-async function expectNoSeriousViolations(page: Page) {
-  if (process.env['KS_SKIP_AXE']) return;
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(serious.map((v) => ({ rule: v.id, nodes: v.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
-}
-
 test('a long system name shortens inside the Back pill on a phone, and the pill keeps its whole name for a screen reader', async ({
   page,
 }) => {
@@ -175,7 +166,7 @@ for (const size of [
     await expect(land).toBeVisible();
     await page.waitForTimeout(600);
     await shot(page, `u03-globe-${size.label}`);
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     // Dragging turns the globe and nothing else.
     const box = (await land.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -227,9 +218,7 @@ for (const size of [
     if (size.label === 'desktop') {
       // The key hints do not sit under the chips at the bottom left.
       const hints = await page.getByText('Back up a level').boundingBox();
-      const chips = await page.getByTestId('universe-up').boundingBox();
       expect(hints).not.toBeNull();
-      expect(chips).not.toBeNull();
       for (const chip of await page.getByRole('button', { name: /^Route to / }).all()) {
         const chipBox = (await chip.boundingBox())!;
         const clear = hints!.x >= chipBox.x + chipBox.width || chipBox.y >= hints!.y + hints!.height;
@@ -246,7 +235,7 @@ for (const size of [
       'CI region 6',
       'CI region 7',
     ]);
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     // Choosing a region drops the camera, dims the rest and opens its card, a read of the server and nothing more.
     await page.getByRole('button', { name: 'CI region 5, a region', exact: true }).click();
     await expect(page.getByTestId('universe-region-card')).toBeVisible();
@@ -255,9 +244,9 @@ for (const size of [
     const pillName = page.getByTestId('universe-region-name');
     await expect(pillName).toHaveText('CI region 5');
     expect(await pillName.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
-    await page.waitForTimeout(400);
+    await expect(page.getByTestId('universe-region-card')).toContainText('CI card title');
     await shot(page, `u04-card-${size.label}`);
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
     // Back out through the map to the globe's system, keeping the person's place private.
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('universe-region-card')).toHaveCount(0);
@@ -297,9 +286,8 @@ for (const size of [
     expect(pillBox.x).toBeGreaterThanOrEqual(0);
     expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(size.width);
     expect(await pill.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
-    await page.waitForTimeout(400);
     await shot(page, `region-card-${String(size.width)}x${String(size.height)}`);
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 }
 
@@ -325,9 +313,8 @@ for (const size of [
       // No word of either is cut: each button shows all of its label.
       expect(await action.evaluate((node) => node.scrollWidth > node.clientWidth + 1)).toBe(false);
     }
-    await page.waitForTimeout(400);
     await shot(page, `region-card-alternate-${String(size.width)}`);
-    await expectNoSeriousViolations(page);
+    expect(await seriousViolations(page)).toEqual([]);
   });
 }
 
@@ -352,7 +339,7 @@ test('the region left through its card is marked "you were here" on the map, and
   await expect(page.getByTestId('universe-level')).toHaveText('PLANET');
   await page.waitForTimeout(600);
   await shot(page, 'u04-here-phone');
-  await expectNoSeriousViolations(page);
+  expect(await seriousViolations(page)).toEqual([]);
   // Choosing it again clears the marker.
   await here.click();
   await expect(page.getByRole('button', { name: 'CI region 5, a region', exact: true })).toBeVisible();

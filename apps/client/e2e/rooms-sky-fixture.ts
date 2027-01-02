@@ -74,12 +74,12 @@ export interface SkyCall {
 }
 
 /**
- * Answers the sky, the debate vote and the question topic a star opens, for one person. Register it after `roomFixture`: its
+ * Answers the sky and the question topic a star opens, for one person. Register it after `roomFixture`: its
  * routes are matched first and everything else falls through to the room's own fixture.
  */
 export async function skyRoutes(page: Page, world: SkyWorld, scope: { accountId: string; privacyEpoch: number }) {
   const calls: SkyCall[] = [];
-  await page.route('**/v1/rooms/{sky,debates}/**', (route) => {
+  await page.route('**/v1/rooms/sky/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
     calls.push({ path, body });

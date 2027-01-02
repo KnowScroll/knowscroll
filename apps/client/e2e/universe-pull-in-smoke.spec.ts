@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { landed, openVoyage, shot } from './voyage-fixture';
+import { landed, openVoyage, rail, shot } from './voyage-fixture';
 
 /**
  * A ship dragged to a place above a star is drawn into it (#1014): a supercluster at the web, a cluster at a supercluster
@@ -14,7 +14,6 @@ import { landed, openVoyage, shot } from './voyage-fixture';
 
 const PHONE = { width: 390, height: 844 };
 const stageOf = (page: Page) => page.getByTestId('voyage-stage');
-const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const groupButton = (page: Page, name: string, level: 'supercluster' | 'cluster') =>
   page.getByRole('button', { name: `${name}, a ${level}`, exact: true });

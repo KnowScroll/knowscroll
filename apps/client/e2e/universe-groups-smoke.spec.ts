@@ -1,6 +1,6 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { landed, openVoyage, shot, VOYAGE_READS, type VoyageOptions } from './voyage-fixture';
+import { at, landed, openVoyage, press, rail, shot, VOYAGE_READS, type VoyageOptions } from './voyage-fixture';
 
 /**
  * The supercluster and cluster stops of the Universe's new look on trial (#871): for an account whose stars have groups the
@@ -16,8 +16,6 @@ import { landed, openVoyage, shot, VOYAGE_READS, type VoyageOptions } from './vo
  */
 
 const stageOf = (page: Page) => page.getByTestId('voyage-stage');
-const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
-const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const stopButton = (page: Page, name: string) => rail(page).getByRole('button', { name: `Go to ${name}`, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const groupButton = (page: Page, name: string, level: 'supercluster' | 'cluster') =>
@@ -35,21 +33,6 @@ async function open(page: Page, options: VoyageOptions): Promise<string[]> {
   await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
   await landed(page);
   return paths;
-}
-
-const onStage = (page: Page): Promise<void> => stageOf(page).focus();
-async function press(page: Page, key: string): Promise<void> {
-  await onStage(page);
-  await page.keyboard.press(key);
-}
-
-async function seriousViolations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
 }
 
 async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -102,18 +85,12 @@ function countRests(ms: number): void {
 const rests = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { __ksRests: number }).__ksRests);
 
-/** From CI supercluster A to the galaxy CI system 0, in by its cluster. */
+/** From CI supercluster A to the galaxy CI system 0, in by its cluster: it is a star of that cluster until it is entered. */
 async function toGalaxy(page: Page): Promise<void> {
   await groupButton(page, 'CI cluster A1', 'cluster').click();
   await at(page, 'Cluster');
   await expect(star(page, 0)).toBeVisible();
   await star(page, 0).click();
-}
-
-/** Where a stop is: the rail's current stop, once the flight there has landed. */
-async function at(page: Page, stop: string): Promise<void> {
-  await expect(current(page)).toHaveAttribute('aria-label', `Go to ${stop}`, { timeout: 30_000 });
-  await landed(page);
 }
 
 const PHONE = { width: 390, height: 844 };
@@ -293,7 +270,7 @@ for (const [label, size] of [
       // A phone taps Skip; a desktop presses Escape (Back's key): both go to the end, and nothing is cancelled.
       if (size.width < 1024) await skip.click();
       else {
-        await onStage(page);
+        await stageOf(page).focus();
         await page.keyboard.press('Escape');
       }
       await expect(caption).toContainText('CI system 0 is a galaxy now.', { timeout: 30_000 });
@@ -363,11 +340,7 @@ test('on a phone one journey, flown from end to end: the web, a galaxy, its blac
   await at(page, 'Universe');
   await groupButton(page, 'CI supercluster A', 'supercluster').click();
   await at(page, 'Supercluster');
-  await groupButton(page, 'CI cluster A1', 'cluster').click();
-  await at(page, 'Cluster');
-  // The galaxy is a star of its cluster until it is entered; its button takes it in.
-  await expect(star(page, 0)).toBeVisible();
-  await star(page, 0).click();
+  await toGalaxy(page);
   await at(page, 'Galaxy');
   await expect(heading(page, 'CI system 0')).toBeVisible();
   await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A galaxy · 2 stars turning round one black hole');
@@ -436,11 +409,7 @@ test('on a desktop a galaxy: its cluster names it, then its stars and black hole
   await openVoyage(page, paths, { size: DESKTOP, groups: true, galaxy: true, left: 'above CI system 0' });
   await expect(heading(page, 'CI supercluster A')).toBeVisible({ timeout: 60_000 });
   await at(page, 'Supercluster');
-  await groupButton(page, 'CI cluster A1', 'cluster').click();
-  await at(page, 'Cluster');
-  // The galaxy is a star of its cluster until it is entered; its button takes it in.
-  await expect(star(page, 0)).toBeVisible();
-  await star(page, 0).click();
+  await toGalaxy(page);
   await at(page, 'Galaxy');
   await expect(heading(page, 'CI system 0')).toBeVisible();
   await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A galaxy · 2 stars turning round one black hole');
@@ -571,7 +540,7 @@ test('Escape closes what is open before it climbs a stop, and the camera history
   test.setTimeout(300_000);
   await open(page, { size: DESKTOP, calm: true });
   // Search is open over the supercluster: Escape puts it away and the stop stays.
-  await onStage(page);
+  await stageOf(page).focus();
   await page.keyboard.press('/');
   await expect(page.getByRole('searchbox', { name: 'Search your universe' })).toBeVisible();
   await page.keyboard.press('Escape');

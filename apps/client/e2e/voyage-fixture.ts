@@ -520,3 +520,47 @@ export async function fly(page: Page, start: () => Promise<void>): Promise<void>
 /** The readout's two lines as one, for the pull request. */
 export const readoutOf = async (page: Page): Promise<string> =>
   (await page.getByTestId('universe-frame-rate').innerText()).replace(/\s+/g, ' ');
+
+/** The level rail at the right edge, and the stop it has current. */
+export const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
+export const current = (page: Page) => rail(page).locator('[aria-current="true"]');
+
+/** Where a stop is: the rail's current stop, once the flight there has landed. */
+export async function at(page: Page, stop: string): Promise<void> {
+  await expect(current(page)).toHaveAttribute('aria-label', `Go to ${stop}`, { timeout: 30_000 });
+  await landed(page);
+}
+
+/** A key pressed after the stage has been given the keyboard. */
+export async function press(page: Page, key: string): Promise<void> {
+  await page.getByTestId('voyage-stage').focus();
+  await page.keyboard.press(key);
+}
+
+/**
+ * What the Universe screen paints, in page order, from the element that carries its appearance: the colour of each visible
+ * piece of text, each background that is not transparent, each border that has a width, and each SVG shape's fill and
+ * stroke. The rest of the app follows the appearance; this screen does not (D-400). The words of the frame-rate readout
+ * change with time, so it is left out. A gradient's id carries React's generated part (`voyage-scene-r5-tint`, and after
+ * `r9` comes `ra`), which shifts when anything else on the page mounts a moment earlier in one load than in the other, so
+ * that part is dropped: the comparison is about colours, not ids (#1006).
+ */
+export const paintedColours = (page: Page): Promise<string[]> =>
+  page.getByTestId('voyage-stage').evaluate((stage) => {
+    const screen = stage.closest('[data-ks-appearance]') ?? stage;
+    const painted: string[] = [];
+    const withoutGeneratedIds = (paint: string) => paint.replace(/(url\("#[^"]*?)-r[0-9a-v]+-/g, '$1-r-');
+    for (const element of screen.querySelectorAll<HTMLElement | SVGElement>('*')) {
+      if (element.closest('[data-testid="universe-frame-rate"]')) continue;
+      if (!element.checkVisibility() || element.getBoundingClientRect().width === 0) continue;
+      const style = getComputedStyle(element);
+      const name = element.tagName.toLowerCase();
+      const ownText = [...element.childNodes].some((node) => node.nodeType === 3 && (node.textContent ?? '').trim());
+      if (ownText) painted.push(`${name} "${(element.textContent ?? '').trim().slice(0, 24)}" text ${style.color}`);
+      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') painted.push(`${name} background ${style.backgroundColor}`);
+      if (parseFloat(style.borderTopWidth) > 0) painted.push(`${name} border ${style.borderTopColor}`);
+      if (element instanceof SVGElement && name !== 'svg')
+        painted.push(withoutGeneratedIds(`${name} fill ${style.fill} stroke ${style.stroke}`));
+    }
+    return painted;
+  });

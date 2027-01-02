@@ -1,7 +1,7 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { openPair, pairWorld } from './talk-pair-fixture';
+import { openPair, pairWorld, standsStill } from './talk-pair-fixture';
 
 /**
  * The + beside the message box of a direct chat (D-505): its menu, sharing something that was kept, and starting a
@@ -13,13 +13,6 @@ const turning = { kind: 'reel', title: 'CI the day the tide turns', assetId: id(
 const plus = (page: Page) => page.getByRole('button', { name: 'Share or start' });
 const menu = (page: Page) => page.getByRole('menu', { name: 'Share or start' });
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
-
-async function seriousViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
-  return violations
-    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
-    .map(({ id: rule, nodes }) => ({ rule, targets: nodes.map((node) => node.target.join(' ')) }));
-}
 
 for (const [appearance, viewport] of [
   ['light', { width: 390, height: 844 }],
@@ -39,18 +32,18 @@ for (const [appearance, viewport] of [
     await openPair(page, world, 'asha', viewport);
     const address = page.url();
     await plus(page).click();
-    await expect(menu(page)).toBeVisible();
+    await standsStill(menu(page));
     // The menu stands over the button it came from, and inside the window.
     const box = (await menu(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(8);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - 8);
-    expect(await seriousViolations(page)).toEqual([]);
+    expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
     await page.getByRole('menuitem', { name: 'Share a Reel or Scroll' }).click();
     const share = sheet(page, 'Share a Reel or Scroll');
     await share.getByRole('button', { name: `${tides.title}, Scroll` }).click();
     expect(world.messages).toHaveLength(1);
     await share.getByLabel('Add a note (optional)').fill('this one explains part 2');
-    expect(await seriousViolations(page)).toEqual([]);
+    expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
     await share.getByRole('button', { name: 'Share with Ravi fixture' }).click();
     await expect(share).toHaveCount(0);
     await expect(page.getByText('this one explains part 2')).toBeVisible();
@@ -103,7 +96,7 @@ test('the menu works by keyboard, and a thread is about the one that was chosen'
   await start.getByRole('button', { name: 'Choose another' }).click();
   await start.getByRole('button', { name: `${tides.title}, Scroll` }).click();
   await expect(start.getByText(tides.title)).toBeVisible();
-  expect(await seriousViolations(page)).toEqual([]);
+  expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(start).toHaveCount(0);
   await expect(plus(page)).toBeFocused();

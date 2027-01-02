@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { openPair, pairWorld, type PairWorld, type Who } from './talk-pair-fixture';
 
@@ -103,22 +103,6 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: join(folder, `${name}.png`) });
 }
 
-async function seriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes
-        .slice(0, 3)
-        .map(
-          (node) => `${node.target.join(' ')} ${node.html.slice(0, 160)} ${node.failureSummary?.slice(0, 200) ?? ''}`,
-        ),
-    }));
-}
-
 async function closeAll(...contexts: BrowserContext[]) {
   for (const context of contexts) await context.close();
 }
@@ -133,7 +117,6 @@ test('dark bubbles, a capsule for each day and the time under each run, in the T
   await expect(bubbleOf(page, 'who is on part 2?')).toHaveCSS('background-color', 'rgb(255, 253, 242)');
   await expect(bubbleOf(page, 'asking again, the far side bulge?')).toHaveCSS('background-color', 'rgb(255, 253, 242)');
   await expect(page.getByTestId('talk-ground')).toHaveCSS('background-color', 'rgb(2, 3, 8)');
-  // Two messages by one person within five minutes are one run: the time sits under the second only.
   const times = page.getByTestId('message-time');
   await expect(times.last()).toBeVisible();
   const count = await times.count();
@@ -442,12 +425,10 @@ test('axe finds nothing serious at 390 x 844 and 1440 x 900, with replies, react
     expect(await seriousViolations(page), `the list at ${String(viewport.width)}`).toEqual([]);
     await page.getByRole('button', { name: 'Spark, 1 person' }).click();
     await expect(page.getByRole('dialog', { name: 'Reactions' })).toBeVisible();
-    await page.waitForTimeout(400);
     expect(await seriousViolations(page), `who reacted at ${String(viewport.width)}`).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Reactions' })).toHaveCount(0);
     await hold(page, page.getByTestId(`bubble-${String(target)}`));
-    await page.waitForTimeout(400);
     expect(await seriousViolations(page), `the menu at ${String(viewport.width)}`).toEqual([]);
     await closeAll(asha.context);
   }

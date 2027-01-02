@@ -266,8 +266,7 @@ test('stations, dust, Lately, search, the ship’s chip and the Far card all wor
 });
 
 test('holds the 30 fps cap on the real tab, and stops drawing when the tab is hidden', async ({ page }, testInfo) => {
-  const requests: Request[] = [];
-  await openUniverse(page, requests);
+  await openUniverse(page, []);
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
     timeout: 60_000,
   });
@@ -315,8 +314,7 @@ test('shows the frame-rate readout only when the device asked for it, with what 
 
 test('with reduced motion it draws a still map and flies by jumping', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const requests: Request[] = [];
-  await openUniverse(page, requests);
+  await openUniverse(page, []);
   const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(1500);
@@ -334,8 +332,7 @@ test('with reduced motion it draws a still map and flies by jumping', async ({ p
 });
 
 test('draws at a desktop size without reserving an outline column', async ({ page }, testInfo) => {
-  const requests: Request[] = [];
-  await openUniverse(page, requests, { size: { width: 1440, height: 900 } });
+  await openUniverse(page, [], { size: { width: 1440, height: 900 } });
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
     timeout: 60_000,
   });
@@ -430,7 +427,7 @@ for (const size of [
   });
 }
 
-test('opens selected-place details in Browse and changes drawing from Settings', async ({ page }, testInfo) => {
+test('lands from a planet card on the map and turns Simple drawing on from Settings', async ({ page }, testInfo) => {
   const requests: Request[] = [];
   await openUniverse(page, requests, { size: { width: 1440, height: 900 }, station: true });
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true }).first()).toBeVisible({

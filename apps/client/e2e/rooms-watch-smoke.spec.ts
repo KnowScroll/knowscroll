@@ -1,9 +1,7 @@
-import { AxeBuilder } from './axe';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { seriousViolations } from './axe';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { channelList, roomFixture } from './rooms-fixture';
+import { channelList, roomFixture, shoot } from './rooms-fixture';
 import { WatchWorld, watchRoutes, type Who } from './rooms-watch-fixture';
 
 /**
@@ -14,26 +12,6 @@ import { WatchWorld, watchRoutes, type Who } from './rooms-watch-fixture';
  * from a durable read: that is the recovery after a dropped connection. Axe covers names, roles and contrast at 390 and 1440. With
  * `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
-const shotsFolder = process.env['KS_ROOM_SHOTS'];
-async function shoot(page: Page, name: string) {
-  if (shotsFolder === undefined) return;
-  mkdirSync(shotsFolder, { recursive: true });
-  await page.screenshot({ path: join(shotsFolder, `${name}.png`) });
-}
-
-async function seriousViolations(page: Page, within?: string) {
-  const builder = new AxeBuilder({ page });
-  if (within !== undefined) builder.include(within);
-  const results = await builder
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes.slice(0, 4).map((node) => `${node.target.join(' ')}  ${node.html.slice(0, 100)}`),
-    }));
-}
 
 const VIEWPORTS = [
   { name: 'phone', size: { width: 390, height: 844 } },

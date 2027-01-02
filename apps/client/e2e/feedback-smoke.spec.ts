@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { encounterFixture, id } from './encounter-fixture';
 
 /**
@@ -19,8 +19,8 @@ const receipt = (body: Record<string, unknown>) => ({
   replayed: false,
 });
 
-async function feedbackFixture(page: Page, kind: 'reel' | 'scroll' = 'reel') {
-  await encounterFixture(page, kind);
+async function feedbackFixture(page: Page) {
+  await encounterFixture(page, 'reel');
   await page.route('**/media/gesture-fixture', (route) =>
     route.fulfill({ status: 404, body: 'CI gesture fixture only' }),
   );
@@ -40,17 +40,16 @@ async function feedbackFixture(page: Page, kind: 'reel' | 'scroll' = 'reel') {
     '/v1/feedback/content-errors': receipt,
     '/v1/feedback/abuse-reports': receipt,
   };
-  const handler = async (route: Route) => {
+  // A later route wins over the encounter fixture's catch-all.
+  await page.route('**/v1/feedback/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
     calls.push({ path, body });
     const answer = answers[path];
     if (answer === undefined) await route.fulfill({ status: 404, json: {} });
     else await route.fulfill({ json: answer(body) });
-  };
-  // A later route wins over the encounter fixture's catch-all.
-  await page.route('**/v1/feedback/**', handler);
-  return { calls, handler };
+  });
+  return { calls };
 }
 
 async function openMore(page: Page) {
@@ -109,7 +108,7 @@ test('a content error is sent for the exact revision with the person’s reason 
 test('an abuse report needs a reason, and with no answer it says it will send when online and sends the same report again', async ({
   page,
 }) => {
-  const { calls, handler } = await feedbackFixture(page);
+  const { calls } = await feedbackFixture(page);
   await openMore(page);
   await page.getByRole('button', { name: 'Report abuse' }).click();
   await expect(page.getByRole('heading', { name: 'Report abuse' })).toBeVisible();
@@ -123,7 +122,6 @@ test('an abuse report needs a reason, and with no answer it says it will send wh
   expect(first).toHaveLength(0);
   // The network returns; the kept report goes with the same command ID.
   await page.unroute('**/v1/feedback/abuse-reports');
-  await page.route('**/v1/feedback/**', handler);
   await expect.poll(() => calls.filter((call) => call.path === '/v1/feedback/abuse-reports').length).toBe(1);
   expect(calls.find((call) => call.path === '/v1/feedback/abuse-reports')?.body).toMatchObject({
     category: 'spam',

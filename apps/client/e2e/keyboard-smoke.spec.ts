@@ -82,6 +82,7 @@ test('Explore by keyboard: the stage moves between subjects and parts, the switc
   expect(navigations().at(-1)?.body['intent']).toEqual({ mode: 'vertical', direction: 'next', format: 'reel' });
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => navigations().at(-1)?.body['intent']).toMatchObject({ mode: 'series', direction: 'next' });
+  await expect(caption).toContainText('CI encounter fixture 3');
 
   // The More sheet opens with Enter and closes on Escape, and focus returns to the control that opened it.
   const more = page.getByRole('button', { name: 'More options' });
@@ -91,6 +92,11 @@ test('Explore by keyboard: the stage moves between subjects and parts, the switc
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'More', exact: true })).not.toBeVisible();
   await expect(more).toBeFocused();
+
+  // An arrow key on the format switch asks for the same explanation as a Scroll.
+  await page.getByRole('radio', { name: 'Reel', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => navigations().at(-1)?.body['intent']).toMatchObject({ mode: 'variant', to: 'scroll' });
 });
 
 test('the Universe by keyboard: every stop draws focus, Enter on a place opens it, Enter on Back returns', async ({

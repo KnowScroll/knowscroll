@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { room } from './rooms-fixture';
+import { room, roomFixture } from './rooms-fixture';
 
 /**
  * The residents' feed (v3 R-8) over labelled HTTP fixtures: authored names, titles and notes, never product data and never a
@@ -43,7 +43,7 @@ export interface PostState {
 }
 
 export interface FeedWorld {
-  /** Members' posts are in the feed: Ravi's Reel, Kenji's source, and whatever the reader posted. */
+  /** Members' posts are in the feed: Devi's Reel, Omar's source, and whatever the reader posted. */
   memberPosts: boolean;
   /** The votes on each post and whether the reader voted, by discussion ID. */
   votes: Record<string, PostState>;
@@ -269,11 +269,7 @@ function profilesOf(world: FeedWorld) {
         : [],
     ),
     profile('skeptic', ['Strong claims', 'What the evidence says', 'Myths that stick'], undefined, []),
-  ].map((entry) =>
-    entry.nextAfter !== undefined && new Date(entry.nextAfter).getTime() < Date.now()
-      ? { ...entry, nextAfter: undefined }
-      : entry,
-  );
+  ];
 }
 
 /** The calls a person's screen made to the feed routes, so a test can see what was sent. */
@@ -416,5 +412,18 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
   };
   await page.route('**/v1/rooms/feed/**', answer);
   await page.route('**/v1/rooms/preferences', answer);
+  return { calls };
+}
+
+/** Opens the room of `feedWorld` at its address: another member is here, and the Feed has its row in the room's list. */
+export async function openRoomWithFeed(page: Page, size: { width: number; height: number }, world: FeedWorld) {
+  const { address } = await roomFixture(page, size, {
+    others: 1,
+    lastMessageMinutesAgo: 5,
+    noticeSeen: true,
+    feed: () => feedRow(world),
+  });
+  const { calls } = await feedRoutes(page, world, { accountId: id(1), privacyEpoch: 1 });
+  await page.goto(address);
   return { calls };
 }

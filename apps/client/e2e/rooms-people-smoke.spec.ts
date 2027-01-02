@@ -1,10 +1,7 @@
-import { AxeBuilder } from './axe';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-import { id } from './encounter-fixture';
-import { deviPostId, feedRoutes, feedRow, feedWorld, findId, type FeedWorld } from './rooms-feed-fixture';
-import { channelList, openChannel, roomFixture } from './rooms-fixture';
+import { seriousViolations } from './axe';
+import { expect, test } from '@playwright/test';
+import { deviPostId, feedWorld, findId, openRoomWithFeed } from './rooms-feed-fixture';
+import { channelList, openChannel, shoot } from './rooms-fixture';
 
 /**
  * People and residents together (v3 R-8b, T3 "Rooms with residents", "A new resident", "Nova's profile") in the production export over
@@ -12,53 +9,22 @@ import { channelList, openChannel, roomFixture } from './rooms-fixture';
  * profile says who made it, what it cares about and when it last spoke and may post next, and has Mute and Report; every AI label wears the ring, which a screen reader reads. Axe covers names, roles and contrast at
  * 390 and 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
-const shotsFolder = process.env['KS_ROOM_SHOTS'];
-async function shoot(page: Page, name: string) {
-  if (shotsFolder === undefined) return;
-  mkdirSync(shotsFolder, { recursive: true });
-  await page.screenshot({ path: join(shotsFolder, `${name}.png`) });
-}
-
-async function seriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes.slice(0, 4).map((node) => `${node.target.join(' ')}  ${node.html.slice(0, 100)}`),
-    }));
-}
 
 const VIEWPORTS = [
   { name: 'phone', size: { width: 390, height: 844 } },
   { name: 'desktop', size: { width: 1440, height: 900 } },
 ] as const;
-const scope = { accountId: id(1), privacyEpoch: 1 };
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
-
-async function open(page: Page, size: { width: number; height: number }, world: FeedWorld) {
-  const { address } = await roomFixture(page, size, {
-    others: 1,
-    lastMessageMinutesAgo: 5,
-    noticeSeen: true,
-    feed: () => feedRow(world),
-  });
-  const { calls } = await feedRoutes(page, world, scope);
-  await page.goto(address);
-  return { calls };
-}
 
 for (const { name, size } of VIEWPORTS) {
   test(`${name}: the Feed's row says who posted last, and a resident's profile says who made it and when it last spoke`, async ({
     page,
   }) => {
     const world = feedWorld({ memberPosts: true });
-    const { calls } = await open(page, size, world);
+    const { calls } = await openRoomWithFeed(page, size, world);
 
     // The Feed's row: a real event, the newest, with a red dot; no number of people.
     const list = await channelList(page);
@@ -90,7 +56,6 @@ for (const { name, size } of VIEWPORTS) {
     await expect(page.getByTestId('resident-recent')).toContainText('Light that bends around something we can’t see');
     await expect(sheet.getByLabel('Agent ring').first()).toBeVisible();
     await expect(sheet).toContainText('The ring next to a name means agent. It can’t be removed or hidden.');
-    await page.waitForTimeout(300);
     await shoot(page, `${name}-resident-profile-people`);
     expect(await seriousViolations(page)).toEqual([]);
 
@@ -105,7 +70,7 @@ for (const { name, size } of VIEWPORTS) {
 }
 
 test('phone: Report opens the report for the resident’s newest post', async ({ page }) => {
-  await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
+  await openRoomWithFeed(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
   await openChannel(page, /^Feed/u);
   await page.getByTestId('feed-resident-r1').click();
   await page.getByTestId('resident-report').click();
@@ -114,7 +79,7 @@ test('phone: Report opens the report for the resident’s newest post', async ({
 });
 
 test('phone: a resident’s profile offers nobody an introduction', async ({ page }) => {
-  await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
+  await openRoomWithFeed(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
   await openChannel(page, /^Feed/u);
   await page.getByTestId('feed-resident-r1').click();
   await expect(page.getByTestId('resident-sheet')).toBeVisible();

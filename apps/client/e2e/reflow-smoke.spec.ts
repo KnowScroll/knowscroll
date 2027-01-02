@@ -14,9 +14,10 @@ const sizes = [
 ] as const;
 
 /**
- * Waits until no text has moved or changed its size for 30 frames in a row (half a second). When the window or the text size
- * changes, the browser paints the old layout at the new size for a frame or two before the app has drawn its own, and the app
- * hears of the two changes one by one. What comes out of place up to then, however late, is still there to be read.
+ * Waits until no text has moved or changed its size for half a second and for 30 frames: a fast screen draws those in less, and a
+ * slow machine draws fewer in that time. When the window or the text size changes, the browser paints the old layout at the new
+ * size for a frame or two before the app has drawn its own, and the app hears of the two changes one by one. What comes out of
+ * place up to then, however late, is still there to be read.
  */
 async function layoutStands(page: Page) {
   await page.evaluate(
@@ -29,11 +30,13 @@ async function layoutStands(page: Page) {
             .join('|');
         let last = '';
         let still = 0;
+        let since = performance.now();
         const look = () => {
           const now = places();
           still = now === last ? still + 1 : 0;
+          if (still === 0) since = performance.now();
           last = now;
-          if (still >= frames) resolve();
+          if (still >= frames && performance.now() - since >= 500) resolve();
           else requestAnimationFrame(look);
         };
         look();
@@ -61,6 +64,7 @@ async function overflow(page: Page) {
         node.closest('[role="navigation"], nav') === null
       );
     });
+    if (texts.length === 0) throw new Error('The page shows no text to judge');
     const clipped = texts
       .filter((node) => !node.closest('[data-testid="episode-navigator"]'))
       .filter((node) => node.getBoundingClientRect().right > width + 1)
@@ -101,15 +105,22 @@ async function doubleText(page: Page) {
   await expect.poll(sizes).toBeGreaterThan(before * 1.2);
 }
 
-const routes = ['/saved', '/conversations', '/account', '/account/privacy', '/friends'] as const;
+/** Each route with a text only it shows: the page that says KnowScroll can't be reached has a main part and a text too. */
+const routes = [
+  ['/saved', 'Nothing kept yet'],
+  ['/conversations', 'No chats yet'],
+  ['/account', 'Signed in as'],
+  ['/account/privacy', 'Clear exploration'],
+  ['/friends', 'Add a friend'],
+] as const;
 
 for (const size of sizes) {
   test(`signed-in routes reflow on ${size.label}`, async ({ page }) => {
     await signedInAccount(page);
     await page.setViewportSize(size);
-    for (const route of routes) {
+    for (const [route, text] of routes) {
       await page.goto(route);
-      await expect(page.getByRole('main')).toBeVisible();
+      await expect(page.getByRole('main')).toContainText(text);
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       expect(await overflow(page), route).toEqual({ sideways: 0, clipped: [], overlapping: [] });
     }
@@ -119,9 +130,9 @@ for (const size of sizes) {
 test('signed-in routes keep their text inside the window with every text doubled', async ({ page }) => {
   await signedInAccount(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of routes) {
+  for (const [route, text] of routes) {
     await page.goto(route);
-    await expect(page.getByRole('main')).toBeVisible();
+    await expect(page.getByRole('main')).toContainText(text);
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     await doubleText(page);
     expect(await overflow(page), `${route} at 200% text`).toEqual({ sideways: 0, clipped: [], overlapping: [] });

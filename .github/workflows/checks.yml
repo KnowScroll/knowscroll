@@ -426,7 +426,7 @@ jobs:
       # workspace dependencies first.
       - name: Build the packages the web export bundles
         run: pnpm --filter '@knowscroll/contracts...' build
-      # So many machines that each has 380 seconds of recorded test time on average or less, but never more than eight.
+      # One machine per 380 seconds of recorded test time, but at most eight and none empty, so the average can be higher.
       - name: How many machines the browser smoke needs
         id: size
         env:

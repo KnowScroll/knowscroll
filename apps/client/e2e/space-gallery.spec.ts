@@ -85,7 +85,8 @@ test('draws the Universe composition (systems, a station, the ship) and holds th
 test('draws at a desktop size too', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openScene(page);
-  await page.waitForTimeout(1500);
+  // The second look at the pixels: one is taken at the first frame and at every 15th after it.
+  await page.waitForFunction(() => window.__ksSpace!.stats().frames >= 16, undefined, { timeout: 30_000 });
   const measured = await stats(page);
   expect(measured.failure).toBeNull();
   expect(measured.lastProbe!.litPixels).toBeGreaterThan(20);
