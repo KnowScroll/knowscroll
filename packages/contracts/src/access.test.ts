@@ -53,7 +53,7 @@ describe('what one person sees (the rule of feature control)', () => {
     ).toEqual(all);
   });
 
-  /** Every way to give a feature and what it needs to two groups and everybody, while the others go to nobody or to everybody. */
+  /** Every way to give a feature and what it needs to two groups and everybody, while the others go to nobody, to one group or to everybody. */
   it.each(FEATURE_NAMES)(
     'holds in every setting of %s: more groups never give less, and it comes with what it needs',
     (feature) => {
@@ -71,13 +71,13 @@ describe('what one person sees (the rule of feature control)', () => {
       );
       expect(settings).toHaveLength(ways.length ** named.length);
       for (const given of settings) {
-        const [alone, among] = [nobody, everybody].map((others) =>
+        const [alone, ...among] = [nobody, only('a'), everybody].map((others) =>
           [[], ['a'], ['b'], ['a', 'b']].map((groups) => {
             const sights = sightsOf({ ...byFeature(() => others), ...given }, groups);
             return named.map((name) => sights[name] === 'on');
           }),
         );
-        expect(among, 'another feature changes nothing').toEqual(alone);
+        expect(among, 'another feature changes nothing').toEqual([alone, alone]);
         const [none, a, b, both] = alone!.map(([has]) => has);
         expect([!none || (a && b), !(a || b) || both], JSON.stringify(given)).toEqual([true, true]);
         for (const [has, ...needs] of alone!) if (has) expect(needs, JSON.stringify(given)).not.toContain(false);
