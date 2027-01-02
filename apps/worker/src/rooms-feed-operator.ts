@@ -12,9 +12,6 @@ import { composeFeedHeartbeat } from '@knowscroll/backend/modules/rooms/nest-pro
 
 type Print = (result: Record<string, unknown>) => void;
 
-export const FEED_COMMANDS = ['feed'] as const;
-export type FeedCommand = (typeof FEED_COMMANDS)[number];
-
 export const FEED_USAGE = 'rooms feed --room <slug> [--dry-run]';
 
 /**
@@ -26,7 +23,6 @@ export const FEED_USAGE = 'rooms feed --room <slug> [--dry-run]';
  * the asset code would choose, without writing anything or calling a model. Exit 0 done, 2 refused or unknown room, 1 failure.
  */
 export async function roomsFeedCommand(
-  command: FeedCommand,
   options: { readonly room: string | undefined; readonly dryRun: boolean },
   print: Print,
   logEvent: LogEvent,
@@ -35,7 +31,7 @@ export async function roomsFeedCommand(
     print({ result: 'usage', usage: FEED_USAGE });
     return 2;
   }
-  const label = `rooms ${command}`;
+  const label = 'rooms feed';
   try {
     const config = readRoomOperatorConfig(process.env);
     const database = createDatabase<Database>(config.database, {
@@ -64,7 +60,7 @@ export async function roomsFeedCommand(
             scopeId: 'rooms',
             model,
             logEvent,
-            settings: roomHarnessSettings(config.reasoning, `cli:${command}`),
+            settings: roomHarnessSettings(config.reasoning, 'cli:feed'),
           }),
         ),
         withRoomScope,

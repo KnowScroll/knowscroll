@@ -32,9 +32,6 @@ export const REEL_MAKING_PATIENCE_MS = 3 * 3_600_000;
 /** The UTC day of an instant, as the `day` column holds it (`YYYY-MM-DD`). The limits reset when it changes. */
 export const reelDayOf = (instant: Date): string => instant.toISOString().slice(0, 10);
 
-/** A request that still waits for the engine or is at it. At most one is live for a recipe in the world, and the rest join it. */
-export const isLive = (state: ReelRequestState): boolean => state === 'queued' || state === 'making';
-
 /**
  * Whether a request counts against the daily limits: one the engine is to make, is making or has made, and one that failed after the
  * engine had run and finished its job (`engineRan`): that job was paid for, so spend on a recipe that keeps failing is capped like any other.

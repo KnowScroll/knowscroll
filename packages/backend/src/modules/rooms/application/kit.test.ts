@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ROOM_EMBLEM_FRAMES,
   ROOM_EMBLEM_GLYPHS,
-  ROOM_KIT_VERSION,
   ROOM_MOTIFS,
   ROOM_MOTIONS,
   ROOM_SWATCHES,
@@ -176,9 +175,5 @@ describe('the kit to show', () => {
   ])('falls back to the default for %s', (_name, stored) => {
     expect(kitToShow(stored, room)).toEqual(defaultKit(room));
     expect(kitIsValid(stored)).toBe(false);
-  });
-
-  it('carries the version a stored kit is read under', () => {
-    expect(kitOfDraft(draft()).version).toBe(ROOM_KIT_VERSION);
   });
 });

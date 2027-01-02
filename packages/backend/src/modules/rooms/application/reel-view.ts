@@ -30,7 +30,7 @@ export function reelStateOfRequest(request: {
 }
 
 /** Whether the card of a message is a library Scroll. */
-function isScrollCard(card: ContentCard | undefined): boolean {
+export function isScrollCard(card: ContentCard | undefined): boolean {
   if (card === undefined) return false;
   if (card.status === 'available') return card.metadata.kind === 'scroll';
   return card.status === 'corrected' && card.current.metadata.kind === 'scroll';

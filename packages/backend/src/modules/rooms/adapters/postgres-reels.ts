@@ -218,14 +218,13 @@ interface RequestToSettle {
 export const reelFeedStore = (db: Kysely<Database>): ReelFeedStore => {
   /** Settles the live requests of a recipe to `change` and posts a card for each, in one transaction. */
   async function settle(
-    purpose: string,
     recipeKey: string,
     from: readonly ReelRequestState[],
     change: RawBuilder<RequestToSettle>,
     card: (row: RequestToSettle) => NewReelCard,
     now: Date,
   ): Promise<Settled> {
-    return withTransaction(db, purpose, async (trx) => {
+    return withTransaction(db, 'rooms.reel-feed', async (trx) => {
       await sql`select set_config('statement_timeout', '15000ms', true), set_config('lock_timeout', '3000ms', true)`.execute(
         trx,
       );
@@ -296,7 +295,6 @@ export const reelFeedStore = (db: Kysely<Database>): ReelFeedStore => {
 
     settleReady: (recipeKey, reel, now) =>
       settle(
-        'rooms.reel-feed',
         recipeKey,
         ['queued', 'making'],
         sql<RequestToSettle>`update rooms.reel_requests set state = 'ready', reel_asset_id = ${reel.assetId}::uuid,
@@ -309,7 +307,6 @@ export const reelFeedStore = (db: Kysely<Database>): ReelFeedStore => {
 
     settleFailed: (recipeKey, state, code, engineRan, now) =>
       settle(
-        'rooms.reel-feed',
         recipeKey,
         ['queued', 'making'],
         sql<RequestToSettle>`update rooms.reel_requests set state = ${state}, failure_code = ${code.slice(0, 40)},

@@ -2,7 +2,8 @@ import { ROOM_PRESENCE_LEASE_MS } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../../identity/public.js';
 import { roomAcceptsPosts } from '../../domain/membership.js';
 import { RULES } from '../../domain/kinds.js';
-import { STARTER_QUIET_MS, residentFor, waitFor } from '../../domain/residents/router.js';
+import { roleOfTrigger } from '../../domain/residents/roles.js';
+import { STARTER_QUIET_MS, waitFor } from '../../domain/residents/router.js';
 import { triggerOfPersonMessage, type SpeechTrigger } from '../../domain/residents/triggers.js';
 import { residentOfRoleIn, type RoomLock, type RoomPorts, type RoomRow } from '../ports.js';
 
@@ -38,7 +39,7 @@ export async function scheduleCastCheck(
       message.now.getTime() - message.previousHumanAt.getTime() >= STARTER_QUIET_MS)
       ? 'conversation_starter'
       : triggerOfPersonMessage(message.text);
-  if (trigger === undefined || residentOfRoleIn(message.room, residentFor(trigger)) === undefined) return;
+  if (trigger === undefined || residentOfRoleIn(message.room, roleOfTrigger(trigger)) === undefined) return;
   const here = await p.presence.freshForResidents(
     lock,
     new Date(message.now.getTime() - ROOM_PRESENCE_LEASE_MS),

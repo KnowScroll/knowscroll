@@ -10,7 +10,8 @@ import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import type { AiLevel } from '../domain/membership.js';
 import { RANK_RULES, arrange, windowStart, type FeedSort } from '../domain/feed-rank.js';
-import { dayStartOf, repliesShownTo } from '../domain/residents/feed.js';
+import { utcDayStart } from '../domain/residents/contribution.js';
+import { repliesShownTo } from '../domain/residents/feed.js';
 import { RULES } from '../domain/kinds.js';
 import { hostOf, mayPost } from '../domain/posts.js';
 import { enterRoom } from './gate.js';
@@ -142,7 +143,7 @@ export function makeFeed(p: RoomPorts) {
             return view === undefined ? [] : [view];
           })
           .slice(0, ROOM_FEED_POSTS_MAX);
-        const postsToday = await p.posts.postsSince(lock, reader.accountId, dayStartOf(now));
+        const postsToday = await p.posts.postsSince(lock, reader.accountId, utcDayStart(now));
         return ok(
           RoomFeedSchema.parse({
             ...roomEnvelope(scope),

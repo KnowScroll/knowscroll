@@ -68,7 +68,7 @@ const NAME = /^\p{Lu}\p{L}{1,15}$/u;
 const LINK = /https?:\/\/|www\./iu;
 const LINE_BREAK = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 const lengthOf = (text: string): number => [...text].length;
-const sentencesIn = (text: string): number =>
+export const sentencesIn = (text: string): number =>
   text
     .split(/[.!?…]+(?:\s+|$)/u)
     .map((part) => part.trim())

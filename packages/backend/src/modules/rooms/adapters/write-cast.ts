@@ -15,7 +15,7 @@ export type WriteCastOutcome =
 
 /**
  * Writes the cast of an engine room from the operator's fixed faces, through the same check a written cast goes through. It is the
- * operator's way to try the engine before the room writer exists (PR 7); the command is allowed in the operator worlds only (dev, stage,
+ * operator's way to try the engine without the room writer's model call; the command is allowed in the operator worlds only (dev, stage,
  * ci, local), as the configuration the command reads says. The room's row is locked, so two writes cannot interleave. A room that
  * already has a cast may be written again only while no resident has spoken in it, so a resident ID on a message never changes
  * its meaning.
